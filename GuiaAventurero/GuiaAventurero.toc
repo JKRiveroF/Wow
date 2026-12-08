@@ -2,11 +2,11 @@
 ## Title: Adventurer's Guide |cff69ccf0(1-60)|r
 ## Title-esES: Guía del Aventurero |cff69ccf0(1-60)|r
 ## Title-esMX: Guía del Aventurero |cff69ccf0(1-60)|r
-## Notes: Adventurer's Guide for WoW Forever, in English and Spanish: leveling routes 1-60 for 47 class and race routes with an arrow and map marks, talents that place themselves, dungeons and raids with bosses and loot, gold (savings, farming and professions, also Cooking and Fishing), fishing mode, flight paths and group help. Created by JKRiveroF. /ga
-## Notes-esES: Guía del Aventurero para WoW Forever, en español e inglés: rutas de leveo 1-60 para 47 combinaciones de clase y raza con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), modo pesca, vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
-## Notes-esMX: Guía del Aventurero para WoW Forever, en español e inglés: rutas de leveo 1-60 para 47 combinaciones de clase y raza con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), modo pesca, vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
+## Notes: Adventurer's Guide for WoW Forever, in English and Spanish: leveling routes 1-60 for 47 class and race routes with an arrow and map marks, talents that place themselves, dungeons and raids with bosses and loot, gold (savings, farming and professions, also Cooking and Fishing), flight paths and group help. Created by JKRiveroF. /ga
+## Notes-esES: Guía del Aventurero para WoW Forever, en español e inglés: rutas de leveo 1-60 para 47 combinaciones de clase y raza con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
+## Notes-esMX: Guía del Aventurero para WoW Forever, en español e inglés: rutas de leveo 1-60 para 47 combinaciones de clase y raza con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
 ## Author: JKRiveroF
-## Version: 9.8.0
+## Version: 9.8.6
 ## Category: Quests
 ## X-License: GPL-3.0
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
@@ -31,6 +31,9 @@ Idioma\enUS_9771.lua
 Idioma\enUS_9794.lua
 Idioma\enUS_9797.lua
 Idioma\enUS_9798.lua
+Idioma\enUS_982.lua
+Idioma\enUS_983.lua
+Idioma\enUS_985.lua
 Rutas\GnomoMago.lua
 Rutas\EnanoChaman.lua
 Rutas\EnanoGnomoGuerrero.lua

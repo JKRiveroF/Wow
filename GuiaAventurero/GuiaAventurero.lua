@@ -46,6 +46,15 @@ function GL.Evento(frame, ...)
   table.insert(GL.erroresCarga, GL.L"evento que el juego no tiene: " .. table.concat({ ... }, " / "))
   return false
 end
+-- 9.8.1: igual, pero sin apuntarlo en «Fallos al cargar»: para eventos que solo sirven de refuerzo y que el cliente
+-- 1.60.1 de Forever ya no tiene (TRADE_SKILL_UPDATE; los oficios se siguen viendo con TRADE_SKILL_SHOW, SKILL_LINES_CHANGED y CHAT_MSG_SKILL).
+function GL.EventoOpcional(frame, ...)
+  for i = 1, select("#", ...) do
+    local ok, registrado = pcall(frame.RegisterEvent, frame, (select(i, ...)))
+    if ok and registrado ~= false then return true end
+  end
+  return false
+end
 
 local AZUL = "|cff69ccf0"
 local AMARILLO = "|cffffd100"
@@ -1802,7 +1811,7 @@ local function RellenarTalento(fila, i, ancho, nivel, real)
   local t = RUTA.talentos[i]
   local estado = "futuro"
   if real then   -- 9.7.4: lo que tienes puesto en tu árbol, no solo tu nivel
-    if real.hecho[i] then estado = "pasado" elseif real.primero == i then estado = "actual" end
+    if real.hecho[i] or (real.omitido and real.omitido[i]) then estado = "pasado" elseif real.primero == i then estado = "actual" end
   elseif nivel >= t.d and nivel <= t.h then estado = "actual" end
   PonerIcono(fila.marco.icono, (real and real.icono and real.icono[i]) or t.icono)   -- 9.7.9.1: el icono de tu árbol
   fila.marco.icono:SetDesaturated(estado == "pasado")
@@ -1819,6 +1828,11 @@ local function RellenarTalento(fila, i, ancho, nivel, real)
   -- 9.5: como en el juego: amarillo si el talento queda completo, verde si aún le faltan puntos
   local pa, pb = string.match(t.puntos or "", "^(%d+)/(%d+)$")
   fila.puntos:SetText(((pa and pa == pb) and "|cffffd100" or "|cff4dff4d") .. tostring(t.puntos or "") .. FIN)
+  -- 9.8.3 (opción A): plan ajustado a tus talentos propios
+  local omitido983 = real and real.omitido and real.omitido[i]
+  local limite983 = real and real.limite and real.limite[i]
+  if omitido983 then fila.puntos:SetText(GRIS .. "0/" .. tostring(pb or "?") .. FIN)
+  elseif limite983 then fila.puntos:SetText("|cff4dff4d" .. limite983 .. "/" .. tostring(pb or "?") .. FIN) end
   fila.nivel:SetText(AZUL .. GL.L"Nv " .. Rango(t.d, t.h) .. FIN)
   local color = BLANCO
   if estado == "actual" then color = VERDE elseif estado == "pasado" then color = GRIS end
@@ -1831,6 +1845,8 @@ local function RellenarTalento(fila, i, ancho, nivel, real)
   local nombreRama = rama and ("|cff" .. rama.color .. t.rama .. FIN) or t.rama
   local nota = nombreRama .. GRIS .. (t.fila and (GL.L", fila " .. t.fila) or "") .. ". " .. t.nota .. FIN
   if real and real.falta and real.falta[i] then nota = AMARILLO .. GL.L"No está en tu árbol con este nombre: la guía lo salta." .. FIN .. " " .. nota end
+  if omitido983 then nota = AMARILLO .. GL.L"Fuera del plan: lo sustituyes con tus talentos." .. FIN .. " " .. nota
+  elseif limite983 then nota = AMARILLO .. string.format(GL.L"Se queda en %d puntos: el resto los pones en tus talentos.", limite983) .. FIN .. " " .. nota end
   fila.nota:SetWidth(ancho - 44 - 4)
   fila.nota:SetText(nota)
   -- 9.4.2: la nota en una línea; entera, al pasar el ratón por la fila
@@ -1888,6 +1904,7 @@ local function RefrescarTalentos()
   -- 9.7.9.1 (captura de Quini): con «Poner talentos» oculto (Guía clara) las ramas ocupan todo el ancho; si aun así
   -- no cabe el nombre, la rama se reconoce por su icono y su color, enseña solo los puntos y el nombre va en la ayuda.
   Repartir(ui.ramas, ancho - ((not claraTal and ui.ponerTal) and (ANCHO_PONER_TAL + 6) or 0))
+  local realTal983 = GL.EstadoTalentosReal and GL.EstadoTalentosReal() or nil
   for i = 1, #ui.ramas do
     local chip = ui.ramas[i]
     local r = chip.rama
@@ -1903,6 +1920,8 @@ local function RefrescarTalentos()
     end
     local ayuda = reales and string.format(GL.L"Tienes %d puntos en esta rama; el plan llega a %d al nivel 60.", tengo, PuntosRama(r.nombre, 60))
       or (GL.ingles and "Actual points unknown." or "Puntos reales desconocidos.")
+    local fueraRama = realTal983 and realTal983.fueraRama and realTal983.fueraRama[r.nombre]
+    if reales and fueraRama and fueraRama > 0 then ayuda = ayuda .. " " .. string.format(GL.L"%d de ellos, fuera del plan (tuyos).", fueraRama) end
     Ayuda(chip, "|cff" .. r.color .. r.nombre .. FIN, ayuda)
   end
   if claraTal then
@@ -2158,6 +2177,12 @@ local function RefrescarOficios()
       break
     end
   end
+  -- 9.8.2: versión corta (como la 9.7.9.1): el aviso de especialización solo se ve desde 200 o si hay un conflicto;
+  -- antes, en la ayuda del icono de la profesión
+  local especialidad = nivel and GL.AvisoEspecialidades975 and GL.AvisoEspecialidades975(prof.skill)
+  local verEspecialidad = especialidad and ((tonumber(nivel) or 0) >= 200
+    or (GL.EstadoEspecialidades975 and GL.EstadoEspecialidades975(prof.skill) == "conflicto"))
+  if especialidad and not verEspecialidad then completa = completa .. "\n\n" .. especialidad end
   Ayuda(ui.ofiMarco, prof.nombre or "", completa)
   local intro = ""
   if not nivel then
@@ -2166,10 +2191,7 @@ local function RefrescarOficios()
     local aviso = GL.AvisoRangoProfesion975(prof, nivel, tope)
     if aviso then intro = AMARILLO .. aviso .. FIN end
   end
-  if nivel and GL.AvisoEspecialidades975 then
-    local especialidad=GL.AvisoEspecialidades975(prof.skill)
-    if especialidad then intro = intro .. (intro ~= "" and "\n" or "") .. GRIS .. especialidad .. FIN end
-  end
+  if verEspecialidad then intro = intro .. (intro ~= "" and "\n" or "") .. GRIS .. especialidad .. FIN end
   if prof.skill == 356 and GL.NecesidadesPesca977 then
     local faltan=GL.NecesidadesPesca977(GL.RUTA and GL.RUTA.profesiones)
     if #faltan>0 then
@@ -2531,12 +2553,27 @@ local function ProgramarSync()
   end)
 end
 
+-- 9.8.2 (Quini): «Mi nivel» te lleva al siguiente paso pendiente de la sección de tu nivel, no a su paso 1.
+-- Si ya estás en esa sección, busca desde tu paso; si no, desde el principio. Pendiente = no se puede pasar de largo
+-- (PuedeSaltar: misiones hechas, o paso sin misiones con el siguiente con misiones ya hecho).
+local function PrimerPendiente(seccion, desde)
+  local pasos = RUTA.secciones[seccion] and RUTA.secciones[seccion].pasos or {}
+  for i = math.max(1, desde or 1), #pasos do
+    local ok, saltar = pcall(PuedeSaltar, seccion, i)
+    if not ok or not saltar then return i end
+  end
+  return nil
+end
+GL._PrimerPendiente982 = PrimerPendiente   -- pruebas
 local function IrAMiNivel()
   local db = GuiaAventureroDB
   local seccion = SeccionPorNivel(GL.NivelJugadorR14())
   if not seccion then return end
+  local desde = (db.seccion == seccion) and db.paso or 1
+  local paso = PrimerPendiente(seccion, desde) or (desde > 1 and PrimerPendiente(seccion, 1))
+  if not paso then paso = #RUTA.secciones[seccion].pasos end   -- todo hecho: el último paso de la sección
   db.seccion = seccion
-  db.paso = 1
+  db.paso = paso
   db.destino = 1
   db.modo = "guia"
   GL.BloqueoPasoR09(false)
@@ -4173,7 +4210,7 @@ GL.Evento(eventos, "PLAYERBANKSLOTS_CHANGED")
 GL.Evento(eventos, "SPELLS_CHANGED")
 GL.Evento(eventos, "LEARNED_SPELL_IN_SKILL_LINE")
 GL.Evento(eventos, "TRADE_SKILL_SHOW")
-GL.Evento(eventos, "TRADE_SKILL_UPDATE")
+GL.EventoOpcional(eventos, "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_UPDATE")   -- 9.8.1: 1.60.1 ya no tiene TRADE_SKILL_UPDATE
 GL.Evento(eventos, "CHAT_MSG_SKILL")
 eventos:SetScript("OnEvent", function(self, event, ...)
   if event == "PLAYER_LEAVING_WORLD" or event == "PLAYER_LOGOUT" then
@@ -4244,7 +4281,7 @@ eventos:SetScript("OnEvent", function(self, event, ...)
       GL.OFI.programar()
       if frame:IsShown() and GuiaAventureroDB.modo == "guia" and GuiaAventureroDB.consejosAbiertos then ProgramarRefresco() end
     end
-  elseif event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE"
+  elseif event == "SKILL_LINES_CHANGED" or event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE"
       or event == "CHAT_MSG_SKILL" then
     if RUTA and frame then GL.OFI.programar(); ProgramarSync() end
   else

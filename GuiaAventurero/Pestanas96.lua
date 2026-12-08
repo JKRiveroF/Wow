@@ -164,7 +164,7 @@ function GL.PintarTalentoAhora(panel, y, ancho, refrescar)
   local real = GL.EstadoTalentosReal and GL.EstadoTalentosReal() or nil
   local function Siguiente(desde)
     if not real then return nil end
-    for i = desde or 1, #plan do if not real.hecho[i] and not (real.falta and real.falta[i]) then return plan[i], i end end
+    for i = desde or 1, #plan do if not real.hecho[i] and not (real.falta and real.falta[i]) and not (real.omitido and real.omitido[i]) then return plan[i], i end end
     return nil
   end
   if real then t = real.primero and plan[real.primero] or nil end
@@ -202,6 +202,25 @@ function GL.PintarTalentoAhora(panel, y, ancho, refrescar)
   else
     titulo = C.AMARILLO .. (GL.ingles and "Plan incomplete or blocked" or "Plan incompleto o bloqueado") .. C.FIN
     texto = GL.ingles and "Check the full plan and your talent tree." or "Revisa el plan completo y tu árbol de talentos."
+  end
+  -- 9.8.3 (opción A): tus talentos fuera del plan, arriba de la tarjeta
+  if real and real.fuera and #real.fuera > 0 then
+    local partes = {}
+    for _, f in ipairs(real.fuera) do
+      partes[#partes + 1] = tostring(f.nombre) .. " " .. (f.extra and ("+" .. f.extra) or (f.rango .. (f.max and ("/" .. f.max) or "")))
+    end
+    local n = real.puntosFuera or 0
+    local aviso = C.AMARILLO .. L"Tu árbol se aparta del plan" .. C.FIN .. "\n" ..
+      (n == 1 and L"Has puesto 1 punto fuera del plan: " or string.format(L"Has puesto %d puntos fuera del plan: ", n)) ..
+      table.concat(partes, ", ") .. ". " .. L"Los cuento para abrir las filas y no los toco."
+    local quitos = {}
+    for _, q in ipairs(real.quitados or {}) do
+      local nombre = NombreTalento(q.t, nil, plan)
+      if q.queda == 0 then quitos[#quitos + 1] = nombre .. " " .. L"(la sustituyes)"
+      else quitos[#quitos + 1] = nombre .. " " .. q.queda .. "/" .. q.antes end
+    end
+    if #quitos > 0 then aviso = aviso .. "\n" .. L"Plan ajustado a tus 51 puntos: " .. table.concat(quitos, ", ") .. "." end
+    texto = aviso .. (texto ~= "" and ("\n\n" .. texto) or "")
   end
   local h = tal.tarjeta:Pintar(y, ancho, titulo, C.GRIS .. L"nivel " .. nivel .. C.FIN, texto, botones)
   y = y + h + 8

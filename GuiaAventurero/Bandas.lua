@@ -74,6 +74,14 @@ function GL.AbrirBanda976(nombre)
   end
   return false
 end
+-- 9.8.3 (Quini): bandas desplegables como las misiones de Clase; abiertas las que llevas empezadas (o la buscada)
+local RefrescarBandas983, bandaAbrir983
+local function Abiertas983()
+  local db = GuiaAventureroDB
+  if type(db) ~= "table" then return {} end
+  if type(db.bandasAbiertas983) ~= "table" then db.bandasAbiertas983 = {} end
+  return db.bandasAbiertas983
+end
 local function Filas()
   local filas = {}
   if verEquipo then
@@ -111,9 +119,22 @@ local function Filas()
     local hechas = 0
     for _, p in ipairs(pasos or {}) do if Hecha(p.q) then hechas = hechas + 1 end end
     local abierta = pasos == nil or hechas == #pasos
+    local clave983 = tostring(b.clave or b.n)
+    local desplegada = Abiertas983()[clave983]
+    if bandaAbrir983 == clave983 then desplegada = true end
+    if desplegada == nil then
+      local empezada = hechas > 0
+      for _, p in ipairs(pasos or {}) do if Llevo(p.q) then empezada = true; break end end
+      desplegada = empezada and not abierta
+    end
+    local tienePasos = pasos ~= nil and #pasos > 0
+    -- 9.8.3: el título solo con el nombre (no se corta con Mapa y Entrada); jugadores, nivel y pasos en la segunda
+    -- línea; la nota de acceso, entera, al pasar el ratón
     table.insert(filas, { titulo = true, hecha = pasos ~= nil and abierta,
-      bandaClave = b.clave or b.n, texto = b.n .. C.GRIS .. "  · " .. b.jugadores .. L" jugadores · nivel " .. b.nivel .. C.FIN,
-      detalle = (pasos and ((abierta and (C.VERDE .. L"Cadena de acceso completada" .. C.FIN) or (hechas .. "/" .. #pasos .. L" pasos para entrar")) .. " · ") or (accesoDesconocido and (C.AMARILLO .. L"Requisitos por confirmar para tu facción" .. C.FIN .. " · ") or (C.GRIS .. L"Sin cadena de acceso registrada" .. C.FIN .. " · "))) .. NotaAcceso(b),
+      bandaClave = b.clave or b.n, abierta983 = desplegada, clave983 = clave983,
+      texto = (tienePasos and (desplegada and "[-] " or "[+] ") or "") .. b.n,
+      alPulsar = tienePasos and function() Abiertas983()[clave983] = not desplegada; if RefrescarBandas983 then RefrescarBandas983() end end or nil,
+      detalle = b.jugadores .. L" jugadores · nivel " .. b.nivel .. " · " .. ((pasos and (abierta and (C.VERDE .. L"Cadena de acceso completada" .. C.FIN) or (hechas .. "/" .. #pasos .. L" pasos para entrar"))) or (accesoDesconocido and (C.AMARILLO .. L"Requisitos por confirmar para tu facción" .. C.FIN) or (C.GRIS .. L"Sin cadena de acceso registrada" .. C.FIN))),
       destino = b.e and { m = b.e.m, x = b.e.x, y = b.e.y, z = b.e.z, n = L"Entrada de " .. b.n }, boton = L"Entrada",
       -- 9.4.2: con los mapas apagados, el botón enseña el botín de todos sus jefes (lo que antes se veía en el mapa)
       boton2 = not b.anuncioForever977 and ((GL.AbrirMapaBanda and GL.MAPAS_MAZMORRAS) and L"Mapa" or (GL.VerBotin and L"Botín") or nil) or nil,
@@ -126,8 +147,8 @@ local function Filas()
         local todos = GL.BotinesDeJefes977(jefes)
         GL.VerBotin(b.n .. L" · todo el botín", todos)
       end,
-      ayudaTitulo = b.n, ayudaTexto = NotaAcceso(b) })
-    for i, p in ipairs(pasos or {}) do
+      ayudaTitulo = b.n, ayudaTexto = b.jugadores .. L" jugadores · nivel " .. b.nivel .. "\n\n" .. NotaAcceso(b) .. (tienePasos and ("\n\n" .. (desplegada and L"Pulsa para ocultar sus misiones." or L"Pulsa para ver sus misiones.")) or "") })
+    for i, p in ipairs(desplegada and pasos or {}) do
       local hecha, diario = Hecha(p.q), Llevo(p.q)
       local d = DestinoPaso(p, diario)
       table.insert(filas, { hecha = hecha, texto = i .. ". " .. p.n .. C.GRIS .. " (" .. p.nivel .. ")" .. C.FIN,
@@ -153,7 +174,11 @@ function GL.CrearVistaBandas(padre)
   v.lista = GL.CrearLista(cuerpo)
   v.Refrescar = function()
     v.sub.Marcar(verEquipo and "equipo" or "bandas")
+    RefrescarBandas983 = v.Refrescar
+    bandaAbrir983 = bandaBuscada and tostring(bandaBuscada) or nil
+    if bandaAbrir983 then Abiertas983()[bandaAbrir983] = true end
     local filas, cab = Filas()
+    bandaAbrir983 = nil
     local desde = v.lista.desde or 0
     if bandaBuscada then
       for i, fila in ipairs(filas) do if fila.bandaClave == bandaBuscada then desde = i - 1; break end end

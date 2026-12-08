@@ -1,4 +1,77 @@
-Versión 9.8.0 (candidata pendiente de validación en WoW Forever)
+Versión 9.8.6 (publicación)
+  Versión de publicación: reúne todas las mejoras y arreglos hasta la
+  9.8.6. Lo que aún no está confirmado en WoW Forever está en LEEME.txt,
+  «Limitaciones conocidas».
+
+  - Publicación: 47 rutas de leveo del 1 al 60 en español y en inglés,
+    con todo lo hecho hasta la 9.8.6.
+
+  - Pesca: fuera el botón, su brillo con los bancos de peces (daba un
+    error con el minimapa) y la opción «Modo pesca» de Ajustes. Si te
+    dejó la caña puesta o la música bajada, al entrar vuelve todo.
+
+Versión 9.8.5
+  Pesca a la primera, el clic recoge el pez y tus armas vuelven;
+  botín de mazmorras sin cortar.
+
+  - Pesca: la caña se pone al pasar el ratón por el botón y el clic
+    lanza; el clic cuando pica recoge el pez (alcance de 30 m mientras
+    pescas); tus armas vuelven siempre (5 s tras el pez o 20 s si no
+    lanzas). /ga informe › PESCA cuenta recogidas y devoluciones.
+  - Mazmorras: el botín de cada jefe en dos líneas, con lo que mejora.
+
+Versión 9.8.4
+  El botón de pesca vuelve a lanzar al pulsarlo.
+
+  - Pesca: al pulsar el botón no lanzaba (solo cambiaba el sonido); ahora
+    actúa al bajar o al soltar el clic, según tenga el juego, y guarda
+    tus armas una sola vez. /ga informe › PESCA cuenta los clics.
+
+Versión 9.8.3
+  Talentos a tu manera, lista de Clase desplegable, Hoy cuenta la sesión,
+  juguetes que no tienes y botón de pesca.
+
+  - Talentos fuera del plan: la guía avisa, los cuenta para las filas y
+    no los toca. Si sustituyen a un talento del plan sin puntos (p. ej.
+    Canalización mejorada), ese sale del plan; lo que no quepa en 51
+    puntos se quita de lo último. «Poner talentos» no toca lo tuyo.
+  - Clase: lista desplegable (abiertas las que llevas en curso) y ya no
+    vuelve arriba sola al bajar con la rueda.
+  - Hechizos: «Más adelante» y «Aprendidos» por separado.
+  - Equipo: «Mejor a tu nivel» dice qué estadísticas ganas y de dónde.
+  - Bandas: desplegables como Clase y sin títulos cortados.
+  - Hoy: las cajas vuelven a contar (Forever no da el reino).
+  - Colección: los juguetes que no tienes salen como no aprendidos.
+  - Pesca: reconoce la caña con el cliente 1.60.1; /ga informe › PESCA.
+
+Versión 9.8.2
+  Talentos reales, Mi nivel al paso pendiente, el instructor vuelve a
+  recomendar, Profesiones más cortas y sin el aviso TRADE_SKILL_UPDATE.
+
+  - El cliente 1.60.1 ya no tiene ese evento; los oficios se siguen
+    actualizando con los demás avisos del juego.
+  - Talentos: vuelven a leerse los de verdad (salía «? / 33» en todas
+    las clases) y «Poner talentos» no se para sin motivo.
+  - Ramas de talentos: vuelven tus puntos (salía «? / 33» en 7 de las 9
+    clases por un fallo interno); /ga informe dice por qué si vuelve.
+  - Mi nivel: al siguiente paso pendiente de tu sección, no al primero.
+  - Instructor: vuelve a recomendar qué aprender aunque alguna fila no
+    se lea (entonces no compra solo) y reconoce los rangos por número.
+  - Rangos contados desde el rango 1 aunque sea talento, de inicio o de
+    misión: Lanza de hielo 2-6 vuelve a ser Compra con el talento (nunca
+    sin él). Revisado en las 47 rutas.
+  - Ruta de recolección en versión corta: tramo, zona, nivel de
+    criatura o consejo de tu nivel, lo que te falta y el instructor
+    solo cuando ya puedes subir de rango. Lo demás, al pasar el ratón.
+  - El aviso de especialización de la profesión, solo desde 200.
+
+Versión 9.8.1
+  Las misiones extra ya no te mandan a las capitales de la otra facción.
+
+  - Las que tienen PNJ en tu facción usan ahora ese PNJ y sus coordenadas.
+  - Las variantes que solo son de la otra facción se pasan solas.
+
+Versión 9.8.0
   Integra la auditoría de las 47 rutas con las mejoras de la 9.7.9.9.
 
   - Revisadas cadenas, requisitos, coordenadas e instrucciones ES/EN.
@@ -7,7 +80,12 @@ Versión 9.8.0 (candidata pendiente de validación en WoW Forever)
     y desbloqueos de clase.
   - La instalación, guardados, Questie, rutas y viajes se validarán en el cliente.
 
-Versión 9.7.9.9 (de prueba: falta probarla en el juego)
+Notas de las versiones de desarrollo (9.7.x y anteriores)
+  Se conservan como historial. Lo que entonces quedaba por probar en el
+  juego y sigue sin confirmar está resumido en LEEME.txt, «Limitaciones
+  conocidas».
+
+Versión 9.7.9.9
   Revisión de estabilidad R11–R15 sobre lo de la 9.7.9.8.
 
   - Más textos en inglés (interfaz, tutorial, buscador, primera ayuda);
@@ -19,7 +97,7 @@ Versión 9.7.9.9 (de prueba: falta probarla en el juego)
   - Pesca: los volúmenes solo vuelven si nadie los cambió; al morir o
     resucitar, armas y sonido vuelven cuando se puede.
 
-Versión 9.7.9.8 (de prueba: falta probarla en el juego)
+Versión 9.7.9.8
   El tutorial te enseña dónde está cada botón y la compacta lleva los
   iconos de la barra.
 
@@ -32,7 +110,7 @@ Versión 9.7.9.8 (de prueba: falta probarla en el juego)
     grande en su pestaña y «‹ Volver a compacta» te devuelve.
   - El panel de «¡Nivel N!» es de un solo color.
 
-Versión 9.7.9.7 (de prueba: falta probarla en el juego)
+Versión 9.7.9.7
   Botones arriba y misiones plegadas en la pestaña Guía.
 
   - Atrás, Mi nivel, Siguiente y ? (¿Atascado?) debajo de la barra de
@@ -42,7 +120,7 @@ Versión 9.7.9.7 (de prueba: falta probarla en el juego)
     Llévame; al pulsarla se abre entera.
   - Sin números en Coger, Hacer y Entregar.
 
-Versión 9.7.9.6 (de prueba: falta probarla en el juego)
+Versión 9.7.9.6
   Revisión de estabilidad de toda la guía.
 
   - Paneles, ventanas y datos guardados más robustos; copias dañadas
@@ -52,7 +130,7 @@ Versión 9.7.9.6 (de prueba: falta probarla en el juego)
   - Vender lo gris solo si lo activas en Ajustes; compras al
     instructor y modo pesca más seguros.
 
-Versión 9.7.9.5 (de prueba: falta probarla en el juego)
+Versión 9.7.9.5
   La ruta ya no cambia de paso sola a cada rato.
 
   Recalcular la ruta
@@ -60,7 +138,7 @@ Versión 9.7.9.5 (de prueba: falta probarla en el juego)
     entregadas (no basta con tenerlas cogidas); las misiones extra no
     cuentan; si ya has empezado el paso de ahora, hacen falta 5.
 
-Versión 9.7.9.4 (de prueba: falta probarla en el juego)
+Versión 9.7.9.4
   Planes de talentos nuevos por rol y rangos de las barras más seguros.
 
   Talentos
@@ -80,13 +158,7 @@ Versión 9.7.9.4 (de prueba: falta probarla en el juego)
   - Solo cambia al rango exacto de tu libro; si no puede, dice cuántos
     quedan y por qué.
 
-  Falta probar en el juego
-  - Con cada clase: que los nombres del plan coinciden con tu árbol
-    (/ga informe › TALENTOS).
-  - Que la descripción del talento sale al pasar el ratón y que
-    Sustituir cambia los botones al rango nuevo.
-
-Versión 9.7.9.3 (de prueba: falta probarla en el juego)
+Versión 9.7.9.3
   Rangos en las barras y nombres de talentos de Forever.
 
   Rangos en las barras
@@ -98,7 +170,7 @@ Versión 9.7.9.3 (de prueba: falta probarla en el juego)
     Forever.
   - /ga informe › TALENTOS lista también los talentos sin puntos.
 
-Versión 9.7.9.2 (de prueba: falta probarla en el juego)
+Versión 9.7.9.2
   Talentos según tu árbol y el número de Profesiones.
 
   Talentos según tu árbol
@@ -109,11 +181,7 @@ Versión 9.7.9.2 (de prueba: falta probarla en el juego)
   Profesiones
   - El número del botón Profesiones se quita al abrirla.
 
-  Falta probar en el juego
-  - Con el guerrero tanque: iconos, lo ya puesto como hecho y la
-    sección TALENTOS de /ga informe.
-
-Versión 9.7.9.1 (de prueba: falta probarla en el juego)
+Versión 9.7.9.1
   Profesiones con menos texto y /ga memoria más clara.
 
   Profesiones
@@ -135,17 +203,11 @@ Versión 9.7.9.1 (de prueba: falta probarla en el juego)
   Inglés
   - /ga memoria y /ga informe dicen los datos cargados en inglés.
 
-  Falta probar en el juego
-  - Que /ga memoria da las dos cifras y que la segunda es mucho menor.
-  - Que en Profesiones se lee bien y no falta nada que necesites.
-
-Versión 9.7.9 — Fase 12: auditoría y arreglos de la 9.7.7 (de prueba: falta probarla en el juego)
+Versión 9.7.9 — Fase 12: auditoría y arreglos de la 9.7.7
   ES: Reconocimiento de instancias y jefes, requisitos de bandas, botín y equipo revisados. Inventario desconocido diferenciado de cero, reservas y compras de profesiones reforzadas. Navegación, minimapa, vuelos y transportes revisados. Buscador, perfiles, talentos, traducciones y convivencia con Questie reforzados. Actualizaciones selectivas y consultas redundantes reducidas.
   EN: Reviewed instance and boss recognition, raid requirements, loot and gear. Unknown inventory distinguished from zero, improved profession reserves and shopping. Reviewed navigation, minimap, flights and transport. Improved search, profiles, talents, translations and Questie coexistence. Selective updates and fewer redundant queries.
-  ES: Pendiente validación en Forever, incluidos rendimiento real y datos exclusivos no confirmados. No publicar como estable todavía.
-  EN: Forever validation remains pending, including actual performance and unconfirmed exclusive data. Do not publish as stable yet.
 
-Versión 9.7.7.6 (de prueba: falta probarla en el juego)
+Versión 9.7.7.6
   Asistente del personaje, buscador, convivencia con Questie,
   rendimiento, traducciones y estabilidad.
 
@@ -185,14 +247,7 @@ Versión 9.7.7.6 (de prueba: falta probarla en el juego)
   - Antes de salir: pociones utilizables y recomendaciones de mazmorras.
   - Pendiente validar en Forever.
 
-  Falta probar en el juego
-  - Hechizos, talentos, equipo inmediato y futuro, bolsas, reserva de
-    oro, pociones y mazmorras recomendadas.
-  - El buscador con tildes, filtros y tamaños; Questie cargado y sin
-    cargar; memoria, CPU y FPS; los textos en inglés; el arranque y
-    los cambios de personaje.
-
-Versión 9.7.7.5 (de prueba: falta probarla en el juego)
+Versión 9.7.7.5
   Viajes: vuelos, posada, piedra de hogar, transportes y Cerca de ti
   más fiables.
 
@@ -215,14 +270,7 @@ Versión 9.7.7.5 (de prueba: falta probarla en el juego)
   - Si hay varias cosas en el mismo sitio, delante sale el número entre
     corchetes.
 
-  Falta probar en el juego
-  - Que los vuelos descubiertos y la posada recomendada son los de
-    verdad, que la piedra de hogar dice bien su estado y que el aviso
-    de transporte sale con el barco o zepelín correcto en cada facción.
-  - Que Cerca de ti enseña el instructor de clase y los objetivos de la
-    zona, sin repetidos.
-
-Versión 9.7.7.4 (de prueba: falta probarla en el juego)
+Versión 9.7.7.4
   Mapas de mazmorras: dos mapas nuevos, más jefes marcados y dónde está
   cada uno.
 
@@ -234,11 +282,7 @@ Versión 9.7.7.4 (de prueba: falta probarla en el juego)
     el mapa. King Op, Bastión Faucenegra y Prisión de Alcaz quedan para
     más adelante.
 
-  Falta probar en el juego
-  - Los mapas de Sima Ígnea y Bancal del Creador, las plantas, el
-    resaltado de jefes y que con Questie no desaparecen marcas.
-
-Versión 9.7.7.3 (de prueba: falta probarla en el juego)
+Versión 9.7.7.3
   Arreglos de la ventana compacta y de los personajes de Cuenta.
 
   Ventana compacta
@@ -255,12 +299,7 @@ Versión 9.7.7.3 (de prueba: falta probarla en el juego)
   - /ga informe dice también el reino, la clave del personaje y
     cuántos hay guardados.
 
-  Falta probar en el juego
-  - Que en la ventana compacta ninguna misión sale dos veces.
-  - Que en Cuenta › Personajes sale el personaje conectado y, al
-    entrar con otro, los dos.
-
-Versión 9.7.7.2 (de prueba: falta probarla en el juego)
+Versión 9.7.7.2
   La guía reconoce la rama en la que tienes tus talentos y revisión de
   las profesiones.
 
@@ -284,14 +323,7 @@ Versión 9.7.7.2 (de prueba: falta probarla en el juego)
   - Pesca: cañas, comida, campamentos, el concurso de Tuercespina y los
     peces que te faltan para Cocina y Alquimia.
 
-  Falta probar en el juego
-  - Que las ramas de arriba enseñan los mismos puntos que la ventana de
-    talentos del juego y que la guía pasa a Furia con un guerrero que
-    tiene los puntos en Furia.
-  - Los planes de profesiones revisados y los consejos de
-    Herboristería, Desuello y Pesca.
-
-Versión 9.7.7.1 (de prueba: falta probarla en el juego)
+Versión 9.7.7.1
   Revisión de jefes y botín de las mazmorras, equipo según tu
   especialización y planes de Sastrería revisados.
 
@@ -324,21 +356,11 @@ Versión 9.7.7.1 (de prueba: falta probarla en el juego)
   - Rangos de recetas, instructores por facción, vendedores de patrones
     y requisitos contrastados. Las cantidades siguen siendo estimaciones.
 
-  Falta probar en el juego
-  - Lo que quedó de la 9.7.6: que el mapa del panel se ve bien y se
-    mueve con él, que el resaltado de los jefes se ve claro y que el
-    modo banda reconoce el nombre de cada banda.
-  - Que los iconos de la ventana compacta salen bien alineados con el
-    texto de cada misión y cambian a interrogante al completar los
-    objetivos.
-  - El buscador y la convivencia con Questie, en WoW Forever.
-  - El botín y los consejos nuevos de las mazmorras, el aviso de
-    requisitos especiales del equipo y los planes de Sastrería.
-9.7.7 — FASE 5 / PHASE 5 — candidato para pruebas
+9.7.7 — FASE 5 / PHASE 5
 ES: registro de vuelos, recomendaciones de maestros de vuelo y posadas, piedra de hogar, transportes por facción, actividades e instructores cercanos. Distancias orientativas, rutas intactas. Pendiente validación en Forever.
 EN: flight discovery, flight master and inn suggestions, hearthstone, faction transport, nearby activities and class trainers. Approximate distances, routes unchanged. In-game validation pending.
 
-9.7.7 — FASE 4 / PHASE 4 — candidato para pruebas
+9.7.7 — FASE 4 / PHASE 4
 ES: 26 mazmorras, 61 plantas, 196/264 encuentros con marcador. 67 tienen referencia de ubicación; King Op queda aplazado; posiciones sin confirmar en próximas versiones. Bastión Faucenegra y Prisión de Alcaz aplazadas. Pendiente validación en Forever.
 EN: 26 dungeons, 61 floors, 196/264 encounters with markers. 67 have location references; King Op is deferred; unverified locations for future releases. Blackmaw Hold and Alcaz Prison deferred. In-game validation pending.
 
@@ -382,11 +404,11 @@ EN: Review of 17 bosses in Ragefire Chasm, Hall of Thanes and Wailing Caverns. I
 ES: Paginación de resultados, pestañas en dos filas en ventanas estrechas, búsqueda sin tildes y por ID de misión/PNJ cuando el dato existe, invalidación del catálogo al cargar continentes, filtro de facción para misiones opcionales. Acceso a ficha de mazmorra aunque se estuviera en Bandas; selección de profesión aprendida y consulta informativa de misiones opcionales. No se certifica disponibilidad de misiones. Catálogo limitado a 100 coincidencias por búsqueda; incluye datos cargados. Pruebas con API simulada, pendientes geometría visual y comportamiento real en WoW Forever. Sin cambios de rutas, PX, mapas ni atajos. Véase DOCUMENTACION-PUBLICACION-P6/INFORME.md.
 EN: Paginated results, two tab rows for narrow windows, accent-insensitive and quest/NPC ID search where available, catalog invalidation on continent load, faction-filtered optional quests. Dungeon details open even from Raids; learned profession selection and optional quest reference. Quest availability is not certified. Catalog limited to 100 matches per search, using loaded data. Simulated API tests; actual layout and live Forever behavior pending. Routes, XP and maps unchanged; no key bindings. See DOCUMENTACION-PUBLICACION-P6/INFORME.md.
 
-9.7.6 — REVISIÓN DE DATOS Y USABILIDAD (24/11/2026) — PRUEBA
+9.7.6 — REVISIÓN DE DATOS Y USABILIDAD (24/11/2026)
 ES: 16 fichas de Ciudad Sumergida y Ruinas de Lordaeron, 58 asociaciones de botín con tasas observadas; se añaden dos raros y se filtra el Capitán de Lordaeron por Horda. Primeros auxilios: cantidades revisadas según Wowhead Forever y recordatorio de Artesano antes de superar 225. Buscar integra Catálogo (jefes, objetos, recetas, materiales, profesiones, misiones disponibles en las tablas), con índice bajo demanda y pausa breve al escribir; nombres de objetos sujetos a caché del cliente. Contexto: avisos de rango, reparación y equipo. Questie: solo se libera una marca propia identificable; no se alteran sus opciones. Pendiente: contraste integral de todos los jefes, botines y 16 planes; rediseño completo, rendimiento medido y pruebas con Questie en Forever. Las 47 rutas permanecen intactas, sin recalcular PX ni añadir atajos. DOCUMENTACION-976-CIERRE/INFORME.md.
 EN: 16 Sunken City and Lordaeron Ruins boss entries, 58 loot associations with observed rates; two rare encounters added, Lordaeron Captain filtered for Horde. First Aid quantities revised against Wowhead Forever and Artisan reminder before exceeding 225. Search includes a shared Catalog with an on-demand index and typing debounce; item names depend on the client cache. Context adds profession rank, repair and gear suggestions. Questie: release only an identifiable own waypoint; no changes to Questie settings. Pending: full external validation of all bosses, loot and 16 plans; full UI redesign, measured performance and live Questie/Forever testing. All 47 routes unchanged; no XP recalculation or keyboard bindings. See DOCUMENTACION-976-CIERRE/INFORME.md.
 
-9.7.6 — REVISIÓN ADICIONAL DE PRUEBA (24/11/2026)
+9.7.6 — REVISIÓN ADICIONAL (24/11/2026)
 ES: Ciudad de Dalaran: acceso por facción y nivel orientativo 28–35; 8 jefes con identificadores, consejos y porcentajes observados de botín principal. Nuevas consultas de compra conjunta, comparación de planes, recetas confirmadas, precios visibles de subasta (solo lectura si el cliente admite la API antigua), contexto y agrupación de visitas consecutivas. Convivencia opcional con Questie: se suspende también la creación del punto de ruta y el texto de distancia. Refresco del texto limitado a 5 consultas por segundo. Sin atajos ni cambios de experiencia o rutas. Los 59 dibujos originales NO se sustituyen: geometría, plantas faltantes, conexiones y posiciones exactas todavía no verificadas. Las profesiones y el botín restante tampoco están certificados. No se ha probado en el cliente Forever ni medido su rendimiento real. Véase DOCUMENTACION-REVISION-FINAL/INFORME.md.
 EN: City of Dalaran: faction access and suggested 28–35 range; 8 bosses with NPC IDs, tactics and observed main-loot rates. Combined shopping, plan comparison, confirmed recipes, visible auction prices (read-only legacy API when available), context and consecutive visit grouping. Optional Questie coexistence also suspends waypoint creation and distance text updates. Distance updates capped at five per second. No key bindings, XP or leveling-route changes. All 59 original drawings are unchanged: geometry, missing floors, connections and exact positions remain unverified. Professions and remaining loot are not certified. No in-client Forever testing or actual performance measurements. See DOCUMENTACION-REVISION-FINAL/INFORME.md.
 
@@ -394,7 +416,7 @@ REVISIÓN CARTOGRÁFICA 9.7.6 / CARTOGRAPHY REVIEW
 ES: selector Cliente/Dibujo cuando hay texturas disponibles; los 59 dibujos se conservan intactos. Corregida la zona interactiva de Kalendris para que coincida con la calavera dibujada. Los mapas siguen siendo orientativos, no certificados. Atal'Hakkar no representa todas las plantas clásicas. Véase DOCUMENTACION-CARTOGRAFIA/INFORME.md.
 EN: Client/Artwork selector when map textures are available; all 59 drawings are unchanged. Fixed Kalendris clickable area to match the painted skull. Artwork is illustrative, not certified. Sunken Temple lacks Classic floors. See DOCUMENTACION-CARTOGRAFIA/INFORME.md.
 
-VERSIÓN 9.7.6 — PRUEBA / TEST BUILD
+VERSIÓN 9.7.6
 
 ES: mapa en el modo mazmorra (jefes resaltados en mapa y lista), modo banda y un icono por misión en la ventana compacta; planes alternativos de profesiones, compra estimada y precios manuales; lista de herramientas /ga centro, buscador, consulta de jefes y viajes locales, convivencia opcional con Questie. Corregido botín y nivel recomendado de Excavación. Circuitos de torio: pequeño 245, rico 275.
 PENDIENTE: no se han reordenado las 47 rutas ni recalculado PX. No está certificado el 1–60, ni la disponibilidad de todas las recetas, ni el coste óptimo, ni todas las estrategias, accesos y porcentajes de botín de Forever. Las pruebas aisladas no sustituyen el cliente; no hay medición real de CPU/RAM. Sin atajos. Véase DOCUMENTACION-976/INFORME.md.
@@ -408,7 +430,7 @@ Creado por JKRiveroF
 De la versión más nueva a la más antigua. En el juego también lo ves con
 /ga novedades o con el botón Novedades de las opciones.
 
-Versión 9.7.6 (de prueba: falta probarla en el juego)
+Versión 9.7.6
   Mapa en el modo mazmorra, modo banda, un icono por misión en la
   ventana compacta y revisión de profesiones, botín, buscador y
   convivencia opcional con Questie.
@@ -464,13 +486,6 @@ Versión 9.7.6 (de prueba: falta probarla en el juego)
     cuando lo tiene y vuelve al dibujo de la guía. Magister Kalendris
     ya se puede pulsar sobre su calavera.
 
-  Falta probar en el juego
-  - Que el mapa del panel se ve bien y se mueve con él, que el
-    resaltado de los jefes se ve claro y que el modo banda reconoce el
-    nombre de cada banda.
-  - Que los iconos salen bien alineados con el texto de cada misión y
-    cambian a interrogante al completar los objetivos.
-
 Versión 9.7.5 — revisión técnica de viajes, profesiones y Questie (prueba)
   - Nuevo /ga viajes: cuenta cambios de mapa y regresos de la ruta activa para
     localizar recorridos mejorables. No reordena cadenas ni misiones.
@@ -485,7 +500,7 @@ Versión 9.7.5 — revisión técnica de viajes, profesiones y Questie (prueba)
     de recetas, viajes realmente ahorrables, botín y porcentajes de Forever,
     compatibilidad Questie y rendimiento real en el juego.
 
-Versión 9.7.5 (de prueba: falta probarla en el juego)
+Versión 9.7.5
   Ventana compacta con las misiones del paso, recetas que comprar y que no,
   pestañas que caben y muchos arreglos pequeños.
 
@@ -550,7 +565,7 @@ Versión 9.7.5 (de prueba: falta probarla en el juego)
     solo «Mazmorras por nivel».
 
 
-Versión 9.7.4 (de prueba: falta probarla en el juego)
+Versión 9.7.4
   Talentos según lo que tienes puesto, rangos nuevos en las barras y
   total de cada objeto en su información.
 
@@ -583,7 +598,7 @@ Versión 9.7.4 (de prueba: falta probarla en el juego)
   - Si tus otros personajes también lo tienen, sale cuántos tiene cada
     uno (lo último que vio la guía).
 
-Versión 9.7.3 (de prueba: falta probarla en el juego)
+Versión 9.7.3
   Menos viajes en las misiones extra y nuevo /ga auditoriaruta.
 
   Rutas
@@ -616,7 +631,7 @@ Versión 9.7.3 (de prueba: falta probarla en el juego)
   - Profesiones 1-300 y botín de jefes: falta contrastarlos con Forever.
   - Sin atajos de teclado.
 
-Versión 9.7.2 (de prueba: falta probarla en el juego)
+Versión 9.7.2
   Las 47 rutas llegan al nivel 60 solo con misiones.
 
   Rutas
@@ -643,7 +658,7 @@ Versión 9.7.2 (de prueba: falta probarla en el juego)
     un poco del juego (por ejemplo, «La limpieza del campamento kóbold»).
   - Hay que comprobar en el juego que se llega al 60 con la ruta.
 
-Versión 9.7 (de prueba: falta probarla en el juego)
+Versión 9.7
   Los arreglos de los informes de jugador novato y veterano de la 9.6.
 
   Guía
@@ -770,7 +785,7 @@ Versión 9.5
     quita en Ajustes › Básico o en Avanzado › Flecha.
   - La distancia del rombo sale en metros: «450 m», «1.8 km».
 
-  Pesca
+  Pesca (botón retirado en la 9.8.6)
   - Modo pesca: si llevas caña, sale un botón en pantalla. Un clic te
     pone la caña, guarda tus armas, baja la música, el ambiente y los
     diálogos, sube los efectos y lanza. Otro clic cuando pica saca el pez.

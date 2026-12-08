@@ -8,7 +8,7 @@ local L = GL.L
 
 local C = GL.colores
 local PLANTILLA = BackdropTemplateMixin and "BackdropTemplate" or nil
-local ALTO = 20
+local ALTO = 32   -- 9.8.4 (Quini: «los objetos útiles de las mazmorras se cortan»): dos líneas por objeto
 local bloques = setmetatable({}, { __mode = "k" })
 
 local function Publico(v)
@@ -147,12 +147,24 @@ local function EvaluarBotin(id, infoConsultada)
   if u.ComparacionParcial and u.ComparacionParcial(info, piezas) then return true, false, false, false, "parcial" end
   local dif = u.DiferenciaEquipo(suya, mia)
   if dif == nil then return true, false, false, false, aviso or "comparacion" end
-  return true, dif > 0, dif < 0, false, aviso
+  return true, dif > 0, dif < 0, false, aviso, { enlace = enlace, piezas = piezas }
 end
 local function EsUtil(id, infoConsultada)
-  local ok, util, mejor, peor, pendiente, aviso = pcall(EvaluarBotin, id, infoConsultada)
+  local ok, util, mejor, peor, pendiente, aviso, comparado = pcall(EvaluarBotin, id, infoConsultada)
   if not ok then return false, false, false, false, "comparacion" end
-  return util, mejor, peor, pendiente, aviso
+  return util, mejor, peor, pendiente, aviso, comparado
+end
+-- 9.8.4: lo que cambia respecto a lo que llevas (las estadísticas que más pesan para tu clase)
+local function Diferencias984(comparado)
+  if not (comparado and GL.DiferenciasStats983) then return {} end
+  local ok, difs = pcall(GL.DiferenciasStats983, comparado)
+  return ok and type(difs) == "table" and difs or {}
+end
+local function TextoDiferencia984(d, color)
+  local n = (GL.FormatoStat983 and GL.FormatoStat983(math.abs(d.delta))) or tostring(math.abs(d.delta))
+  local t = (d.delta > 0 and "+" or "-") .. n .. " " .. d.nombre
+  if not color then return t end
+  return (d.delta > 0 and C.VERDE or "|cffff7070") .. t .. C.FIN
 end
 local function AvisoBotin(aviso)
   if aviso == "requisitos" then return L"Requisitos especiales sin confirmar" end
@@ -171,15 +183,20 @@ local function CrearFila(b)
   brillo:SetAllPoints()
   brillo:SetColorTexture(1, 1, 1, 0.06)
   f.icono = f:CreateTexture(nil, "ARTWORK")
-  f.icono:SetWidth(16); f.icono:SetHeight(16)
+  f.icono:SetWidth(24); f.icono:SetHeight(24)
   f.icono:SetPoint("LEFT", f, "LEFT", 2, 0)
   f.pct = GL.Texto(f, "GameFontHighlightSmall", "RIGHT")
-  f.pct:SetPoint("RIGHT", f, "RIGHT", -2, 0)
+  f.pct:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
   f.pct:SetWidth(40)
+  -- 1.ª línea: el nombre; 2.ª: tipo, si mejora y en qué, y de dónde sale. Todo entero al pasar el ratón.
   f.nombre = GL.Texto(f, "GameFontHighlightSmall")
-  f.nombre:SetPoint("LEFT", f.icono, "RIGHT", 5, 0)
+  f.nombre:SetPoint("TOPLEFT", f.icono, "TOPRIGHT", 5, 1)
   f.nombre:SetPoint("RIGHT", f.pct, "LEFT", -4, 0)
   GL.UnaLinea(f.nombre)
+  f.detalle = GL.Texto(f, "GameFontHighlightSmall")
+  f.detalle:SetPoint("TOPLEFT", f.nombre, "BOTTOMLEFT", 0, -2)
+  f.detalle:SetPoint("RIGHT", f, "RIGHT", -2, 0)
+  GL.UnaLinea(f.detalle)
   f:SetScript("OnEnter", function(self)
     if not GameTooltip or not self.objeto then return end
     local o = self.objeto
@@ -187,6 +204,11 @@ local function CrearFila(b)
     if self.id then
       if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) else GameTooltip:SetHyperlink("item:" .. self.id) end
     elseif GameTooltip.SetText then GameTooltip:SetText(NombreBotinR11(o)) end
+    if self.difs and #self.difs > 0 then
+      local todas = {}
+      for _, d in ipairs(self.difs) do todas[#todas + 1] = TextoDiferencia984(d) end
+      GameTooltip:AddLine(L"Cambia respecto a lo que llevas: " .. table.concat(todas, ", ") .. ".", 0.6, 1, 0.6, true)
+    end
     if o.origenGrupo977 then GameTooltip:AddLine(L(o.origenGrupo977), 1, 1, 1, true) end
     if o.origen977 then GameTooltip:AddLine(L(o.origen977), 1, 1, 1, true) end
     if o.pendiente977 then GameTooltip:AddLine(L"Asociación pendiente de contraste", 1, 0.8, 0, true) end
@@ -222,7 +244,7 @@ GL.CrearBloqueBotin = function(padre)
   b.vacio:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -28)
   b.vacio:SetPoint("RIGHT", b, "RIGHT", -6, 0)
   -- 9.4.2: como mucho MAX_FILAS a la vez; el resto con la rueda (el botín de una banda tiene casi 200 objetos)
-  local MAX_FILAS = 22
+  local MAX_FILAS = 16   -- 9.8.4: filas de dos líneas
   b.desde = 0
   b:EnableMouseWheel(true)
   b:SetScript("OnMouseWheel", function(self, delta)
@@ -237,18 +259,18 @@ GL.CrearBloqueBotin = function(padre)
     for i = 1, #self.objetos do
       local o = self.objetos[i]
       local util, mejor, peor = false, false, false
-      local info, aviso
+      local info, aviso, comparado
       if o.id then
         info = Info(o.id) or false
         local pendiente
-        util, mejor, peor, pendiente, aviso = EsUtil(o.id, info)
+        util, mejor, peor, pendiente, aviso, comparado = EsUtil(o.id, info)
         if pendiente or not info or not info.enlace then pendientes = pendientes + 1 end
         if aviso and not util then sinComparar = sinComparar + 1 end
       end
       if not o.id then sinID = sinID + 1 end
       if o.mision977 then mejor, peor = false, false end
       if util then utiles = utiles + 1 end
-      if self.modo == "todo" or util then table.insert(lista, { o = o, mejor = mejor, peor = peor, info = info, aviso = aviso }) end
+      if self.modo == "todo" or util then table.insert(lista, { o = o, mejor = mejor, peor = peor, info = info, aviso = aviso, comparado = comparado }) end
     end
     self.todo.texto:SetText(L"Todo el botín (" .. #self.objetos .. ")")
     self.util.texto:SetText(L"Útil para ti (" .. utiles .. ")")
@@ -267,8 +289,28 @@ GL.CrearBloqueBotin = function(padre)
       f.id, f.enlace, f.objeto, f.aviso = o.id, info and info.enlace, o, lista[i].aviso
       f.icono:SetTexture(o.id and Icono(o.id, info) or "Interface\\Icons\\INV_Misc_QuestionMark")
       local tipo = info and ((info.ranura and info.ranura ~= "" and _G[info.ranura]) or info.subtipo) or nil
+      local e = lista[i]
       f.nombre:SetText((info and (ColorCalidad(info.calidad) .. NombreBotinR11(o, info) .. C.FIN) or (o.n and ("|cffffffff" .. NombreBotinR11(o) .. C.FIN)) or (C.GRIS .. L"Objeto " .. tostring(o.id or "?") .. C.FIN)) ..
-        (type(tipo) == "string" and (C.GRIS .. "  " .. tipo .. C.FIN) or "") .. (o.origenGrupo977 and (C.GRIS .. " — " .. L(o.origenGrupo977) .. C.FIN) or "") .. (o.origen977 and (C.GRIS .. " — " .. L(o.origen977) .. C.FIN) or "") .. (o.pendiente977 and (C.AMARILLO .. " [?]" .. C.FIN) or "") .. (o.mision977 and (C.GRIS .. " — " .. L"Objeto de misión" .. C.FIN) or "") .. (lista[i].aviso and (C.AMARILLO .. " — " .. AvisoBotin(lista[i].aviso) .. C.FIN) or "") .. (lista[i].mejor and ((lista[i].aviso and C.AMARILLO .. " · " .. L"posible mejora" or C.VERDE .. L"  ▲ mejor") .. C.FIN) or "") .. (lista[i].peor and not lista[i].aviso and ("|cfff05050" .. L"  ▼ peor" .. C.FIN) or ""))
+        (o.pendiente977 and (C.AMARILLO .. " [?]" .. C.FIN) or ""))
+      -- 2.ª línea: lo importante primero (mejora y en qué), luego tipo y origen
+      local partes = {}
+      f.difs = (e.mejor or e.peor) and Diferencias984(e.comparado) or nil
+      if e.mejor then
+        partes[#partes + 1] = e.aviso and (C.AMARILLO .. L"posible mejora" .. C.FIN) or (C.VERDE .. (L"  ▲ mejor"):gsub("^%s+", "") .. C.FIN)
+      elseif e.peor and not e.aviso then
+        partes[#partes + 1] = "|cfff05050" .. (L"  ▼ peor"):gsub("^%s+", "") .. C.FIN
+      end
+      if f.difs then   -- con aviso también: las estadísticas son las del objeto
+        local d = {}
+        for k = 1, math.min(2, #f.difs) do d[#d + 1] = TextoDiferencia984(f.difs[k], true) end
+        if #d > 0 then partes[#partes + 1] = table.concat(d, C.GRIS .. ", " .. C.FIN) end
+      end
+      if type(tipo) == "string" and tipo ~= "" then partes[#partes + 1] = C.GRIS .. tipo .. C.FIN end
+      if e.aviso and not e.mejor then partes[#partes + 1] = C.AMARILLO .. AvisoBotin(e.aviso) .. C.FIN end   -- con «posible mejora», el porqué al pasar el ratón
+      if o.mision977 then partes[#partes + 1] = C.GRIS .. L"Objeto de misión" .. C.FIN end
+      if o.origenGrupo977 then partes[#partes + 1] = C.GRIS .. L(o.origenGrupo977) .. C.FIN end
+      if o.origen977 then partes[#partes + 1] = C.GRIS .. L(o.origen977) .. C.FIN end
+      f.detalle:SetText(table.concat(partes, C.GRIS .. " · " .. C.FIN))
       f.pct:SetText(C.GRIS .. (o.p and (o.p .. " %") or "") .. C.FIN)
       f:ClearAllPoints()
       f:SetPoint("TOPLEFT", self, "TOPLEFT", 4, y)

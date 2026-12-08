@@ -58,8 +58,12 @@ local function Identidad()
     local ok; ok,k,n,r,g=pcall(GL.ClavePersonajeCuenta)
     if not ok then return nil end
   end
-  if not Texto(k) or not Texto(n) or not Texto(r) or not GUID(g) then return nil end
-  return "guid:"..g,n,r,g
+  -- 9.8.3 (Quini: las cajas de Hoy en 0 y «Esta sesión» sí contaba): Forever puede no dar el reino (Cuenta.lua usa
+  -- entonces r = "") y aquí se exigía reino, así que nunca se guardaba el día. Vale sin reino; sin GUID, la clave de Cuenta.
+  if not Texto(k) or not Texto(n) then return nil end
+  r = Texto(r) or ""
+  if GUID(g) then return "guid:"..g,n,r,g end
+  return "pj:"..k,n,r,nil
 end
 
 ------------------------------------------------------------------------
@@ -180,7 +184,7 @@ local function Sumar(dias)
       if v and type(k)=="string" then
         for _,campo in ipairs(CAMPOS) do r[campo]=r[campo]+v[campo] end
         for f,x in pairs(v.b) do r.b[f]=(r.b[f] or 0)+x end
-        local id=v.guid and ("guid:"..v.guid) or ("historico:"..k)
+        local id=v.guid and ("guid:"..v.guid) or (k:match("^pj:") and k) or ("historico:"..k)
         local e=r.pj[id]
         if not e then e={xp=0,q=0,t=0,n0=v.n0,n1=v.n1};r.pj[id]=e end
         e.nombre,e.clase,e.reino=v.nombre or k,v.clase or e.clase,v.reino or e.reino

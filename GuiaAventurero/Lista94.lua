@@ -140,8 +140,13 @@ function GL.CrearLista(padre, arriba)
     end
   end
 
-  function lista:Poner(datos, cabecera, vacio)
-    if datos ~= self.datos then self.desde = 0 end
+  -- 9.8.3 (Quini: la lista de Clase volvía arriba cada poco): el refresco periódico arma una tabla nueva cada vez y
+  -- eso ponía el desplazamiento a 0. Ahora solo se vuelve arriba si cambia la lista de verdad: otra clave (si quien
+  -- llama la da) o otra cabecera (sin contar los números, que cambian solos). Pintar ya recorta lo que no cabe.
+  function lista:Poner(datos, cabecera, vacio, clave)
+    local firma = clave ~= nil and ("c:" .. tostring(clave)) or ("t:" .. string.gsub(tostring(cabecera or ""), "%d", ""))
+    if firma ~= self.firma then self.desde = 0 end
+    self.firma = firma
     self.datos, self.cabecera, self.vacio = datos or {}, cabecera, vacio
     self:Pintar()
   end

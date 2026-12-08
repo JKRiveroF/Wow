@@ -1009,6 +1009,15 @@ local function EstadoCadena(c)
   return hechas, #c.pasos
 end
 
+-- 9.8.3 (Quini): lista de Clase desplegable. Por defecto solo las misiones principales; abiertas las que están en
+-- curso (las del botón «Siguiente»). Pulsar la cabecera abre o cierra sus pasos y se recuerda por personaje.
+local RefrescarClase983
+local function Abiertas983()
+  local db = GuiaAventureroDB
+  if type(db) ~= "table" then return {} end
+  if type(db.claseAbiertas983) ~= "table" then db.claseAbiertas983 = {} end
+  return db.claseAbiertas983
+end
 local function Filas()
   local filas = {}
   local cadenas = GL.CadenasDeClase()
@@ -1049,14 +1058,24 @@ local function Filas()
     local idiomaPendiente = GL.ingles and "Partial chain" or "Cadena parcial"
     local nv = Nivel()
     local color = (objetoPresente or aprendidas or finalHecho or hechas == total or bloqueado) and C.GRIS or (nv >= c.nivel and C.VERDE or C.GRIS)
+    local clave983 = tostring(c.titulo) .. "@" .. tostring(c.nivel)
+    local abierta = Abiertas983()[clave983]
+    if abierta == nil then
+      -- en curso: tiene «Siguiente» y ya hiciste o llevas alguna de sus misiones
+      local empezada = (hechas or 0) > 0
+      for _, p in ipairs(c.pasos) do if Llevo(p.q) then empezada = true; break end end
+      abierta = siguiente ~= nil and empezada and not c.repetible
+    end
     table.insert(filas, {
       titulo = true, hecha = objetoPresente or aprendidas or finalHecho or (not c.incompleta and hechas == total),
-      texto = c.titulo .. C.GRIS .. L"  · nivel " .. c.nivel .. C.FIN,
+      texto = (abierta and "[-] " or "[+] ") .. c.titulo .. C.GRIS .. L"  · nivel " .. c.nivel .. C.FIN,
+      abierta983 = abierta, clave983 = clave983,
+      alPulsar = function() Abiertas983()[clave983] = not abierta; if RefrescarClase983 then RefrescarClase983() end end,
       detalle = color .. (objetoPresente and (GL.ingles and "Totem obtained" or "Tótem obtenido") or aprendidas and (GL.ingles and "Abilities learned" or "Habilidades aprendidas") or ((finalHecho or (not c.incompleta and hechas == total)) and L"Hecha" or (c.repetible and (GL.ingles and "Repeatable" or "Repetible") or (c.incompleta and idiomaPendiente or (hechas .. "/" .. total .. L" misiones"))))) .. C.FIN .. " · " .. (bloqueado and (c.clase=="ROGUE" and (GL.ingles and "Complete the Poisons unlock first. " or "Completa primero el desbloqueo de venenos. ") or (c.clase=="SHAMAN" and (GL.ingles and "Complete Call of Air first. " or "Completa primero la llamada del aire. ") or (GL.ingles and "Complete taming first. " or "Completa primero la doma. "))) or "") .. notaObjeto .. (c.nota or ""),
       destino = siguiente and DestinoPaso(siguiente), boton = siguiente and DestinoPaso(siguiente) and L"Siguiente" or nil,
-      ayudaTitulo = c.titulo, ayudaTexto = c.nota,
+      ayudaTitulo = c.titulo, ayudaTexto = (c.nota and (c.nota .. "\n\n") or "") .. (abierta and L"Pulsa para ocultar sus misiones." or L"Pulsa para ver sus misiones."),
     })
-    for i, p in ipairs(c.pasos) do
+    for i, p in ipairs(abierta and c.pasos or {}) do
       local d = DestinoPaso(p)
       local hecha = not c.repetible and Hecha(p.q)
       local estado = hecha and (C.VERDE .. L"hecha" .. C.FIN) or (Llevo(p.q) and (C.AMARILLO .. L"en tu diario: entrégala" .. C.FIN)) or
@@ -1085,6 +1104,7 @@ end
 local panel, lista, boton
 local function Refrescar()
   if not panel or not panel:IsShown() then return end
+  RefrescarClase983 = Refrescar
   local filas, n = Filas()
   local esp = GuiaAventureroDB and GuiaAventureroDB.especializacion
   boton.texto:SetText(L"Especialización" .. (esp and (": " .. L(esp)) or ""))
@@ -1113,7 +1133,7 @@ local function CrearPanel()
     espera = espera + dt
     if espera >= 2 then espera = 0; Refrescar() end
   end)
-  GL.modos.clase = { panel = panel, refrescar = Refrescar }
+  GL.modos.clase = { panel = panel, refrescar = Refrescar, lista = lista }   -- 9.8.3: lista para las pruebas
 end
 
 GL.perezosos = GL.perezosos or {}

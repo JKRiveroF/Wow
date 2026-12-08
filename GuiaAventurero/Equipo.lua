@@ -196,6 +196,7 @@ end
 
 -- 7.6: mejor pieza a tu nivel por ranura, del botín de las mazmorras de tu nivel (DatosWowhead.lua), con los pesos de tu ruta.
 local MEJORES = 6   -- 9.4.2: sin el bloque Dinero caben más
+local ALTO_MEJOR = 30   -- 9.8.3 (Quini: «no se ve bien lo que mejora»): dos líneas por objeto
 local BASE = 6     -- 9.4.2: hueco que dejaba el dinero abajo (antes 96)
 local cacheMejores, cacheT, cacheContexto = nil, -100, nil
 -- Prioridad: mejoras equipables ahora, luego ganancia, nivel y orden estable.
@@ -264,7 +265,7 @@ local function MejoresANivel()
             local gana = u.DiferenciaEquipo(nota, coste)
             if r and gana and gana > 0 then
               local e = { r = r, id = o.id, enlace = enlace, gana = gana, m = m, jefe = j.n,
-                futura = futura, nivelReq = requerido, nivelFuente = m.min, mision = false, requisitosSinConfirmar = RequisitosSinConfirmar(u, enlace), parcial = u.ComparacionParcial and u.ComparacionParcial(info, piezas) or false }
+                futura = futura, nivelReq = requerido, nivelFuente = m.min, mision = false, requisitosSinConfirmar = RequisitosSinConfirmar(u, enlace), parcial = u.ComparacionParcial and u.ComparacionParcial(info, piezas) or false, piezas = piezas }
               if not mejor[r] or Antes(e, mejor[r]) then mejor[r] = e end
             end
           end
@@ -292,9 +293,9 @@ local function MejoresANivel()
                 local nota = u.Puntuar(enlace, info, pesos)
                 local gana = u.DiferenciaEquipo(nota, coste)
                 if r and gana and gana > 0 then
-                  local nombre = tostring(d.n or ""):match("^%S+: (.-) %(") or tostring(d.n or L"Misión")
+                  local nombre = tostring(d.n or ""):match("^.-: (.-) %(") or tostring(d.n or L"Misión")
                   local e = { r = r, id = id, enlace = enlace, gana = gana, m = { n = sec.titulo or L"Ruta" }, jefe = nombre,
-                    mision = true, futura = futura, nivelReq = requerido, nivelFuente = sec.min or 1, requisitosSinConfirmar = RequisitosSinConfirmar(u, enlace), parcial = u.ComparacionParcial and u.ComparacionParcial(info, piezas) or false }
+                    mision = true, futura = futura, nivelReq = requerido, nivelFuente = sec.min or 1, requisitosSinConfirmar = RequisitosSinConfirmar(u, enlace), parcial = u.ComparacionParcial and u.ComparacionParcial(info, piezas) or false, piezas = piezas }
                   if not mejor[r] or Antes(e, mejor[r]) then mejor[r] = e end
                 end
               end
@@ -322,19 +323,75 @@ local function Parte(nombre, fn)
   end
 end
 
+-- 9.8.3: diferencias de estadísticas entre el objeto y lo que llevas en esa ranura, ordenadas por lo que pesan
+local function FormatoStat983(v)
+  if math.abs(v - math.floor(v + 0.5)) < 0.05 then return tostring(math.floor(v + 0.5)) end
+  return (string.format("%.1f", v):gsub("%.", GL.ingles and "." or ","))
+end
+local function DiferenciasStats983(e)
+  local u, equipo = U(), Equipo()
+  local res = {}
+  if not (u and u.Estadisticas and equipo and e and e.enlace) then return res end
+  local pesos = equipo.pesos or {}
+  local nuevo = u.Estadisticas(e.enlace) or {}
+  local viejo = {}
+  for _, p in ipairs(e.piezas or {}) do
+    for k, v in pairs(u.Estadisticas(p) or {}) do viejo[k] = (viejo[k] or 0) + v end
+  end
+  local claves = {}
+  for k in pairs(nuevo) do claves[k] = true end
+  for k in pairs(viejo) do claves[k] = true end
+  for k in pairs(claves) do
+    local peso = pesos[k]
+    if k == "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" then peso = pesos.VARITA or pesos.DISTANCIA or pesos.DPS or peso end
+    local delta = (nuevo[k] or 0) - (viejo[k] or 0)
+    local nombre = NombreStat(k)
+    if peso and type(delta) == "number" and math.abs(delta) >= 0.05 and nombre ~= "" then
+      res[#res + 1] = { clave = k, delta = delta, nombre = nombre, valor = math.abs(peso * delta) }
+    end
+  end
+  table.sort(res, function(a, b) if a.valor ~= b.valor then return a.valor > b.valor end return a.clave < b.clave end)
+  return res
+end
+GL.DiferenciasStats983, GL.FormatoStat983 = DiferenciasStats983, FormatoStat983   -- 9.8.4: también el botín de Mazmorras
 local function PintarMejores()
   -- 7.6: mejor a tu nivel
   local okM, mejores = pcall(MejoresANivel)
   mejores = (okM and mejores) or {}
   local nivel = Leer(UnitLevel, "player")
   if not NumeroValido(nivel) or nivel < 1 or nivel % 1 ~= 0 then nivel = nil end
-  ui.mejorTitulo:SetText(L"Mejor a tu nivel " .. C.GRIS .. "(" .. (nivel or "?") .. L", mazmorras y misiones de tu ruta)" .. C.FIN)
+  ui.mejorTitulo:SetText(L"Mejor a tu nivel " .. C.GRIS .. "(" .. (nivel or "?") .. ")" .. C.FIN)   -- 9.8.3: sin cortar; de dónde sale, en cada fila
   for i = 1, MEJORES do
     local fm, e = ui.mejor[i], mejores[i]
     fm.e = e
     if e then
-      fm.texto:SetText(L(NOMBRES_RANURA[e.r] or "?") .. ": " .. e.enlace .. " " .. ((e.parcial or e.requisitosSinConfirmar or e.futura) and C.GRIS or C.VERDE) .. "+" .. Formato(e.gana) .. C.FIN ..
-        C.GRIS .. (e.futura and (" · " .. L"Mejora futura") or "") .. (nivel and e.nivelReq > nivel and (" · " .. L"Nivel requerido" .. " " .. e.nivelReq) or "") .. (nivel and e.nivelFuente > nivel and (" · " .. L"Nivel orientativo de la fuente" .. " " .. e.nivelFuente) or "") .. (e.requisitosSinConfirmar and (" · " .. L(AVISO_REQUISITOS)) or "") .. (e.parcial and (" · " .. L"Estadísticas o efectos sin valorar") or "") .. " · " .. e.m.n .. " (" .. e.jefe .. ")" .. C.FIN)
+      fm.texto:SetText(L(NOMBRES_RANURA[e.r] or "?") .. ": " .. e.enlace)
+      -- lo que mejora: las estadísticas que cambian respecto a lo que llevas (las que más pesan para tu clase)
+      local difs = DiferenciasStats983(e)
+      local partes = {}
+      for k = 1, math.min(3, #difs) do
+        local d = difs[k]
+        partes[#partes + 1] = (d.delta > 0 and C.VERDE .. "+" or "|cffff7070-") .. FormatoStat983(math.abs(d.delta)) .. " " .. d.nombre .. C.FIN
+      end
+      local mejora = #partes > 0 and table.concat(partes, C.GRIS .. ", " .. C.FIN) or ((e.parcial and C.GRIS or C.VERDE) .. "+" .. Formato(e.gana) .. " " .. L"según la guía" .. C.FIN)
+      local avisos = {}
+      if e.futura then avisos[#avisos + 1] = L"Mejora futura" end
+      if nivel and e.nivelReq > nivel then avisos[#avisos + 1] = L"Nivel requerido" .. " " .. e.nivelReq end
+      if nivel and e.nivelFuente > nivel then avisos[#avisos + 1] = L"Nivel orientativo de la fuente" .. " " .. e.nivelFuente end
+      if e.requisitosSinConfirmar then avisos[#avisos + 1] = L(AVISO_REQUISITOS) end
+      if e.parcial then avisos[#avisos + 1] = L"Estadísticas o efectos sin valorar" end
+      local fuente = e.m.n .. " (" .. e.jefe .. ")"
+      fm.detalle:SetText(mejora .. C.GRIS .. " · " .. fuente .. C.FIN)
+      local ayuda = {}
+      if #difs > 0 then
+        local todas = {}
+        for _, d in ipairs(difs) do todas[#todas + 1] = (d.delta > 0 and "+" or "-") .. FormatoStat983(math.abs(d.delta)) .. " " .. d.nombre end
+        ayuda[#ayuda + 1] = L"Cambia respecto a lo que llevas: " .. table.concat(todas, ", ") .. "."
+      end
+      ayuda[#ayuda + 1] = L"Puntuación de la guía: " .. "+" .. Formato(e.gana)
+      ayuda[#ayuda + 1] = L"De: " .. fuente
+      for _, a in ipairs(avisos) do ayuda[#ayuda + 1] = a end
+      fm.lineasAyuda = ayuda
       fm:Show()
     else
       fm:Hide()
@@ -470,7 +527,7 @@ local function PintarLlevas()
     for _, f in ipairs(ui.filas) do f:Hide() end
     ui.resto:SetText("")
     PintarMuneco(ui.yLista)
-    if ui.desp then ui.desp:Ajustar(ui.yLista + ALTO_MUNECO + 8 + (BASE + 22 + MEJORES * 18) + 20) end
+    if ui.desp then ui.desp:Ajustar(ui.yLista + ALTO_MUNECO + 8 + (BASE + 22 + MEJORES * ALTO_MEJOR) + 20) end
     return
   end
   if ui.muneco then ui.muneco:Hide() end
@@ -526,7 +583,7 @@ local function PintarLlevas()
   ui.resto:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -ui.yLista - mostrar * ALTO_FILA - 2)
   ui.resto:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
   -- 7.9.2: alto que hace falta para que no se pise con lo de abajo; si no cabe, sale la barra
-  if ui.desp then ui.desp:Ajustar(ui.yLista + mostrar * ALTO_FILA + 2 + 16 + 8 + (BASE + 22 + MEJORES * 18) + 20) end
+  if ui.desp then ui.desp:Ajustar(ui.yLista + mostrar * ALTO_FILA + 2 + 16 + 8 + (BASE + 22 + MEJORES * ALTO_MEJOR) + 20) end
 end
 
 local function Refrescar()
@@ -564,7 +621,7 @@ end
 local function Disponer()
   if not panel then return end
   local visible = (ui.desp and ui.desp.sf:GetHeight()) or (panel:GetHeight() or 0)   -- 7.9.2: el alto de la ventana, no el del panel
-  local libre = visible - ui.yLista - (BASE + 16) - 16 - 22 - MEJORES * 18   -- abajo: mejor a tu nivel y la línea de vacías
+  local libre = visible - ui.yLista - (BASE + 16) - 16 - 22 - MEJORES * ALTO_MEJOR   -- abajo: mejor a tu nivel y la línea de vacías
   local caben = math.max(3, math.floor(libre / ALTO_FILA))
   for i = #ui.filas + 1, caben do
     local f = CreateFrame("Frame", nil, panel)
@@ -601,7 +658,7 @@ local function CrearPanel()
   ui.resto = GL.Texto(panel, "GameFontHighlightSmall")
   GL.UnaLinea(ui.resto)
   -- 7.6: mejor a tu nivel (encima del dinero)
-  local yM = BASE + 22 + MEJORES * 18
+  local yM = BASE + 22 + MEJORES * ALTO_MEJOR
   ui.mejorTitulo = GL.Texto(panel, "GameFontNormal")
   ui.mejorTitulo:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, yM)
   ui.mejorTitulo:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, yM); GL.UnaLinea(ui.mejorTitulo)   -- 7.6.1: dentro del marco
@@ -612,9 +669,9 @@ local function CrearPanel()
   ui.mejor = {}
   for i = 1, MEJORES do
     local fm = CreateFrame("Frame", nil, panel)
-    fm:SetHeight(18)
-    fm:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, yM - 4 - i * 18)
-    fm:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, yM - 4 - i * 18)
+    fm:SetHeight(ALTO_MEJOR)
+    fm:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, yM - 4 - i * ALTO_MEJOR)
+    fm:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, yM - 4 - i * ALTO_MEJOR)
     fm.ver = GL.CrearBoton(fm, L"Ver", function(self)
       local e = self:GetParent().e
       if e and not e.mision and GL.AbrirMazmorra then GL.AbrirMazmorra(e.m.n) end
@@ -623,9 +680,25 @@ local function CrearPanel()
     fm.ver:SetPoint("RIGHT", fm, "RIGHT", 0, 0)
     if GL.Ayuda then GL.Ayuda(fm.ver, L"Ver", L"Abre la mazmorra en la guía de mazmorras, con sus jefes y su botín.") end
     fm.texto = GL.Texto(fm, "GameFontHighlightSmall")
-    fm.texto:SetPoint("LEFT", fm, "LEFT", 0, 0)
+    fm.texto:SetPoint("TOPLEFT", fm, "TOPLEFT", 0, -1)
     fm.texto:SetPoint("RIGHT", fm.ver, "LEFT", -4, 0)
     GL.UnaLinea(fm.texto)
+    -- 9.8.3: segunda línea con lo que mejora (estadísticas) y de dónde sale; todo, al pasar el ratón
+    fm.detalle = GL.Texto(fm, "GameFontHighlightSmall")
+    fm.detalle:SetPoint("TOPLEFT", fm, "TOPLEFT", 10, -15)
+    fm.detalle:SetPoint("RIGHT", fm.ver, "LEFT", -4, 0)
+    GL.UnaLinea(fm.detalle)
+    fm:EnableMouse(true)
+    fm:SetScript("OnEnter", function(self)
+      if not (GameTooltip and self.e) then return end
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      local ok = self.e.enlace and GameTooltip.SetHyperlink and pcall(GameTooltip.SetHyperlink, GameTooltip, self.e.enlace)
+      if not ok then GameTooltip:AddLine(tostring(self.e.enlace or "?"), 1, 1, 1) end
+      GameTooltip:AddLine(" ")
+      for _, l in ipairs(self.lineasAyuda or {}) do GameTooltip:AddLine(l, 0.85, 0.85, 0.85, true) end
+      GameTooltip:Show()
+    end)
+    fm:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     fm:Hide()
     ui.mejor[i] = fm
   end

@@ -131,7 +131,13 @@ local function Estado(e, categoria)
     if not CuentaValida(n) then n = Consulta(GetItemCount, id, true) end
   end
   if CuentaValida(n) and n > 0 then return "objeto" end
-  if aprendido == false and not (categoria == "juguetes" and (e.tipoJugueteSinConfirmar977 or e.temporal977)) and (not id or (CuentaValida(n) and n == 0)) then return "ausente" end
+  -- 9.8.3 (Quini: «2 sin confirmar» que no tiene): un juguete dudoso o temporal que el juego dice que no tienes y que
+  -- no está en tus bolsas ni en el banco es «no lo tienes», no «sin confirmar». Sin lectura de bolsas, sigue sin confirmar.
+  if aprendido == false and categoria == "juguetes" and (e.tipoJugueteSinConfirmar977 or e.temporal977) then
+    if id and CuentaValida(n) and n == 0 then return "ausente" end
+    return "desconocido"
+  end
+  if aprendido == false and (not id or (CuentaValida(n) and n == 0)) then return "ausente" end
   return "desconocido"
 end
 -- Instantáneas exclusivamente de interfaz: nunca persistir estados entre personajes.

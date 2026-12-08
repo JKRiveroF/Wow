@@ -1284,24 +1284,53 @@ end
 
 -- Para sacerdote, un consejo favorable no acredita por sí solo que la fila sea un
 -- rango entrenable: no comprar un códice, talento inicial o una coincidencia ambigua.
-local function ServicioSacerdoteSeguro(nombre,rango)
-  local candidato
+-- 9.8.2: si el cliente aún no da el texto del rango (GetSpellSubtext vacío para hechizos que no tienes), la fila
+-- «Cono de frío (Rango 2)» no casaba con ninguna entrada y nada salía como Compra. Entonces vale el número del rango:
+-- la entrada n.º k de ese nombre en el entrenamiento de la ruta, ordenadas por nivel.
+local function NumeroRango982(r) return tonumber(tostring(r or ""):match("(%d+)")) end
+local function CandidatoAuditado(nombre,rango)
   local raza=GL.Raza and GL.Raza()
-  local nivel=GL.NivelJugadorR14 and GL.NivelJugadorR14()
-  if not nivel then return false end
+  local candidato, mismos, sinTexto = nil, {}, true
   for _,e in ipairs(GL.EntrenamientoAuditado(GL.RUTA)) do
-    if (not e.raza or e.raza==raza) and NombreHechizo(e.id)==nombre and RangoHechizo(e.id)==(rango or "") then
-      if candidato then return false end
-      candidato=e
+    if (not e.raza or e.raza==raza) and NombreHechizo(e.id)==nombre then
+      local r=RangoHechizo(e.id)
+      if r~="" then sinTexto=false end
+      if r==(rango or "") then
+        if candidato then return nil end
+        candidato=e
+      end
+      mismos[#mismos+1]=e
     end
   end
+  if candidato or not sinTexto or #mismos==0 then return candidato end
+  table.sort(mismos,function(x,y) if (x.n or 0)~=(y.n or 0) then return (x.n or 0)<(y.n or 0) end return x.id<y.id end)
+  local k=NumeroRango982(rango)
+  -- 9.8.2: el rango 1 puede ser un talento (Lanza de hielo 1312002) que no está en el entrenamiento: contar por la
+  -- cadena de rangos de la guía (la misma que usan las barras) y no por la posición, que se iba un rango arriba.
+  local cadena=k and GL.CadenaDeHechizo and GL.CadenaDeHechizo(mismos[1].id)
+  if cadena and cadena[k] then
+    for _,e in ipairs(mismos) do if e.id==cadena[k] then return e, true end end
+    return nil
+  end
+  if k then return mismos[k], true end
+  if #mismos==1 then return mismos[1], true end
+end
+GL._CandidatoAuditado982 = CandidatoAuditado   -- pruebas
+local function ServicioSacerdoteSeguro(nombre,rango)
+  local nivel=GL.NivelJugadorR14 and GL.NivelJugadorR14()
+  if not nivel then return false end
+  local candidato=CandidatoAuditado(nombre,rango)
   return candidato and candidato.n<=nivel and not Conocido(candidato.id) and RequisitosCumplidos(candidato,false)
 end
 
 -- No comprar automáticamente un rango ambiguo, tablilla, talento ni competencia externa.
 local function ServicioChamanSeguro(nombre,rango)
   if not ServicioSacerdoteSeguro(nombre,rango) then return false end
-  local function coincide(e) return NombreHechizo(e.id)==nombre and RangoHechizo(e.id)==(rango or "") end
+  local candidato,porNumero=CandidatoAuditado(nombre,rango)
+  local function coincide(e)
+    if porNumero then return candidato and e.id==candidato.id end
+    return NombreHechizo(e.id)==nombre and RangoHechizo(e.id)==(rango or "")
+  end
   for _,e in ipairs(GL.RangosAuditadosPendientes()) do if coincide(e) then return false end end
   for _,e in ipairs(GL.ExtrasAuditados(GL.RUTA)) do if coincide(e) then return false end end
   return true
@@ -1324,14 +1353,23 @@ local function PrecioServicioR14(i)
   if ok and EnteroInstructorR14(p) then return p end
 end
 -- Hechizos que ofrece el instructor ahora mismo, con su consejo.
+-- 9.8.2: en el cliente 1.60.1 alguna fila no se dejaba leer y se perdía toda la lista («No se pudo leer la lista»):
+-- ahora se enseña lo que sí se lee (la recomendación); completa = false solo impide comprar sola.
+GL.lecturaInstructor982 = GL.lecturaInstructor982 or {}
 local function Servicios()
   local filas = {}
   local cantidad = CantidadServiciosR14()
-  if not cantidad then return {},false end
+  if not cantidad then GL.lecturaInstructor982.motivo = "GetNumTrainerServices"; return {},false end
+  local completa, fallos = true, {}
   for i = 1,cantidad do
     local nombre, rango, tipo = FilaServicioR14(i)
-    if not nombre then return {},false end
-    if tipo == "available" then
+    if not nombre then
+      completa = false
+      if #fallos < 5 then
+        local ok, n, r, t = pcall(GetTrainerServiceInfo, i)
+        fallos[#fallos + 1] = i .. ":" .. (ok and (type(n) .. "/" .. type(r) .. "/" .. tostring(t)) or "error")
+      end
+    elseif tipo == "available" then
       local c = Consejo(nombre)
       -- Nunca gastar puntos de mascota ni comprar sus recetas por nombre ambiguo.
       -- Las lecciones de mascota se compran desde la interfaz nativa; el addon solo informa.
@@ -1350,14 +1388,18 @@ local function Servicios()
       end
       -- No confundir una lectura fallida con una leccion gratuita.
       local precio = PrecioServicioR14(i)
-      if precio == nil then return {},false end
+      if precio == nil then
+        completa = false
+        if #fallos < 5 then fallos[#fallos + 1] = i .. ":precio" end
+      end
       table.insert(filas, { i = i, nombre = nombre, rango = rango, precio = precio, c = c,
         orden = c and ORDEN[c.c] or 4, prioridad = c and c.prioridad or 999 })
     end
   end
-  if CantidadServiciosR14() ~= cantidad then return {},false end
+  if CantidadServiciosR14() ~= cantidad then completa = false; fallos[#fallos + 1] = "cambia la cantidad" end
+  GL.lecturaInstructor982.motivo = (#fallos > 0) and (cantidad .. " filas; " .. table.concat(fallos, ", ")) or nil
   table.sort(filas, OrdenFila)
-  return filas,true
+  return filas, completa
 end
 
 local function Actualizar()
@@ -1392,14 +1434,19 @@ local function Actualizar()
     end
   end
   for i = 1, #filas do
-    if filas[i].c and filas[i].c.c == "comprar" then coste = coste + filas[i].precio end
+    if filas[i].c and filas[i].c.c == "comprar" and filas[i].precio then coste = coste + filas[i].precio end
   end
   local pie
-  local hayCompra = coste > 0 or n > 0
+  local hayCompra = (coste > 0 or n > 0) and completa   -- 9.8.2: sin lectura completa no hay botón de comprar
   local nivel = GL.NivelJugadorR14 and GL.NivelJugadorR14()
   local sig = nivel and GL.SiguienteEntrenamiento and GL.SiguienteEntrenamiento(nivel)
   local vuelve = sig and ("\n" .. C.GRIS .. L"Vuelve al instructor al " .. sig .. "." .. C.FIN) or ""
-  if not completa then
+  local aviso = ""
+  if not completa and GL.lecturaInstructor982.motivo and GL.Fallo then GL.Fallo("instructor", GL.lecturaInstructor982.motivo) end
+  if not completa and #filas > 0 then
+    aviso = "\n" .. C.GRIS .. L"Alguna fila del instructor no se pudo leer: la guía no compra sola esta vez." .. C.FIN
+  end
+  if not completa and #filas == 0 then
     pie = C.AMARILLO .. L"No se pudo leer la lista del instructor. Vuelve a intentarlo." .. C.FIN
   elseif #filas == 0 then
     pie = C.GRIS .. L"No hay nada nuevo que aprender ahora: no hace falta comprar nada." .. C.FIN .. vuelve
@@ -1409,12 +1456,13 @@ local function Actualizar()
     local okDinero, dinero = pcall(GetMoney)
     if not okDinero or not EnteroInstructorR14(dinero) then dinero=nil; hayCompra=false end
     pie = L"Lo recomendado cuesta " .. Dinero(coste) .. C.GRIS .. L"  (tienes " .. (dinero and Dinero(dinero) or "?") .. ")" .. C.FIN
-    if dinero and coste > dinero then pie = pie .. "\n" .. C.AMARILLO .. L"No te llega para todo: se compra en orden hasta donde llegue." .. C.FIN end
+    if dinero and coste > dinero and completa then pie = pie .. "\n" .. C.AMARILLO .. L"No te llega para todo: se compra en orden hasta donde llegue." .. C.FIN end
     if #filas > MAX_LINEAS then pie = pie .. "\n" .. C.GRIS .. "Y " .. (#filas - MAX_LINEAS) .. L" más en la lista del instructor." .. C.FIN end
-    if AutoActivo() then
+    if AutoActivo() and completa then   -- 9.8.2: con lectura incompleta no compra sola
       pie = pie .. "\n" .. C.GRIS .. L"La guía compra sola lo marcado con Compra (Mayús al abrir el instructor para no hacerlo)." .. C.FIN
     end
   end
+  pie = pie .. aviso
   panel.pie:ClearAllPoints()
   panel.pie:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y - 4)
   panel.pie:SetText(pie)

@@ -382,6 +382,7 @@ end)
 local t
 local function Crear(panel)
   t = CreateFrame("Frame", nil, panel, PLANTILLA)
+  if t.EnableMouse then t:EnableMouse(true) end   -- 9.8.2: la ayuda con todo el texto
   t.icono = t:CreateTexture(nil, "ARTWORK")
   t.icono:SetSize(18, 18)
   t.icono:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -7)
@@ -435,30 +436,37 @@ function GL.TarjetaRecoleccion(panel, y, ancho)
   local txt = L"Tramo " .. rec.tramo.d .. "-" .. math.min(300, rec.tramo.h - 1) .. ": " .. C.AMARILLO .. L(rec.tramo.que) .. C.FIN .. ".\n" ..
     L"Zona: " .. C.AZUL .. zona.nombre .. C.FIN .. L" · vuelta de " .. #zona.puntos .. L" paradas" ..
     (#rec.zonas > 1 and (C.GRIS .. " (" .. #rec.zonas .. L" zonas para tu tramo)" .. C.FIN) or "") ..
-    (siguiendo and ("\n" .. C.VERDE .. L"Siguiendo: parada " .. sigo.i .. L" de " .. #zona.puntos .. "." .. C.FIN) or "") ..
-    "\n" .. C.GRIS .. L"Paradas orientativas: no se ha verificado la densidad de recursos ni la accesibilidad de cada punto." .. C.FIN
+    (siguiendo and ("\n" .. C.VERDE .. L"Siguiendo: parada " .. sigo.i .. L" de " .. #zona.puntos .. "." .. C.FIN) or "")
+  -- 9.8.2: versión corta (como la 9.7.9.1 en Profesiones): en la tarjeta, solo lo de tu nivel; el resto, al pasar el ratón
+  local mas = {}
+  if rec.prof.skill ~= 393 then mas[1] = L"Paradas orientativas: no se ha verificado la densidad de recursos ni la accesibilidad de cada punto." end
+  local function Mas(x) mas[#mas + 1] = x end
+  local REQ_RANGO = { [75] = 50, [150] = 125, [225] = 200 }
+  local verRango = rec.tope and REQ_RANGO[rec.tope] and rec.nivel >= REQ_RANGO[rec.tope]
   if rec.tope and rec.tope<300 and rec.nivel>=rec.tope then
     txt=txt.."\n"..C.AMARILLO..L"Límite de profesión alcanzado: puedes recolectar materiales, pero no ganar más habilidad hasta desbloquear el siguiente rango."..C.FIN
   end
   if rec.prof.skill == 393 then
-    txt=txt.."\n"..L"Nivel máximo orientativo de criatura: "..GL.NivelMaxDesuello977(rec.nivel)..". "..L"Comprueba el requisito del cadáver y lleva un cuchillo de desuello."
-    txt=txt.."\n"..L"Paradas orientativas: no se ha verificado la densidad de bestias ni la accesibilidad de cada punto."
-    txt=txt.."\n"..L"Desuella cadáveres aptos después de saquearlos por completo; el cuero depende de la criatura."
-    txt=txt.."\n"..L"Bonificaciones de Desuello: Cuchillo de desollar afilado +3 equipado; encantamientos de guantes +5 o +10 (no acumulables entre sí)."
-    txt=txt.."\n"..L"Conserva Cuero prístino, Pellejo prístino y Escama prístina: materiales escasos adicionales para fabricación; no tienen un botín garantizado."
-    if rec.nivel>=300 then txt=txt.."\n"..L"Campamento: banco de trampero (300), contiene una trampa con una bestia desollable."
-    elseif rec.nivel>=140 then txt=txt.."\n"..L"Campamento: guía de campo (140), permite rastrear bestias."
-    elseif rec.nivel>=20 then txt=txt.."\n"..L"Campamento: silla (20), bonificación de golpe crítico." end
-    if rec.nivel>=140 then txt=txt.."\n"..L"Los campamentos avanzados requieren planos; reutilización compartida de 60 min." end
-    if rec.nivel>=250 then txt=txt.."\n"..L"Los materiales viles de nivel alto se incorporarán en próximas versiones cuando se confirmen sus requisitos." end
+    txt=txt.."\n"..L"Nivel máximo orientativo de criatura: "..GL.NivelMaxDesuello977(rec.nivel).."."
+    Mas(L"Comprueba el requisito del cadáver y lleva un cuchillo de desuello.")
+    Mas(L"Paradas orientativas: no se ha verificado la densidad de bestias ni la accesibilidad de cada punto.")
+    Mas(L"Desuella cadáveres aptos después de saquearlos por completo; el cuero depende de la criatura.")
+    Mas(L"Bonificaciones de Desuello: Cuchillo de desollar afilado +3 equipado; encantamientos de guantes +5 o +10 (no acumulables entre sí).")
+    Mas(L"Conserva Cuero prístino, Pellejo prístino y Escama prístina: materiales escasos adicionales para fabricación; no tienen un botín garantizado.")
+    if rec.nivel>=300 then Mas(L"Campamento: banco de trampero (300), contiene una trampa con una bestia desollable.")
+    elseif rec.nivel>=140 then Mas(L"Campamento: guía de campo (140), permite rastrear bestias.")
+    elseif rec.nivel>=20 then Mas(L"Campamento: silla (20), bonificación de golpe crítico.") end
+    if rec.nivel>=140 then Mas(L"Los campamentos avanzados requieren planos; reutilización compartida de 60 min.") end
+    if rec.nivel>=250 then Mas(L"Los materiales viles de nivel alto se incorporarán en próximas versiones cuando se confirmen sus requisitos.") end
     if rec.nivel<300 then
       local mapa=C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
       local inst=GL.InstructorDesuello977(Lado(),mapa or zona.m)
       if inst then
         local info=C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(inst.m)
-        txt=txt.."\n"..L"Instructor de rangos: "..inst.nombre.." ("..(info and info.name or (L"mapa "..inst.m))..", "..inst.x..", "..inst.y..")"
+        local li=L"Instructor de rangos: "..inst.nombre.." ("..(info and info.name or (L"mapa "..inst.m))..", "..inst.x..", "..inst.y..")"
+        if verRango then txt=txt.."\n"..C.AMARILLO..li..C.FIN else Mas(li) end
       end
-      txt=txt.."\n"..L"Rangos: Oficial desde 50, Experto desde 125, Artesano desde 200."
+      Mas(L"Rangos: Oficial desde 50, Experto desde 125, Artesano desde 200.")
     end
     local faltan=GL.NecesidadesDesuello977(GL.RUTA and GL.RUTA.profesiones)
     if #faltan>0 then
@@ -467,11 +475,12 @@ function GL.TarjetaRecoleccion(panel, y, ancho)
         local m=faltan[i]
         partes[#partes+1]=((GL.NombreMaterialR11 and GL.NombreMaterialR11(m.id,m.nombre)) or L(m.nombre)).." ×"..m.falta..(m.tengo==nil and " (?)" or "")
       end
-      txt=txt.."\n"..L"Cueros y pellejos pendientes para Peletería (estimación del plan activo; no necesariamente en esta zona): "..table.concat(partes,", ")
+      txt=txt.."\n"..L"Te faltan para Peletería: "..table.concat(partes,", ")
+      Mas(L"Cueros y pellejos pendientes para Peletería (estimación del plan activo; no necesariamente en esta zona).")
     end
   end
   if rec.prof.skill == 182 then
-    txt=txt.."\n"..L"Activa Buscar hierbas y vuelve a activarlo después de morir."
+    Mas(L"Activa Buscar hierbas y vuelve a activarlo después de morir.")
     if rec.nivel < 70 then txt=txt.."\n"..L"Busca plantas de inicio en terreno abierto; Raíz de tierra cerca de laderas."
     elseif rec.nivel < 115 then txt=txt.."\n"..L"Desde 85, busca Alga estranguladora bajo el agua si puedes hacerlo con seguridad."
     elseif rec.nivel < 170 then txt=txt.."\n"..L"Desde 115, busca Acérita salvaje en laderas; Vidarraíz junto al agua desde 150."
@@ -481,32 +490,33 @@ function GL.TarjetaRecoleccion(panel, y, ancho)
     else txt=txt.."\n"..L"En Frondavil, recorre el camino principal y los claros cercanos." end
 
     if rec.nivel >= 300 then
-      txt=txt.."\n"..L"Campamento: hibridador de semillas (300), permite combinar semillas."
+      Mas(L"Campamento: hibridador de semillas (300), permite combinar semillas.")
     elseif rec.nivel >= 140 then
-      txt=txt.."\n"..L"Campamento: invernadero (140), permite cultivar hierbas a partir de semillas."
+      Mas(L"Campamento: invernadero (140), permite cultivar hierbas a partir de semillas.")
     elseif rec.nivel >= 20 then
-      txt=txt.."\n"..L"Campamento: vela de incienso (20), bonificación de intelecto."
+      Mas(L"Campamento: vela de incienso (20), bonificación de intelecto.")
     end
     if rec.nivel < 300 then
       local mapa=C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
       local inst=GL.InstructorHierbas977(Lado(),mapa or zona.m)
       if inst then
         local info=C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(inst.m)
-        txt=txt.."\n"..L"Instructor de rangos: "..inst.nombre.." ("..(info and info.name or (L"mapa "..inst.m))..", "..inst.x..", "..inst.y..")"
+        local li=L"Instructor de rangos: "..inst.nombre.." ("..(info and info.name or (L"mapa "..inst.m))..", "..inst.x..", "..inst.y..")"
+        if verRango then txt=txt.."\n"..C.AMARILLO..li..C.FIN else Mas(li) end
       end
-      txt=txt.."\n"..L"Rangos: Oficial desde 50, Experto desde 125, Artesano desde 200."
+      Mas(L"Rangos: Oficial desde 50, Experto desde 125, Artesano desde 200.")
     end
     if rec.nivel >= 140 then
-      txt=txt.."\n"..L"Invernadero e hibridador requieren planos; reutilización compartida de campamento: 60 min."
+      Mas(L"Invernadero e hibridador requieren planos; reutilización compartida de campamento: 60 min.")
     end
     if rec.nivel >= 140 then
-      txt=txt.."\n"..L"El invernadero admite una semilla por colocación; espera unos 8 minutos para cosechar."
-      txt=txt.."\n"..L"Plano del invernadero: Sombradiente (Excavación, Los Humedales)."
-      txt=txt.."\n"..L"Semillas: comunes, poco comunes, inusuales y escasas (categorías orientativas)."
+      Mas(L"El invernadero admite una semilla por colocación; espera unos 8 minutos para cosechar.")
+      Mas(L"Plano del invernadero: Sombradiente (Excavación, Los Humedales).")
+      Mas(L"Semillas: comunes, poco comunes, inusuales y escasas (categorías orientativas).")
     end
     if rec.nivel >= 300 then
-      txt=txt.."\n"..L"Plano del hibridador: Tendris Alabeo (Jardines de la Capital, La Masacre oeste)."
-      txt=txt.."\n"..L"Combina semillas del mismo grado; puede fallar. Las semillas escasas no se pueden hibridar."
+      Mas(L"Plano del hibridador: Tendris Alabeo (Jardines de la Capital, La Masacre oeste).")
+      Mas(L"Combina semillas del mismo grado; puede fallar. Las semillas escasas no se pueden hibridar.")
     end
     local faltan=GL.NecesidadesHierbas977(GL.RUTA and GL.RUTA.profesiones,rec.nivel)
     if #faltan>0 then
@@ -516,10 +526,13 @@ function GL.TarjetaRecoleccion(panel, y, ancho)
         local nombre=(GL.NombreMaterialR11 and GL.NombreMaterialR11(m.id,m.nombre)) or L(m.nombre)
         partes[#partes+1]=nombre.." ×"..m.falta..(m.desconocido and " (?)" or "")
       end
-      txt=txt.."\n"..L"Hierbas pendientes para Alquimia y Primeros auxilios (planes activos, estimación en bolsas; no necesariamente en esta zona): "..table.concat(partes,", ")
+      txt=txt.."\n"..L"Te faltan para Alquimia y Primeros auxilios: "..table.concat(partes,", ")
+      Mas(L"Hierbas pendientes para Alquimia y Primeros auxilios (planes activos, estimación en bolsas; no necesariamente en esta zona).")
     end
   end
   local w = ancho - 20
+  txt = txt .. "\n" .. C.GRIS .. L"Pasa el ratón por aquí para ver más." .. C.FIN
+  if GL.Ayuda then GL.Ayuda(t, L"Ruta de recolección", table.concat(mas, "\n")) end
   t.texto:SetWidth(w)
   t.texto:SetText(txt)
   local h = 30 + GL.Alto(t.texto, txt, 12, w) + 6

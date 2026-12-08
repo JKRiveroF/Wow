@@ -51,6 +51,9 @@ end
 
 -- Explicaciones breves de guía; sin cifras variables por rango. Fuentes: ForeverWoW.es (70755), ForeverDiff (71091/71139).
 local ResumenesClaseR12
+-- 9.8.2 (Quini, «? / 33» en mago, druida…): desde R12 las listas datosX viven dentro de CrearResumenesX y
+-- RamasPorNombre las buscaba fuera (nil → error → sin puntos por rama en 7 de las 9 clases). Se guardan aquí.
+local datosRamasR12 = {}
 local function CrearResumenesGuerrero()
 local resumenesGuerrero = {
   ["improvedheroicstrike"] = {"Abarata Golpe heroico.", "Lowers Heroic Strike's rage cost."},
@@ -244,6 +247,7 @@ end
 local resumenPicaduraDiscrepante = {"Refuerza el daño de Picadura de serpiente; presencia en el árbol pendiente de verificar.", "Boosts Serpent Sting damage; presence in the tree pending verification."}
 resumenesCazador.improvedserpentsting = resumenPicaduraDiscrepante
 resumenesCazador.picaduradeserpientemejorada = resumenPicaduraDiscrepante
+  datosRamasR12.HUNTER = { datos = datosCazador, variantes = nil }
   return resumenesCazador
 end
 
@@ -312,6 +316,7 @@ for _, e in ipairs(datosPicaro) do
   resumenesPicaro[Normalizar(e[2])] = par
   resumenesPicaro[Normalizar(e[3])] = par
 end
+  datosRamasR12.ROGUE = { datos = datosPicaro, variantes = nil }
   return resumenesPicaro
 end
 
@@ -378,6 +383,7 @@ for _, e in ipairs(datosSacerdote) do
   resumenesSacerdote[Normalizar(e[2])] = par
   resumenesSacerdote[Normalizar(e[3])] = par
 end
+  datosRamasR12.PRIEST = { datos = datosSacerdote, variantes = nil }
   return resumenesSacerdote
 end
 
@@ -447,6 +453,7 @@ for _, e in ipairs(datosChaman) do
   resumenesChaman[Normalizar(e[3])] = par
   for _, nombre in ipairs(variantesChaman[e[2]] or {}) do resumenesChaman[Normalizar(nombre)] = par end
 end
+  datosRamasR12.SHAMAN = { datos = datosChaman, variantes = variantesChaman }
   return resumenesChaman
 end
 
@@ -513,6 +520,7 @@ for _, e in ipairs(datosMago) do
   resumenesMago[Normalizar(e[2])] = par
   resumenesMago[Normalizar(e[3])] = par
 end
+  datosRamasR12.MAGE = { datos = datosMago, variantes = nil }
   return resumenesMago
 end
 
@@ -597,6 +605,7 @@ for _, e in ipairs(datosBrujo) do
     aliasBrujo[nombre]=nombres
   end
 end
+  datosRamasR12.WARLOCK = { datos = datosBrujo, variantes = variantesBrujo }
   return resumenesBrujo, aliasBrujo
 end
 
@@ -679,6 +688,7 @@ for _, e in ipairs(datosDruida) do
     aliasDruida[nombre]=nombres
   end
 end
+  datosRamasR12.DRUID = { datos = datosDruida, variantes = variantesDruida }
   return resumenesDruida, aliasDruida
 end
 
@@ -872,8 +882,11 @@ local function EstadoCambiosR13(config)
   if hay == false or hay == 0 then return false end
   return nil
 end
+-- 9.8.2 (Quini, mago y druida con «? / 33» y «Talentos reales sin verificar»): Forever no contesta a
+-- ConfigHasStagedChanges (nil) y R13 lo tomaba como «cambios pendientes»: no se leía el árbol ni se ponían talentos.
+-- Como en la 9.7.9.4: solo hay cambios pendientes si el juego lo dice.
 local function CambiosPendientes(config)
-  return EstadoCambiosR13(config) ~= false
+  return EstadoCambiosR13(config) == true
 end
 function GL.TalentosCambiosPendientes()
   local config = Configuracion()
@@ -1018,13 +1031,9 @@ local function PonerTalentos(manual)
     Decir(L"no encuentro tu árbol de talentos: ponlos a mano siguiendo la pestaña Talentos.")
     return 0
   end
-  local estadoCambios = EstadoCambiosR13(config)
-  if estadoCambios ~= false then
-    if estadoCambios == true then
-      Decir(L"tienes cambios sin aplicar en la ventana de talentos: aplícalos o deshazlos y vuelve a probar.")
-    else
-      Decir(L"No se pudo comprobar si hay cambios de talentos sin aplicar. Vuelve a intentarlo o ponlos a mano.")
-    end
+  -- 9.8.2: Forever no contesta (nil) a ConfigHasStagedChanges: solo se para si el juego dice que hay cambios
+  if EstadoCambiosR13(config) == true then
+    Decir(L"tienes cambios sin aplicar en la ventana de talentos: aplícalos o deshazlos y vuelve a probar.")
     return 0
   end
   local libres = PuntosLibres(config, info)
@@ -1036,6 +1045,18 @@ local function PonerTalentos(manual)
   local mapa = MapaNodos(config, info)
   if not mapa then return 0 end
   local secuencia = Secuencia()
+  -- 9.8.3 (opción A): no poner lo que el plan ya no tiene sitio para poner por tus talentos propios; los tuyos no se tocan
+  if GL._AjustePlan983 then
+    local okA, ajuste = pcall(GL._AjustePlan983, config, mapa, GL.RUTA.talentos)
+    if okA and type(ajuste) == "table" and next(ajuste.limite) then
+      local filtrada = {}
+      for _, paso in ipairs(secuencia) do
+        local lim = ajuste.limite[paso.t.nombre]
+        if not lim or paso.rango <= lim then filtrada[#filtrada + 1] = paso end
+      end
+      secuencia = filtrada
+    end
+  end
   local puestos, motivo = {}, nil
   local restantes = libres            -- nil si el juego no dice cuántos puntos quedan
   for _, paso in ipairs(secuencia) do
@@ -1169,28 +1190,13 @@ local function RamasPorNombre()
   end
   -- Cazador: los puntos fuera de los tres planes también cuentan si el nombre coincide.
   -- No inferir equivalencias para traducciones sin confirmar ni para talentos retirados.
-  if GL.RUTA and GL.RUTA.clase == "HUNTER" then
-    for _, e in ipairs(datosCazador) do Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1])) end
-  elseif GL.RUTA and GL.RUTA.clase == "ROGUE" then
-    for _, e in ipairs(datosPicaro) do Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1])) end
-  elseif GL.RUTA and GL.RUTA.clase == "PRIEST" then
-    for _, e in ipairs(datosSacerdote) do Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1])) end
-  elseif GL.RUTA and GL.RUTA.clase == "SHAMAN" then
-    for _, e in ipairs(datosChaman) do
+  local clase = GL.RUTA and GL.RUTA.clase
+  if clase and ResumenesClaseR12 then pcall(ResumenesClaseR12, clase) end
+  local dc = clase and datosRamasR12[clase]
+  if dc then
+    for _, e in ipairs(dc.datos or {}) do
       Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1]))
-      for _, nombre in ipairs(variantesChaman[e[2]] or {}) do Poner(nombre, GL.L(e[1])) end
-    end
-  elseif GL.RUTA and GL.RUTA.clase == "MAGE" then
-    for _, e in ipairs(datosMago) do Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1])) end
-  elseif GL.RUTA and GL.RUTA.clase == "WARLOCK" then
-    for _, e in ipairs(datosBrujo) do
-      Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1]))
-      for _, nombre in ipairs(variantesBrujo[e[2]] or {}) do Poner(nombre, GL.L(e[1])) end
-    end
-  elseif GL.RUTA and GL.RUTA.clase == "DRUID" then
-    for _, e in ipairs(datosDruida) do
-      Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1]))
-      for _, nombre in ipairs(variantesDruida[e[2]] or {}) do Poner(nombre, GL.L(e[1])) end
+      for _, nombre in ipairs((dc.variantes or {})[e[2]] or {}) do Poner(nombre, GL.L(e[1])) end
     end
   end
   -- primero el plan original de la ruta (rama segura), después el plan en uso y las especializaciones
@@ -1204,10 +1210,15 @@ local function RamasPorNombre()
 end
 
 local function PuntosRealesPorRama()
-  if not (C_Traits and C_Traits.GetNodeInfo and C_Traits.GetTreeNodes) then return nil end
+  if not (C_Traits and C_Traits.GetNodeInfo and C_Traits.GetTreeNodes) then GL.lecturaTalentos982 = { paso = "sin C_Traits" }; return nil end
   local ok, config, info = pcall(Configuracion)
-  if not ok or not config or type(info) ~= "table" or type(info.treeIDs) ~= "table" then return nil end
-  if CambiosPendientes(config) then return nil end
+  if not ok or not config or type(info) ~= "table" or type(info.treeIDs) ~= "table" then
+    GL.lecturaTalentos982 = { paso = "configuracion " .. tostring(ok and config or "error") }
+    return nil
+  end
+  local diag = { paso = "arbol", nodos = 0, nodosSinLeer = 0, sinRango = 0, ejemplos = {}, arboles = #info.treeIDs }
+  GL.lecturaTalentos982 = diag
+  if CambiosPendientes(config) then diag.paso = "cambios pendientes"; return nil end
   local porNombre = RamasPorNombre()
   local ramas, total, alguno, vistos = {}, 0, false, {}
   local rangosPorNombre, sinClasificar = {}, 0
@@ -1217,17 +1228,27 @@ local function PuntosRealesPorRama()
       local sinRama = 0
       for _, nodo in ipairs(nodos) do
         local okI, n = pcall(C_Traits.GetNodeInfo, config, nodo)
-        if not okI or type(n) ~= "table" then return nil end
-        if n.ID and n.ID ~= 0 and n.isVisible ~= false and not vistos[n.ID] then
+        -- 9.8.2 (Quini, «? / 33» con la tarjeta de talentos bien): un nodo que no se lee o sin rango (nodos internos
+        -- de Forever, fuera del plan) ya no deja todas las ramas en «?»: se salta y se apunta para /ga informe.
+        if not okI or type(n) ~= "table" then
+          diag.nodosSinLeer = diag.nodosSinLeer + 1
+        elseif n.ID and n.ID ~= 0 and n.isVisible ~= false and not vistos[n.ID] then
           vistos[n.ID] = true
           alguno = true
+          diag.nodos = diag.nodos + 1
           local rango = n.ranksPurchased
           if issecretvalue and issecretvalue(rango) then return nil end
           if rango == nil then rango = n.currentRank end
-          if not RangoValido(rango) then return nil end
+          if issecretvalue and issecretvalue(rango) then return nil end
+          if not RangoValido(rango) then
+            diag.sinRango = diag.sinRango + 1
+            if #diag.ejemplos < 3 then diag.ejemplos[#diag.ejemplos + 1] = tostring(n.ID) .. "=" .. tostring(n.ranksPurchased) .. "/" .. tostring(n.currentRank) end
+            rango = 0
+          end
           local entrada = type(n.activeEntry) == "table" and n.activeEntry.entryID or nil
           if not entrada and type(n.entryIDs) == "table" and #n.entryIDs == 1 then entrada = n.entryIDs[1] end
-          if rango > 0 and not entrada then return nil end
+          -- 9.8.2 (Quini, druida feral): un nodo con puntos pero sin una entrada clara (elección de Forever) ya no
+          -- deja todo el árbol «sin verificar»: sus puntos cuentan en el total, sin rama.
           local nombre = entrada and NombreNodo(config, entrada)
           local rama = nombre and porNombre[Normalizar(nombre)]
           if rango > 0 then
@@ -1239,9 +1260,10 @@ local function PuntosRealesPorRama()
       end
       -- Los puntos desconocidos cuentan en el total, pero no son evidencia de ninguna rama.
       sinClasificar = sinClasificar + sinRama
-    else return nil end
+    else diag.paso = "GetTreeNodes " .. tostring(arbol); return nil end
   end
-  if not alguno then return nil end
+  if not alguno then diag.paso = "sin nodos"; return nil end
+  diag.paso = "ok"
   return { ramas = ramas, total = total, rangosPorNombre = rangosPorNombre, sinClasificar = sinClasificar }
 end
 
@@ -1251,7 +1273,123 @@ end
 function GL.PuntosRealesPorRama()
   local ok, resultado = pcall(PuntosRealesPorRama)
   if ok then return resultado end
+  GL.lecturaTalentos982 = { paso = "error " .. tostring(resultado) }
 end
+
+-- 9.8.3 (Quini, opción A): el jugador puede poner talentos fuera del plan. La guía los cuenta (también para abrir
+-- las filas), no los toca y ajusta el plan para que todo quepa en los 51 puntos: si tus puntos en una rama cubren
+-- un talento del plan de esa rama sin puntos (el de la fila más baja), ese sale del plan (lo sustituyes); lo que
+-- aún no quepa se quita de lo último del plan.
+local PUNTOS_MAX983 = 51
+local function AjustePlan983(config, mapa, talentos)
+  local res = { limite = {}, fuera = {}, fueraRama = {}, F = 0, quitados = {} }
+  if not (config and mapa and talentos) then return res end
+  local porNombre = RamasPorNombre()
+  local delPlan, maxPorNombre, orden, nodoDe = {}, {}, {}, {}
+  for i, t in ipairs(talentos) do
+    local nodo = BuscarNodo(mapa, t)
+    if nodo then delPlan[nodo.nodo] = true; nodoDe[t.nombre] = nodoDe[t.nombre] or nodo end
+    local a = tonumber(string.match(t.puntos or "", "^(%d+)")) or 0
+    if maxPorNombre[t.nombre] == nil then orden[#orden + 1] = { t = t, i = i } end
+    maxPorNombre[t.nombre] = math.max(maxPorNombre[t.nombre] or 0, a)
+  end
+  local actual = {}
+  for _, o in ipairs(orden) do
+    local nodo = nodoDe[o.t.nombre]
+    local r = nodo and RangoActual(config, nodo.nodo) or 0
+    actual[o.t.nombre] = r
+    -- más puntos que los que pide el plan en un talento del plan también son tuyos
+    local extra = r - (maxPorNombre[o.t.nombre] or 0)
+    if extra > 0 then
+      res.fuera[#res.fuera + 1] = { nombre = nodo.nombre or o.t.nombre, rango = r, extra = extra, rama = o.t.rama, icono = nodo.icono }
+      res.F = res.F + extra
+      res.fueraRama[o.t.rama] = (res.fueraRama[o.t.rama] or 0) + extra
+    end
+  end
+  -- talento que la guía no conoce: se toma como de la rama por la que va el plan (el primer talento sin terminar)
+  local ramaEnCurso
+  for _, t in ipairs(talentos) do
+    local a = tonumber(string.match(t.puntos or "", "^(%d+)")) or 0
+    if (actual[t.nombre] or 0) < a then ramaEnCurso = t.rama; break end
+  end
+  -- talentos del plan que no salen en tu árbol con su nombre (Forever los renombra): un nodo con puntos de esa rama
+  -- puede ser uno de ellos, así que no se cuenta como tuyo (uno por cada talento que falta)
+  local faltan = {}
+  for _, o in ipairs(orden) do
+    if not nodoDe[o.t.nombre] then faltan[#faltan + 1] = { rama = o.t.rama, max = maxPorNombre[o.t.nombre] or 0 } end
+  end
+  local function PuedeSerDelPlan(rama, r)
+    if not rama then return false end
+    for _, f in ipairs(faltan) do
+      if not f.usado and f.rama == rama and r <= math.max(f.max, 1) then f.usado = true; return true end
+    end
+    return false
+  end
+  local vistos = {}
+  for _, dato in ipairs(mapa.entradas) do
+    if not delPlan[dato.nodo] and not vistos[dato.nodo] then
+      local r, n = RangoActual(config, dato.nodo)
+      local activa = n and type(n.activeEntry) == "table" and n.activeEntry.entryID
+      local ramaNombre = dato.nombre and porNombre[Normalizar(dato.nombre)] or nil
+      if n and r > 0 and (not activa or activa == dato.entrada) and PuedeSerDelPlan(ramaNombre, r) then
+        vistos[dato.nodo] = true
+      elseif n and r > 0 and (not activa or activa == dato.entrada) then
+        vistos[dato.nodo] = true
+        local rama = ramaNombre
+        local supuesta = not rama
+        rama = rama or ramaEnCurso
+        res.fuera[#res.fuera + 1] = { nombre = dato.nombre or "?", rango = r, max = RangoValido(n.maxRanks) and n.maxRanks or nil, rama = rama, ramaSupuesta = supuesta, icono = dato.icono }
+        res.F = res.F + r
+        if rama then res.fueraRama[rama] = (res.fueraRama[rama] or 0) + r end
+      end
+    end
+  end
+  if res.F == 0 then return res end
+  local planTotal = 0
+  for _, v in pairs(maxPorNombre) do planTotal = planTotal + v end
+  local exceso = planTotal + res.F - PUNTOS_MAX983
+  if exceso <= 0 then return res end
+  -- 1) sustitución: un talento del plan sin puntos, de la misma rama y de la fila más baja, cuyos puntos ya has puesto
+  --    tú en esa rama (Quini: 5 puntos propios en la fila 1 de Arcano en vez de Canalización mejorada 5)
+  local quitado = {}
+  local presupuesto = {}
+  for r, v in pairs(res.fueraRama) do presupuesto[r] = v end
+  local cands = {}
+  for _, o in ipairs(orden) do if presupuesto[o.t.rama] and (actual[o.t.nombre] or 0) == 0 then cands[#cands + 1] = o end end
+  table.sort(cands, function(x, y)
+    local fx, fy = tonumber(x.t.fila) or 99, tonumber(y.t.fila) or 99
+    if fx ~= fy then return fx < fy end
+    return x.i < y.i
+  end)
+  for _, o in ipairs(cands) do
+    if exceso <= 0 then break end
+    local nom = o.t.nombre
+    local m = maxPorNombre[nom] or 0
+    if m > 0 and m <= exceso and m <= (presupuesto[o.t.rama] or 0) then
+      res.limite[nom] = 0; quitado[nom] = m
+      exceso = exceso - m; presupuesto[o.t.rama] = presupuesto[o.t.rama] - m
+      res.quitados[#res.quitados + 1] = { t = o.t, quita = m, queda = 0, antes = m, sustituido = true }
+    end
+  end
+  -- 2) lo que siga sin caber: los últimos puntos del plan (los de nivel más alto), sin tocar lo ya puesto
+  for k = #orden, 1, -1 do
+    if exceso <= 0 then break end
+    local o = orden[k]
+    local nom = o.t.nombre
+    if not quitado[nom] then
+      local m = maxPorNombre[nom] or 0
+      local libre = m - math.min(actual[nom] or 0, m)
+      if libre > 0 then
+        local quita = math.min(libre, exceso)
+        res.limite[nom] = m - quita
+        exceso = exceso - quita
+        res.quitados[#res.quitados + 1] = { t = o.t, quita = quita, queda = m - quita, antes = m }
+      end
+    end
+  end
+  return res
+end
+GL._AjustePlan983 = AjustePlan983
 
 local function EstadoTalentosReal()
   local talentos = GL.RUTA and GL.RUTA.talentos
@@ -1302,14 +1440,29 @@ local function EstadoTalentosReal()
     end
   end
   if #mapa.entradas == 0 then return nil end
+  -- 9.8.3 (opción A): puntos fuera del plan y plan ajustado a los 51 puntos
+  local okA, ajuste = pcall(AjustePlan983, config, mapa, talentos)
+  if not okA or type(ajuste) ~= "table" then ajuste = { limite = {}, fuera = {}, fueraRama = {}, F = 0, quitados = {} } end
+  local omitido, limite = {}, {}
+  local previo = {}
+  for i, t in ipairs(talentos) do
+    local a = tonumber(string.match(t.puntos or "", "^(%d+)")) or 1
+    local lim = ajuste.limite[t.nombre]
+    if lim and lim < a then
+      if lim <= (previo[t.nombre] or 0) then omitido[i] = true
+      else limite[i] = lim; hecho[i] = (rango[i] or 0) >= lim end
+    end
+    previo[t.nombre] = math.max(previo[t.nombre] or 0, a)
+  end
   local primero
   local completo = true
-  for i = 1, #talentos do if not hecho[i] then completo = false; break end end
+  for i = 1, #talentos do if not hecho[i] and not omitido[i] then completo = false; break end end
   local libres = PuntosLibres(config, info)
   for i = 1, #talentos do
-    if not hecho[i] and not falta[i] and (not libres or libres == 0 or not C_Traits.CanPurchaseRank or comprable[i]) then primero = i; break end
+    if not hecho[i] and not falta[i] and not omitido[i] and (not libres or libres == 0 or not C_Traits.CanPurchaseRank or comprable[i]) then primero = i; break end
   end
-  return { hecho = hecho, rango = rango, primero = primero, completo = completo, icono = icono, falta = falta, libres = libres, comprable = comprable, nombres = nombres, descripciones = descripciones }
+  return { hecho = hecho, rango = rango, primero = primero, completo = completo, icono = icono, falta = falta, libres = libres, comprable = comprable, nombres = nombres, descripciones = descripciones,
+    omitido = omitido, limite = limite, fuera = ajuste.fuera, fueraRama = ajuste.fueraRama, puntosFuera = ajuste.F, quitados = ajuste.quitados }
 end
 
 -- 9.7.9.1: para /ga informe (Informe.lua): qué talentos del plan están en tu árbol y qué tienes puesto de verdad.
@@ -1443,7 +1596,7 @@ local function Reintentar(ruta, configAnterior, planAnterior)
   if (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) then return end
   local ok, config = pcall(Configuracion)
   if not ok or not config or config ~= configAnterior or not (C_Traits and C_Traits.ConfigHasStagedChanges) then return end
-  if EstadoCambiosR13(config) ~= false then
+  if EstadoCambiosR13(config) == true then
     GL.Mensaje(L"el juego no aplicó los talentos. Pulsa 'Poner talentos' en la pestaña Talentos o ponlos a mano.")
     return
   end

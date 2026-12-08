@@ -121,6 +121,24 @@ local function TextoInforme()
     Linea(L"  Puestos en tu árbol (" .. #dt.puestos .. "): " .. (#dt.puestos > 0 and table.concat(dt.puestos, ", ") or L"ninguno"))
     if dt.resto then Linea(L"  Sin puntos en tu árbol (" .. #dt.resto .. "): " .. (#dt.resto > 0 and table.concat(dt.resto, ", ") or L"ninguno")) end
   end
+  -- 9.8.2: por qué las ramas salen «?» (lectura de puntos por rama)
+  pcall(function()
+    local r = GL.PuntosRealesPorRama and GL.PuntosRealesPorRama()
+    local d = GL.lecturaTalentos982 or {}
+    local ramas = {}
+    if r then for k, v in pairs(r.ramas or {}) do ramas[#ramas + 1] = tostring(k) .. "=" .. tostring(v) end end
+    table.sort(ramas)
+    Linea("  ramas: " .. tostring(d.paso) .. "; arboles=" .. tostring(d.arboles) .. "; nodos=" .. tostring(d.nodos) ..
+      "; sin leer=" .. tostring(d.nodosSinLeer) .. "; sin rango=" .. tostring(d.sinRango) ..
+      (d.ejemplos and #d.ejemplos > 0 and (" (" .. table.concat(d.ejemplos, ", ") .. ")") or "") ..
+      (r and ("; total=" .. tostring(r.total) .. "; sin rama=" .. tostring(r.sinClasificar) .. "; " .. table.concat(ramas, ", ")) or ""))
+  end)
+  -- 9.8.3: botón de pesca
+  if GL.DiagnosticoPesca983 then
+    local okP, tp = pcall(GL.DiagnosticoPesca983)
+    Linea("")
+    Linea("PESCA: " .. tostring(okP and tp or ("error " .. tostring(tp))))
+  end
   Linea("")
   Linea(L"--- DIAGNÓSTICO COMPLETO ---")
   if GL.InformeDiagnostico then

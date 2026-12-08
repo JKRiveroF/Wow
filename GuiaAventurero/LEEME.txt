@@ -1,64 +1,33 @@
-9.8.0 candidata: auditoría de las 47 rutas y mejoras de interfaz y estabilidad de la 9.7.9.9. Pendiente de validación en WoW Forever.
-9.7.9.9: revisión de estabilidad R11–R15 (idioma, combate y muerte, valores secretos del cliente, datos guardados, pesca) sobre lo de la 9.7.9.8.
-9.7.9.8: el tutorial marca en amarillo, con su nombre, cada botón del que habla y se coloca al lado de la ventana de la guía, sin taparla; la ventana compacta lleva debajo los iconos de la barra lateral, que abren la ventana grande en su pestaña, con «Volver a compacta».
-9.7.9.7: Atrás, Mi nivel, Siguiente y ? (¿Atascado?) arriba, debajo de la barra de la ruta; en un paso con varias misiones, todas plegadas en una línea con lo que toca y Llévame; sin números en Coger, Hacer y Entregar.
-9.7.9.6: revisión de estabilidad de toda la guía (paneles, ventanas, datos guardados y copias, cuenta, mazmorras, profesiones, compras y ventas automáticas, pesca); vender lo gris solo si lo activas tú.
-9.7.9.5: la ruta ya no te cambia de paso a cada rato: solo cuentan como saltados los pasos con las misiones entregadas (no las que solo tienes cogidas ni las misiones extra), y si ya has empezado el paso hacen falta 5.
-9.7.9.4: planes de talentos nuevos para todas las clases (de 51 puntos, por rol: tanque, sanación o daño; el druida con gato y oso por separado), con el nombre y la descripción del talento de tu árbol; consejos del instructor según tu especialización; rangos de las barras más seguros (solo con el hechizo exacto de tu libro).
-9.7.9.3: los rangos nuevos se ponen en las barras y, si el juego no deja, lo dice; el guerrero reconoce Última posición (Último recurso en Forever); /ga informe lista todos los talentos de tu árbol.
-9.7.9.2: talentos con el icono de tu árbol y sin quedarse en los que no están en él; el número de Profesiones se quita al abrirla.
-9.7.9.1: Profesiones con menos texto (solo lo de tu nivel; lo demás en la ayuda del icono); ramas de Talentos sin cortar; icono de las profesiones secundarias; /ga memoria dice también la memoria que la guía usa de verdad, tras limpiar la basura de Lua; los datos cargados salen en inglés con la guía en inglés.
-9.7.9 — Fase 12: auditoría de todo lo de la 9.7.7 y arreglos; revisión local cerrada, falta probarla en WoW Forever.
-9.7.9 — Phase 12: audit and fixes of everything in 9.7.7; local review closed, WoW Forever testing pending.
+GUÍA DEL AVENTURERO 1-60 — versión 9.8.6
+WoW Forever, en español o en inglés · Creado por JKRiveroF
+Licencia GPL-3.0 (archivo LICENSE).
 
-9.7.7.6: asistente del personaje (hechizos, talentos, equipo, bolsas, oro), buscador sin tildes y con filtros, convivencia con Questie, rendimiento, traducciones y estabilidad.
-9.7.7.5: viajes más fiables: vuelos descubiertos, posada recomendada, piedra de hogar, aviso de qué barco o zepelín coger y Cerca de ti con instructor de clase y objetivos de la zona.
-9.7.7.4: mapas de Sima Ígnea y Bancal del Creador; 196 de 264 jefes marcados en el mapa y, para los demás, dónde están al pasar el ratón.
-
-9.7.7.3: en la ventana compacta, la misión de la línea del objetivo ya no sale repetida arriba. Cuenta › Personajes vuelve a guardar los personajes aunque el juego no dé el nombre del reino.
-
-9.7.7.2: la guía lee tus talentos de verdad: las ramas de arriba enseñan tus puntos y, si los tienes casi todos en otra rama que la del plan (por ejemplo Furia en vez de Armas), pasa sola a esa especialización y lo dice en el chat. Profesiones revisadas: Encantamiento, Herrería, Ingeniería, Peletería, Cocina, Herboristería, Desuello y Pesca.
-
-9.7.7.1: revisión de jefes, botín y consejos de las mazmorras de nivel bajo y medio (con aviso en las de nivel alto y en Bandas), equipo según la especialización y planes de Sastrería revisados. Consulta NOVEDADES.txt.
-
-9.7.7 — Compilación de desarrollo, fase 1 sin cerrar. Consultar NOVEDADES.txt (informe histórico no incluido). No publicar como estable.
-
-9.7.6 revisión de datos: el botón Buscar y el buscador usan el mismo panel; pestaña Catálogo para jefes, objetos y recetas. /ga contexto muestra también rangos de profesión, reparación y equipo. Consulta NOVEDADES.txt.
-
-9.7.6 revisión adicional: /ga centro, /ga profesionesjuntas, /ga compararplanes, /ga recetasconocidas, /ga preciosubasta ID (resultados visibles, si es compatible), /ga visitas, /ga contexto, /ga preparar Dalaran. Consulta NOVEDADES.txt antes de probar.
-
-9.7.6: mapa en el modo mazmorra y modo banda; /ga centro (lista de herramientas en la ventana de informes), /ga jefes nombre, /ga viajelocal, /ga resumenpersonaje, /ga precio ID PRECIO (cobre/unit), /ga questie on|off.
-No automatic auction scans. No keyboard bindings. See NOVEDADES.txt; historical report not bundled.
-
-NOTA DE VERSIÓN 9.7.4: consulta NOVEDADES.txt para limitaciones de prueba y datos sin certificar. Sin atajos de teclado.
-
-IMPORTANTE — VERSIÓN 9.8.0 CANDIDATA
-Esta compilación NO está verificada dentro del juego. Lee NOVEDADES.txt para
-ver qué datos NO están confirmados, especialmente las rutas 1–60, el botín
-y las profesiones. Conserva tus SavedVariables antes de probarla.
+La 9.8.6 es la versión de publicación: reúne todas las mejoras y arreglos
+hechos hasta ahora. Lo nuevo de cada versión está en NOVEDADES.txt y, en el
+juego, en Opciones › Novedades (o /ga novedades).
 No incluye atajos de teclado.
 
-INSTALACIÓN DE PRUEBA
+ACTUALIZAR DESDE UNA VERSIÓN ANTERIOR
 - Cierra World of Warcraft.
-- Haz copia de seguridad de la carpeta GuiaAventurero de la versión anterior y de los archivos
-  GuiaAventurero*.lua y sus copias .bak en todas las carpetas SavedVariables
-  de WTF (cuenta y personaje).
-- Extrae el ZIP en Interface/AddOns, de forma que quede
+- Recomendado: copia los archivos GuiaAventurero*.lua (y sus .bak) de las
+  carpetas SavedVariables de WTF (cuenta y personajes).
+- Borra la carpeta Interface/AddOns/GuiaAventurero antigua y extrae el ZIP
+  en Interface/AddOns, de forma que quede
   Interface/AddOns/GuiaAventurero/GuiaAventurero.toc.
-- No mezcles archivos de versiones anteriores con los de la 9.8.0.
-- Entra con un personaje de pruebas y abre la guía con /ga.
-- Si aparecen fallos, restaura tanto el addon anterior como sus variables.
+  No mezcles archivos de versiones anteriores con los de esta.
+- Tu progreso y tus ajustes se conservan: al entrar, la guía los lee y los
+  pone al día sola. Si algo no sale bien, /ga restaurar devuelve lo
+  guardado antes de la versión nueva.
+- Desde la 9.8.6 no hay botón de pesca. Si lo usabas y te dejó la caña
+  puesta o la música bajada, al entrar recuperas tus armas y tus volúmenes.
 
-GUÍA DEL AVENTURERO 1-60  (WoW Forever, en español o en inglés)
-Creado por JKRiveroF
-
-Versión 9.8.0 candidata.
 Puedes navegar con los botones Atrás, Mi nivel y Siguiente y consultar
 un paso bloqueado con «¿Atascado? Comprobar paso».
 «Solo ruta» no propone opcionales y puede requerir matar enemigos para subir.
 Gnomo mago: Memorándum tras Los enanos modistos; Mercenarios
 advierte del grupo y hay mejoras de textos de mago.
-Esta copia NO está aún validada en el juego.
+La ruta de gnomo mago se ha jugado en WoW Forever; las demás rutas se
+revisan con pruebas automáticas (ver «Limitaciones conocidas», al final).
 Las rutas llevan misiones extra (marca REFUERZO_97 en Rutas/*.lua) para llegar al 60 solo con
 misiones, usando otras zonas de tu nivel cuando una se queda sin misiones; las mazmorras se recomiendan en Consejos › Equipo, pero son opcionales.
 
@@ -640,48 +609,35 @@ Rutas
   cuando el entero no cabe (Cerraduras por Forzar cerraduras).
 
 
-MEJORAS DE USABILIDAD 9.7 (en desarrollo, no verificadas en cliente)
-  - Sin atajos de teclado: eliminado Bindings.xml y etiquetas asociadas.
-  - Tres perfiles opcionales por personaje: /ga perfil principiante, normal o veterano.
-    El perfil veterano habilita automatismos solo por solicitud expresa y nunca
-    activa la venta de objetos grises por defecto.
-  - Botón «¿Atascado? Comprobar paso» en Guía clara, también /ga comprobar.
-    Presenta las misiones de ese paso y su estado sin alterar el diario.
-  - /ga compatibilidad detecta Questie cargado y avisa sobre posibles marcas
-    duplicadas. No cambia ajustes de Questie. /ga questie on|off controla
-    la convivencia: si está activa y Questie está cargado o su estado es
-    desconocido, se suspenden las marcas propias y automatismos de misión.
-  - Traducciones nuevas en inglés.
-  - Referencia histórica: pruebas simuladas de rutas y cadenas (los scripts
-    históricos no se incluyen en este paquete). No equivalen a pruebas en Forever.
+OTRAS AYUDAS
+  - Sin atajos de teclado.
+  - Perfiles de partida por personaje: /ga perfil principiante, normal o
+    veterano. El perfil veterano solo enciende automatismos si lo pides y
+    nunca activa la venta de objetos grises.
+  - Botón «¿Atascado? Comprobar paso» (también /ga comprobar): enseña las
+    misiones del paso y su estado sin tocar tu diario.
+  - Convivencia con Questie: /ga questie on|off. Con Questie cargado, la
+    guía puede quitar sus marcas y sus automatismos de misión para no
+    duplicarlos. No cambia los ajustes de Questie.
+  - /ga centro reúne las herramientas con su comando, y /ga rendimiento
+    dice la memoria aproximada (y la CPU si el cliente deja medirla).
 
-PENDIENTE
-  - Suministros para El Cruce, Sopa de fangorroca con tropezones y 10 misiones
-    de clase: Questie pide una misión antes y Wowhead dice que no; mirarlo en el juego.
-  - Verificar en cliente las recomendaciones de equipo, compras de materiales,
-    desplazamientos y progreso real de leveo. La fase 12 no modifica rutas ni PX.
-  - Validar fuentes de QuestieDB Forever, Wowhead y cambios exclusivos del servidor.
-
-
-9.7 - Herramientas adicionales (en pruebas): /ga materiales (recuento estimado de materiales), /ga preparar [mazmorra] (lista de preparación), /ga buscar [texto] (buscador rápido), /ga rendimiento (memoria Lua aproximada). No se añaden atajos de teclado. Estas herramientas no sustituyen la prueba de datos y misiones en WoW Forever.
-
-
-VERSIÓN 9.7.3 (prueba): /ga auditoriaruta consulta la coherencia básica de la ruta activa.
-Llegar al 60 es un cálculo con la experiencia de Questie Forever: falta comprobarlo en el juego.
-
-
-REVISIÓN 9.7.5 (herramientas de comprobación, sin atajos)
-  /ga viajes                Diagnóstico no destructivo de cambios de mapa
-  /ga revisarprofesiones    Cobertura 1-300 y datos de materiales por profesión
-  /ga marcaspropias ocultar Oculta las marcas del addon (útil con Questie)
-  /ga marcaspropias mostrar Recupera las marcas propias
-  /ga rendimiento           Memoria y CPU, solo si el cliente permite perfilarla
-Las auditorías no garantizan disponibilidad de misiones ni recetas ni botín.
-Consulta NOVEDADES.txt (informe histórico no incluido).
-
-VALIDACIÓN LOCAL DE LA FASE 12 / PHASE 12 LOCAL VALIDATION
-- Regresión local: 144 archivos Lua compilados con Lua 5.4 y 14 scripts de pruebas funcionales simuladas ejecutados sobre el paquete acumulado.
-- Local regression: 144 Lua files compiled with Lua 5.4 and 14 simulated functional test scripts run against the cumulative package.
-- Pendiente en WoW Forever: instalación limpia y actualización, recarga y persistencia, interfaz ES/EN, instancias y jefes reales, botín y equipo, profesiones, mapas y transportes, grupo, convivencia con Questie y medición de CPU/memoria.
-- Pending in WoW Forever: clean install and upgrade, reload and persistence, ES/EN UI, actual instances and bosses, loot and equipment, professions, maps and transport, group, Questie coexistence and CPU/memory measurement.
-- Las pruebas simuladas no certifican el funcionamiento real del cliente. / Simulated tests do not certify actual client behavior.
+LIMITACIONES CONOCIDAS
+  - Pruebas: la ruta de gnomo mago se ha jugado en WoW Forever (cliente
+    1.60.1). Las demás rutas, las traducciones y las pantallas se comprueban
+    con pruebas automáticas en un entorno simulado (las 47 rutas en español
+    y en inglés, Alianza y Horda), que no sustituyen jugarlas en el juego.
+  - Llegar al 60 solo con misiones es un cálculo con la experiencia de
+    Questie Forever: no se ha comprobado de punta a punta en el juego.
+  - Algunas misiones (por ejemplo Suministros para El Cruce, Sopa de
+    fangorroca con tropezones y 10 misiones de clase) tienen requisitos
+    distintos según la fuente (Questie o Wowhead).
+  - Contenido exclusivo de Forever, botín, tasas de botín, consejos de jefes,
+    mapas de mazmorra y algunas posiciones salen de Wowhead (Forever) y de
+    referencias de Classic: la guía marca en cada ficha lo que no está
+    confirmado. Los mapas de mazmorra son orientativos.
+  - Profesiones: las cantidades de materiales son estimadas y la
+    disponibilidad de todas las recetas no está garantizada.
+  - Recomendaciones de equipo, compras y desplazamientos son orientativas.
+  - Rendimiento: no hay mediciones de CPU o memoria hechas en el juego;
+    /ga memoria y /ga rendimiento dan las cifras de tu partida.

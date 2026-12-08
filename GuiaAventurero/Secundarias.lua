@@ -39,7 +39,7 @@ local INTRO_PRIMEROS_AUXILIOS = {
   Horde = "Primeros auxilios: hasta 150 con instructor (aprende Oficial antes de llegar a 75). Para Experto 150-225, compra <Primeros auxilios para expertos: Entre vendas>, <Manual: venda de seda gruesa> y <Manual: venda de tejido mágico> a Balai Lok'Wein (Poblado Murohelecho, Marjal Revolcafango, 36.4, 30.4), o en la subasta. A habilidad 225 y nivel de personaje 35, habla con Arnok en Orgrimmar para la misión de introducción <Trauma de la Horda>, o ve a la misión <Triaje> del doctor Gregory Victor (Sentencia, Tierras Altas de Arathi, 73.4, 36.8). La misión de introducción normalmente es opcional, pero si Triaje no aparece hazla primero. Tras Triaje, aprende allí las recetas nuevas al 240, 260 y 290. Las cantidades de vendajes son estimadas.",
 }
 local INTRO_CANTIDADES = "Las cantidades de fabricación son estimaciones, no una garantía: las recetas amarillas y verdes pueden necesitar materiales adicionales. Antes de alcanzar los límites 75, 150 y 225, comprueba el siguiente rango de la profesión."
-local INTRO_PESCA_EXTRA = "No ocupa una de tus dos profesiones. Con el modo pesca (botón en pantalla) un clic te pone la caña y lanza, y otro saca el pez."
+local INTRO_PESCA_EXTRA = "No ocupa una de tus dos profesiones."   -- 9.8.6: sin botón de pesca
 
 local INTRO_RANGOS = "Los rangos se aprenden con el instructor de la profesión en tu ciudad: Oficial a 50 (nivel 10), Experto a 125 (nivel 20) y Artesano a 200 (nivel 35). Tramos de las guías de profesiones de Wowhead (Forever)."
 

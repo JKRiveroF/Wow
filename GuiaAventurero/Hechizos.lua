@@ -2501,14 +2501,22 @@ local function Colocar()
     end
     if #ahora > 0 then Cabecera(C.AMARILLO .. L"Para aprender ya" .. C.FIN .. C.GRIS .. "  (" .. #ahora .. ")" .. C.FIN) end
     for _, e in ipairs(ahora) do Pintar(e) end
-    if #resto > 0 then
-      local abierto = db.hechizosResto == true
-      Cabecera((abierto and "v  " or ">  ") .. L"Más adelante y aprendidos" .. C.GRIS .. "  (" .. #resto .. ")" .. C.FIN, function()
-        DB().hechizosResto = not abierto or nil
+    -- 9.8.3 (Quini): «Más adelante» y «Aprendidos» por separado, cada uno con su desplegable
+    local luego, sabidos = {}, {}
+    for _, e in ipairs(resto) do
+      if e.estado == "aprendido" then table.insert(sabidos, e) else table.insert(luego, e) end
+    end
+    local function Desplegable(lista, titulo, clave)
+      if #lista == 0 then return end
+      local abierto = db[clave] == true
+      Cabecera((abierto and "v  " or ">  ") .. titulo .. C.GRIS .. "  (" .. #lista .. ")" .. C.FIN, function()
+        DB()[clave] = not abierto or nil
         Colocar()
       end)
-      if abierto then for _, e in ipairs(resto) do Pintar(e) end end
+      if abierto then for _, e in ipairs(lista) do Pintar(e) end end
     end
+    Desplegable(luego, L"Más adelante", "hechizosResto")
+    Desplegable(sabidos, L"Aprendidos", "hechizosAprendidos983")
   else
     for _, e in ipairs(pend) do
       if not db.soloDisponibles or e.estado == "disponible" then Pintar(e) end

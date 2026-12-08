@@ -644,7 +644,7 @@ GL.CrearSelector = CrearSelector
 local PESTANAS_AJUSTES = {
   { id = "general", nombre = "General", desc = "Ventana, combate, minimapa, sonido y bienvenida.", basicas = 10,
     claves = { "idioma", "escala", "alphaVentana", "alphaRaton", "tamano", "bloqueada", "discretoCombate", "minimapa", "sonidos", "bienvenida",
-      "xpEnCombate", "imanes", "modoPesca", "rangosBarras", "rangosAuto" } },
+      "xpEnCombate", "imanes", "rangosBarras", "rangosAuto" } },   -- 9.8.6: sin modo pesca
   { id = "aspecto", nombre = "Aspecto", desc = "Colores, marcos, fuentes y cabecera.", basicas = 4,
     claves = { "tema", "marco", "fuentePaso", "barraXP", "fuenteContorno", "degradado", "separadores", "retratoCabecera", "fondoZona",
       "escudo", "insignias", "ayudasEstilo", "compactoEstilo" } },
@@ -985,11 +985,6 @@ local function CrearPanelOpciones()
       function(v) DB().marcaPantalla = v; if v then DB().marcaMapa = true end
         if GL.AplicarMarcaPantalla then GL.AplicarMarcaPantalla(true) end
         if GL.ActualizarMarca then GL.ActualizarMarca(true) end end },
-    { "modoPesca", L"Modo pesca (botón en pantalla)",
-      L"Si llevas caña, un botón que te la pone, baja la música y lanza. Otro clic cuando pica saca el pez. Tus armas y tus volúmenes vuelven solos.",
-      function() return DB().modoPesca ~= false end,
-      function(v) DB().modoPesca = v; if not v and GL.DevolverPesca then GL.DevolverPesca() end
-        if GL.ActualizarPesca then GL.ActualizarPesca() end end },
     { "rangosBarras", L"Rangos nuevos en las barras",
       L"Al aprender un rango nuevo de un hechizo que tienes en las barras, te pregunta si cambias los botones por el nuevo. /ga rangos lo busca cuando quieras.",
       function() return DB().rangosBarras ~= false end,
