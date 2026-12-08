@@ -1,13 +1,13 @@
-GUÍA DEL AVENTURERO 1-60 — versión 9.8.6
+GUÍA DEL AVENTURERO 1-60 — versión 10.0.0
 WoW Forever, en español o en inglés · Creado por JKRiveroF
 Licencia GPL-3.0 (archivo LICENSE).
 
-La 9.8.6 es la versión de publicación: reúne todas las mejoras y arreglos
-hechos hasta ahora. Lo nuevo de cada versión está en NOVEDADES.txt y, en el
+La 10.0.0 reúne las mejoras de las 13 fases y las revisiones R01–R15.
+Conserva las funciones, las rutas y los guardados de la 9.8.6 definitiva. Lo nuevo de cada versión está en NOVEDADES.txt y, en el
 juego, en Opciones › Novedades (o /ga novedades).
 No incluye atajos de teclado.
 
-ACTUALIZAR DESDE UNA VERSIÓN ANTERIOR
+ACTUALIZAR DESDE LA 9.8.6 O UNA VERSIÓN ANTERIOR
 - Cierra World of Warcraft.
 - Recomendado: copia los archivos GuiaAventurero*.lua (y sus .bak) de las
   carpetas SavedVariables de WTF (cuenta y personajes).

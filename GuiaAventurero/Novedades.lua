@@ -11,6 +11,15 @@ local function Ver(n) return (GL.ingles and n.en) or n end
 
 -- De la más nueva a la más antigua. Cada grupo: t = título (si tiene) y las cosas nuevas.
 local NOVEDADES = {
+  { v = "10.0.0", resumen = "Guía del Aventurero 10.0.0: reúne las 13 fases y las revisiones R01–R15 sobre la 9.8.6 definitiva.", grupos = {
+      { t = "Rutas y viajes", "47 rutas del 1 al 60, con correcciones de facción, flecha, mapas, vuelos y «Mi nivel» para retomar el paso pendiente." },
+      { t = "Personaje y mundo", "Talentos, especializaciones, hechizos y rangos, instructor, equipo, asistente del personaje, 12 profesiones, reputaciones, mazmorras, bandas y botín." },
+      { t = "Interfaz y estabilidad", "Buscador, convivencia con Questie, traducciones ES/EN y ajustes acumulados de rendimiento y memoria. Se conservan tus guardados. Consulta «Limitaciones conocidas» en LEEME.txt." },
+  }, en = { resumen = "Adventurer's Guide 10.0.0 brings together all 13 phases and revisions R01–R15, based on the final 9.8.6 build.", grupos = {
+      { t = "Routes and travel", "47 routes from levels 1 to 60, with faction fixes, arrow guidance, maps, flight paths and «My level» to resume the pending step." },
+      { t = "Character and world", "Talents, specializations, spells and ranks, trainer recommendations, gear, character assistant, 12 professions, reputations, dungeons, raids and loot." },
+      { t = "Interface and stability", "Search, Questie compatibility, English and Spanish translations, and cumulative performance and memory improvements. Saved progress carries over. See the known limitations in LEEME.txt." },
+  } } },
   { v = "9.8.6", resumen = "Versión de publicación: reúne todas las mejoras y arreglos hasta la 9.8.6. Se quita el botón de pesca.", grupos = {
       { t = "Publicación", "47 rutas de leveo del 1 al 60, en español y en inglés, con flecha, talentos, hechizos, equipo, profesiones, mazmorras, bandas y Cuenta, con todo lo hecho hasta la 9.8.6.", "Lo que aún no está confirmado en WoW Forever lo dice la propia guía (contenido exclusivo, parte del botín, mapas de mazmorra y algunas misiones). La lista está en LEEME.txt, «Limitaciones conocidas»." },
       { t = "Pesca", "Se quita el botón de pesca, su brillo con los bancos de peces (daba un error al pasar el ratón por el minimapa) y la opción «Modo pesca» de Ajustes.", "Si el botón te dejó la caña puesta o la música, el ambiente y los diálogos bajados, al entrar vuelve todo como estaba. Lo que cambiaste tú no se toca." },

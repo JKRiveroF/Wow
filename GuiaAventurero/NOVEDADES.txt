@@ -1,3 +1,16 @@
+Versión 10.0.0
+  Reúne las 13 fases y las revisiones R01–R15 sobre la 9.8.6 definitiva.
+  Conserva las 47 rutas de leveo, las 12 profesiones, las traducciones
+  ES/EN y los guardados. Consulta «Limitaciones conocidas» en LEEME.txt.
+
+  - Rutas, facciones y viajes: selección por personaje, flecha, mapas,
+    vuelos y continuación desde el paso pendiente con «Mi nivel».
+  - Personaje: talentos y especializaciones, hechizos y rangos,
+    recomendaciones del instructor, equipo y asistente del personaje.
+  - Mundo: profesiones, reputaciones, jefes y botín de mazmorras y bandas.
+  - Interfaz y estabilidad: buscador, convivencia con Questie, revisiones
+    de traducción y ajustes acumulados de rendimiento y memoria.
+
 Versión 9.8.6 (publicación)
   Versión de publicación: reúne todas las mejoras y arreglos hasta la
   9.8.6. Lo que aún no está confirmado en WoW Forever está en LEEME.txt,
