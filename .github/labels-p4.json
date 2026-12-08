@@ -1,0 +1,92 @@
+[
+  {
+    "name": "area: general",
+    "color": "bfdadc",
+    "description": "General bug / Error general"
+  },
+  {
+    "name": "area: lua",
+    "color": "bfdadc",
+    "description": "Lua error / Error Lua"
+  },
+  {
+    "name": "area: quests",
+    "color": "bfdadc",
+    "description": "Quest issue / Misión incorrecta"
+  },
+  {
+    "name": "area: leveling",
+    "color": "bfdadc",
+    "description": "Leveling route / Ruta de leveo"
+  },
+  {
+    "name": "area: character",
+    "color": "bfdadc",
+    "description": "Talents and spells / Talentos y hechizos"
+  },
+  {
+    "name": "area: instances",
+    "color": "bfdadc",
+    "description": "Maps, dungeons and loot / Mapas, mazmorras y botín"
+  },
+  {
+    "name": "area: professions",
+    "color": "bfdadc",
+    "description": "Professions / Profesiones"
+  },
+  {
+    "name": "area: translation",
+    "color": "bfdadc",
+    "description": "Translation / Traducción"
+  },
+  {
+    "name": "area: compatibility",
+    "color": "bfdadc",
+    "description": "Compatibility / Compatibilidad"
+  },
+  {
+    "name": "area: suggestion",
+    "color": "bfdadc",
+    "description": "Suggestion / Sugerencia"
+  },
+  {
+    "name": "priority: critical",
+    "color": "b60205",
+    "description": "Data loss or unusable addon / Pérdida de datos o addon inutilizable"
+  },
+  {
+    "name": "priority: high",
+    "color": "d93f0b",
+    "description": "Major player impact / Impacto elevado para jugadores"
+  },
+  {
+    "name": "priority: normal",
+    "color": "fbca04",
+    "description": "Routine issue / Incidencia ordinaria"
+  },
+  {
+    "name": "priority: low",
+    "color": "fef2c0",
+    "description": "Minor issue or polish / Detalle o mejora menor"
+  },
+  {
+    "name": "status: triage",
+    "color": "d4c5f9",
+    "description": "Awaiting initial review / Pendiente de revisar"
+  },
+  {
+    "name": "status: needs information",
+    "color": "f9d0c4",
+    "description": "Waiting for evidence / Pendiente de información"
+  },
+  {
+    "name": "status: confirmed",
+    "color": "1d76db",
+    "description": "Reproduced or verified / Reproducido o verificado"
+  },
+  {
+    "name": "status: fixed",
+    "color": "0e8a16",
+    "description": "Resolved in a tracked version / Resuelto en una versión identificada"
+  }
+]\n

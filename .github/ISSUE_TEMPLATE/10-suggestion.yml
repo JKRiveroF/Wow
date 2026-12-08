@@ -1,0 +1,57 @@
+name: Suggestion / Sugerencia
+description: Suggest an improvement and describe the use case. / Sugiere una mejora y explica en qué situación ayudaría.
+title: '[Suggestion] '
+labels:
+- enhancement
+- 'area: suggestion'
+- 'status: triage'
+body:
+- type: markdown
+  attributes:
+    value: Search existing issues first. Do not post account or character names, private chat, credentials, or full
+      SavedVariables files. / Busca primero en los Issues existentes. No publiques nombres de cuenta o personaje,
+      chat privado, credenciales ni archivos completos de SavedVariables.
+- type: input
+  id: addon_version
+  attributes:
+    label: Addon version / Versión del addon
+    description: Check /ga version or /ga informe. / Consulta /ga version o /ga informe.
+  validations:
+    required: false
+- type: input
+  id: client_version
+  attributes:
+    label: Forever client and build / Cliente y compilación de Forever
+    description: Include the build number if shown. / Incluye la compilación si aparece.
+  validations:
+    required: false
+- type: input
+  id: context
+  attributes:
+    label: Character context and language / Contexto del personaje e idioma
+    description: 'If relevant: class, race, faction, level and UI locale. No character name. / Si procede: clase,
+      raza, facción, nivel e idioma. Sin nombre del personaje.'
+  validations:
+    required: false
+- type: textarea
+  id: category_details
+  attributes:
+    label: Category details / Detalles de la categoría
+    description: What would change and who would benefit? / ¿Qué cambiaría y a quién ayudaría?
+  validations:
+    required: true
+- type: textarea
+  id: scenario
+  attributes:
+    label: Use case and alternatives / Caso de uso y alternativas
+    description: What do you do today and what would help? / ¿Qué haces actualmente y qué te ayudaría?
+  validations:
+    required: true
+- type: textarea
+  id: evidence
+  attributes:
+    label: Screenshots and diagnostics / Capturas y diagnóstico
+    description: Optional. Review attachments and excerpts from /ga informe for private data. / Opcional. Revisa
+      los adjuntos y fragmentos de /ga informe para quitar datos privados.
+  validations:
+    required: false
