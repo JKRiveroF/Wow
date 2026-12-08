@@ -1,0 +1,65 @@
+name: Leveling route / Ruta de leveo
+description: Report progress or navigation problems. / Comunica problemas de avance o navegación.
+title: '[Leveling route] '
+labels:
+- bug
+- 'area: leveling'
+- 'status: triage'
+body:
+- type: markdown
+  attributes:
+    value: Search existing issues first. Do not post account or character names, private chat, credentials, or full
+      SavedVariables files. / Busca primero en los Issues existentes. No publiques nombres de cuenta o personaje,
+      chat privado, credenciales ni archivos completos de SavedVariables.
+- type: input
+  id: addon_version
+  attributes:
+    label: Addon version / Versión del addon
+    description: Check /ga version or /ga informe. / Consulta /ga version o /ga informe.
+  validations:
+    required: true
+- type: input
+  id: client_version
+  attributes:
+    label: Forever client and build / Cliente y compilación de Forever
+    description: Include the build number if shown. / Incluye la compilación si aparece.
+  validations:
+    required: true
+- type: input
+  id: context
+  attributes:
+    label: Character context and language / Contexto del personaje e idioma
+    description: 'If relevant: class, race, faction, level and UI locale. No character name. / Si procede: clase,
+      raza, facción, nivel e idioma. Sin nombre del personaje.'
+  validations:
+    required: false
+- type: textarea
+  id: category_details
+  attributes:
+    label: Category details / Detalles de la categoría
+    description: Enter the route, section, step, destination and quest ID if known. / Indica ruta, sección, paso,
+      destino e ID de misión si lo conoces.
+  validations:
+    required: true
+- type: textarea
+  id: reproduction
+  attributes:
+    label: Actual behavior and steps / Resultado y pasos
+    description: Describe what happened and how to reproduce it. / Describe qué ocurrió y cómo reproducirlo.
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: Expected behavior / Resultado esperado
+    description: Include a source if it helps verify the data. / Incluye una fuente si ayuda a comprobar los datos.
+  validations:
+    required: true
+- type: textarea
+  id: evidence
+  attributes:
+    label: Screenshots and diagnostics / Capturas y diagnóstico
+    description: Optional. Review attachments and excerpts from /ga informe for private data. / Opcional. Revisa
+      los adjuntos y fragmentos de /ga informe para quitar datos privados.
+  validations:
+    required: false
