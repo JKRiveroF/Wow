@@ -11,6 +11,8 @@ end
 
 local function AmpliarObjeto(tooltip)
   if not Activo() or not tooltip or not tooltip.GetItem then return end
+  -- rc3 (RC2-REAL-003B): en los objetivos de nivel 60 la guía ya pone su sección propia (sin repetir nivel, tipo ni ranura)
+  if GL.QoL and GL.QoL.TooltipPlan and GL.QoL.TooltipPlan(tooltip) then return end
   local ok, nombre, enlace = pcall(tooltip.GetItem, tooltip)
   if not ok or not enlace then return end
   local obtener = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -52,6 +54,7 @@ local function AmpliarObjeto(tooltip)
       local texto = _G[equip]
       if type(texto) == "string" and texto ~= "" then tipo = tipo .. " · " .. texto end
     end
+    if GL.ingles ~= GL.clienteIngles then tipo = tipo .. " (" .. L"idioma del cliente" .. ")" end
     lineas[#lineas+1] = tipo
   end
   -- 7.9.4: el precio de venta ya lo pone el juego en el tooltip; no se repite
@@ -62,4 +65,4 @@ local function AmpliarObjeto(tooltip)
   tooltip:Show()
 end
 
-if GL.EngancharTooltipObjeto then GL.EngancharTooltipObjeto(AmpliarObjeto, L"información de objetos") end
+if GL.EngancharTooltipObjeto then GL.EngancharTooltipObjeto(AmpliarObjeto, L"información de objetos", function() return L"Guía del Aventurero · Información" end) end

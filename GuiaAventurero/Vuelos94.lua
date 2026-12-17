@@ -8,7 +8,7 @@ if type(GL) ~= "table" or not GL.colores then return end
 local L = GL.L
 local C = GL.colores
 
-local KALIMDOR = { [1411] = true, [1412] = true, [1413] = true, [1454] = true, [1456] = true, [1457] = true }
+local KALIMDOR = { [1414] = true, [2482] = true, [2652] = true, [1411] = true, [1412] = true, [1413] = true, [1454] = true, [1456] = true, [1457] = true }
 for m = 1438, 1452 do KALIMDOR[m] = true end
 local function Continente(m) return KALIMDOR[m] and "K" or "R" end
 local function Lado()
@@ -25,13 +25,22 @@ local function Distancia(v)
 end
 
 -- Todos los maestros de vuelo (Datos94 y los de Exploración, sin repetir)
-local lista = nil
+local lista, porNombre = nil, {}
 local function Maestros()
   if lista then return lista end
   lista = {}
   local visto = {}
   local function Poner(v)
-    if v.npc and not visto[v.npc] and v.m and v.x and v.y then visto[v.npc] = true; table.insert(lista, v) end
+    if v.npc and not visto[v.npc] and v.m and v.x and v.y then
+      visto[v.npc] = true; table.insert(lista, v)
+      local function Alias(nombre)
+        if type(nombre) ~= "string" or nombre == "" then return end
+        local previo = porNombre[nombre]
+        if previo == nil then porNombre[nombre] = v
+        elseif previo ~= v then porNombre[nombre] = false end
+      end
+      Alias(v.n); Alias(v.ing)
+    end
   end
   for _, v in ipairs((GL.D94 and GL.D94.vuelos) or {}) do Poner(v) end
   for _, v in ipairs((GL._vuelos and GL._vuelos()) or {}) do Poner(v) end
@@ -58,9 +67,25 @@ local function Apuntar()
   local db = DB()
   if type(db) ~= "table" then return end
   if type(db.vuelosNPC) ~= "table" then db.vuelosNPC = {} end
-  local guid = UnitGUID and UnitGUID("npc")
-  local id = not (issecretvalue and issecretvalue(guid)) and type(guid) == "string" and tonumber((select(6, strsplit("-", guid))))
-  if id then db.vuelosNPC[id] = true end
+  local lado = Lado()
+  local okG, guid = false, nil
+  if UnitGUID then okG, guid = pcall(UnitGUID, "npc") end
+  local id
+  if okG and not (issecretvalue and issecretvalue(guid)) and type(guid) == "string" then
+    id = tonumber(guid:match("^Creature%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)%-[^-]+$"))
+  end
+  -- Solo el maestro identificado en el catálogo y compatible con la facción.
+  if id then
+    for _, v in ipairs(Maestros()) do
+      if v.npc == id and DeMiLado(v, lado) then
+        db.vuelosNPC[id] = true
+        if type(db.vuelos) ~= "table" then db.vuelos = {} end
+        if type(v.n) == "string" and v.n ~= "" then db.vuelos[v.n] = true end
+        if type(v.ing) == "string" and v.ing ~= "" then db.vuelos[v.ing] = true end
+        break
+      end
+    end
+  end
   if not (C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and GetTaxiMapID and C_Map and C_Map.GetWorldPosFromMapPos and C_Map.GetMapPosFromWorldPos and CreateVector2D) then return end
   local okM, mapa = pcall(GetTaxiMapID)
   if not okM or (issecretvalue and issecretvalue(mapa)) or type(mapa) ~= "number" or mapa <= 0 or mapa >= math.huge or mapa % 1 ~= 0 then return end
@@ -69,13 +94,15 @@ local function Apuntar()
   local candidatos = {}
   for _, v in ipairs(Maestros()) do
     local okW, cont, mundo = pcall(C_Map.GetWorldPosFromMapPos, v.m, CreateVector2D(v.x / 100, v.y / 100))
-    local okP, _, pos = false, nil, nil
-    if okW and cont and mundo then okP, _, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, mundo, mapa) end
-    if okP and pos then
+    local okP, mapaResultado, pos = false, nil, nil
+    if okW and cont and mundo and not (issecretvalue and (issecretvalue(cont) or issecretvalue(mundo))) then
+      okP, mapaResultado, pos = pcall(C_Map.GetMapPosFromWorldPos, cont, mundo, mapa)
+    end
+    if okP and not (issecretvalue and (issecretvalue(mapaResultado) or issecretvalue(pos))) and mapaResultado == mapa and pos then
       local px, py = Coordenadas(pos)
       for _, n in ipairs(nodos) do
-        local p = type(n) == "table" and n.position
-        if p and px then
+        local p = not (issecretvalue and issecretvalue(n)) and type(n) == "table" and n.position
+        if p and px and not (issecretvalue and issecretvalue(p)) then
           local nx, ny = Coordenadas(p)
           if nx and math.abs(nx - px) < 0.02 and math.abs(ny - py) < 0.02 then
             candidatos[n] = candidatos[n] or {}
@@ -92,7 +119,6 @@ local function Apuntar()
       porNPC[v.npc] = (porNPC[v.npc] or 0) + 1
     end
   end
-  local lado = Lado()
   for n, opciones in pairs(candidatos) do
     local v = opciones[1]
     if #opciones == 1 and porNPC[v.npc] == 1 and DeMiLado(v, lado) and GL.EstadoVueloConocido(n.state) then
@@ -101,14 +127,43 @@ local function Apuntar()
   end
 end
 local ev = CreateFrame("Frame")
-ev:RegisterEvent("TAXIMAP_OPENED")
+GL.Evento(ev, "TAXIMAP_OPENED")
 ev:SetScript("OnEvent", function() pcall(Apuntar) end)
 
 -- ¿Lo tienes? Por PNJ o, como antes, por el nombre del maestro (Exploración guarda db.vuelos[nombre])
 local function Tengo(v)
   if GL.VueloConocidoNPC(v.npc) then return true end
   local db = DB()
-  return type(db) == "table" and type(db.vuelos) == "table" and (db.vuelos[v.n] or (v.ing and db.vuelos[v.ing])) and true or false
+  -- Un alias que identifica varios maestros no acredita ninguno por nombre.
+  Maestros()
+  local function AliasConocido(n)
+    return type(n) == "string" and porNombre[n] == v and db.vuelos[n] == true
+  end
+  return type(db) == "table" and type(db.vuelos) == "table" and (AliasConocido(v.n) or AliasConocido(v.ing)) and true or false
+end
+
+-- L23: la ruta puede comprobar un maestro por nombre aunque el mapa de
+-- vuelo solo haya identificado su ID. No convertir una coincidencia ambigua
+-- ni un maestro de la facción contraria en una comprobación positiva.
+function GL.VueloConocidoPorNombreL23(nombre)
+  if type(nombre) ~= "string" or nombre == "" then return nil end
+  Maestros()
+  local encontrado = porNombre[nombre]
+  if encontrado == nil then return nil end -- conservar alias de localidades antiguos
+  if encontrado == false or not DeMiLado(encontrado,Lado()) then return false end
+  if Tengo(encontrado) then return true end
+  return nil -- permitir los nombres históricos de localidades/maestros con sufijo
+end
+
+-- R17: consulta local sin calcular distancias a todos los maestros del mundo.
+function GL.VuelosParadaR17(m,faccion)
+  local lado=faccion=="Alliance" and "A" or faccion=="Horde" and "H" or nil
+  local filas={}
+  if not lado or Lado()~=lado then return filas end
+  for _,v in ipairs(Maestros()) do
+    if v.m==m and DeMiLado(v,lado) and not Tengo(v) then filas[#filas+1]=v end
+  end
+  return filas
 end
 
 -- Recomendaciones de exploración: catálogo común, distancia en línea recta.
@@ -167,7 +222,7 @@ local function Filas()
   for _, e in ipairs(tengo) do
     table.insert(filas, { hecha = true, texto = C.GRIS .. L(e.v.n) .. C.FIN, detalle = e.v.z and L(e.v.z) or "" })
   end
-  local cab = L"Te faltan " .. #faltan .. L" de " .. total .. L" puntos de vuelo de tu facción en este continente, los más cercanos primero. " ..
+  local cab = L"Sin confirmar: " .. #faltan .. L" de " .. total .. L" puntos de vuelo de tu facción en este continente, los más cercanos primero. " ..
     L"Los que tienes se apuntan al abrir el mapa de vuelo."
   return filas, cab
 end

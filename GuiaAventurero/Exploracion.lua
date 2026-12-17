@@ -22,18 +22,7 @@ local sel = nil                  -- 6.2: misión pulsada (id), con los botones S
 ------------------------------------------------------------------------
 -- Mapas de la zona del jugador: el suyo y sus padres hasta el continente (sin incluirlo).
 local function MapasDeMiZona()
-  local mapas = {}
-  if not (C_Map and C_Map.GetBestMapForUnit) then return mapas end
-  local m = GL.Seguro(C_Map.GetBestMapForUnit("player"))
-  local vueltas = 0
-  while m and m > 0 and vueltas < 6 do
-    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(m)
-    if not info or (info.mapType and info.mapType <= 2) then break end   -- 0 cosmos, 1 mundo, 2 continente
-    mapas[m] = true
-    m = info.parentMapID
-    vueltas = vueltas + 1
-  end
-  return mapas
+  return GL.MapasZonaR14()
 end
 
 -- "Recoger: Los enanos modistos (Sten Brazofuerte)" -> "Los enanos modistos"
@@ -236,7 +225,7 @@ local function RefrescarVuelos(zona, mapas)
     if e then
       local act = e.act
       f.texto:SetText((act and (GL.Icono("✓") .. " ") or "") .. e.v.n .. C.GRIS .. " (" .. (e.v.z or "?") .. ")" .. C.FIN ..
-        (act and "" or (e.aqui and (C.AMARILLO .. L"  te falta" .. C.FIN) or "")))
+        (act and "" or (e.aqui and (C.AMARILLO .. L"  sin confirmar" .. C.FIN) or "")))
       f.distVuelo = e.d
       f.boton.destino = { m = e.v.m, x = e.v.x, y = e.v.y, z = e.v.z, n = L"Vuelo: " .. e.v.n }
       GL.Mostrar(f.boton, not act)
@@ -399,8 +388,8 @@ GL.EstadoHogar = EstadoHogar
 
 local function Refrescar()
   if not panel or not panel:IsVisible() then return end
-  local zona = (GetZoneText and GetZoneText()) or ""
-  local sub = (GetSubZoneText and GetSubZoneText()) or ""
+  local zona = GL.ZonaTextoR14(GetZoneText)
+  local sub = GL.ZonaTextoR14(GetSubZoneText)
   local mapas = MapasDeMiZona()
   local clave = zona
   for m in pairs(mapas) do clave = clave .. ":" .. m end
@@ -641,8 +630,12 @@ local function CrearPanel()
   ui.todas = GL.CrearBoton(panel, L"Todas las zonas", function()
     if modoTodas or zonaFija or modoCerca then modoTodas, zonaFija, modoCerca = false, nil, false else modoTodas = true end
     claveZona = nil
+    if GL.QoL then GL.QoL.PonerPref("exploracionTodas", modoTodas or nil) end   -- rc2 (Q35): se recuerda
     Refrescar()
   end, nil, 16)
+  -- rc2 (Q35): al abrir, la última vista elegida con este botón (Todas las zonas o esta zona)
+  if GL.QoL and GL.QoL.Pref("exploracionTodas", false, "boolean") == true then modoTodas = true end
+  GL._exploracionRC2 = function() return ui, modoTodas end   -- pruebas
   ui.todas:SetWidth(100)
   ui.todas:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -60)
   ui.cerca = GL.CrearBoton(panel, L"Cerca de ti", function()   -- 7.6
@@ -805,8 +798,8 @@ local function ExploracionClara()
     return true
   end
   panel:Hide()
-  local zona = (GetZoneText and GetZoneText()) or ""
-  local sub = (GetSubZoneText and GetSubZoneText()) or ""
+  local zona = GL.ZonaTextoR14(GetZoneText)
+  local sub = GL.ZonaTextoR14(GetSubZoneText)
   local mapas = MapasDeMiZona()
   -- misiones de la guía en tu zona (sin tocar la lista de la vista de siempre)
   local guardada = lista
@@ -847,7 +840,7 @@ local function ExploracionClara()
   local botonesVuelo = {}
   if vuelo then table.insert(botonesVuelo, { L"Llevarme", function() GL.SeguirDesvio(vuelo.boton.destino) end, 96 }) end
   if GL.AbrirVuelos94 then table.insert(botonesVuelo, { L"Por descubrir", function() GL.AbrirVuelos94() end, 96 }) end
-  y = y + clara.vuelo:Pintar(y, ancho, C.AMARILLO .. L"Vuelos que te faltan" .. C.FIN, "",
+  y = y + clara.vuelo:Pintar(y, ancho, C.AMARILLO .. L"Vuelos sin confirmar" .. C.FIN, "",
     vuelo and ((vuelo.distVuelo ~= nil and L"El más cercano: " or L"Vuelo en tu zona: ") .. TextoDe(vuelo.texto)) or (C.VERDE .. L"Tienes los puntos de vuelo cercanos de tu ruta." .. C.FIN),
     #botonesVuelo > 0 and botonesVuelo or nil) + 8
   clara.desp:Pintar(y, L"Misiones de la zona, vuelos y Tu viaje")
@@ -857,17 +850,7 @@ ui.Clara = ExploracionClara
 
 table.insert(GL.alIniciar, CrearPanel)
 
--- 6.9: al abrir el mapa de vuelo hablando con un PNJ, ese punto de vuelo queda activado
-local ev = CreateFrame("Frame")
-GL.Evento(ev, "TAXIMAP_OPENED")
-ev:SetScript("OnEvent", function()
-  local db = GuiaAventureroDB
-  local nombre = UnitName and UnitName("npc")
-  if type(db) == "table" and type(nombre) == "string" and nombre ~= "" then
-    db.vuelos = db.vuelos or {}
-    db.vuelos[nombre] = true
-  end
-end)
+-- El registro del maestro se centraliza en Vuelos94.lua; no inferir descubrimientos por cualquier nombre de PNJ.
 GL._vuelos = function() return VUELOS end
 GL._exploUI = ui   -- 9.0: Secciones9.lua pone el botón Tu viaje
 GL._zonas = { Cerca = function(v) modoCerca, modoTodas, zonaFija, claveZona = v, false, nil, nil end, Lista = function() return lista end,

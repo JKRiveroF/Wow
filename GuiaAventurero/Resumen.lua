@@ -54,9 +54,8 @@ end
 
 -- Lo que tardó la cuenta en la sección y el paso que más te costó a ti
 local function Comparar(s)
-  local c = type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.pasos9
-  local id = GL.RUTA and GL.RUTA.id
-  local cuenta = (type(c) == "table" and id and type(c[id]) == "table") and c[id] or {}
+  local id = GL.RUTA and (GL.RUTA.claveTiempos or GL.RUTA.id)
+  local cuenta = GL.TiemposCuentaRuta and GL.TiemposCuentaRuta() or {}
   local mios = (type(DB().tiempos9) == "table" and id and type(DB().tiempos9[id]) == "table") and DB().tiempos9[id] or {}
   local sec = GL.RUTA and GL.RUTA.secciones[s]
   if not sec then return nil end
@@ -125,7 +124,7 @@ local function Crear()
   GL.Caja(ven, GL.COLOR.fondo, GL.COLOR.borde)
   if GL.Sombra then GL.Sombra(ven) end
   if GL.Acento then GL.Acento(ven, 3) end
-  if UISpecialFrames then table.insert(UISpecialFrames, "GuiaAventureroResumen") end
+  if UISpecialFrames then GL.RegistrarCierreEscapeR13("GuiaAventureroResumen") end
   ui.icono = ven:CreateTexture(nil, "ARTWORK")
   ui.icono:SetSize(30, 30)
   ui.icono:SetPoint("TOP", ven, "TOP", 0, -12)

@@ -73,7 +73,8 @@ end
 
 local function Donde(d)
   if not d then return "" end
-  return COL.gris .. ((d.z and (" · " .. d.z)) or "") .. Coords(d) .. C.FIN
+  local aviso = GL.AvisoCartograficoL44 and GL.AvisoCartograficoL44(d)
+  return COL.gris .. ((d.z and (" · " .. (GL.ZonaDestinoGuiaR11 and GL.ZonaDestinoGuiaR11(d) or d.z))) or "") .. Coords(d) .. C.FIN .. (aviso and (" · " .. aviso) or "")
 end
 
 local function Hecho(d) return GL.DestinoHecho and GL.DestinoHecho(d) == true or false end
@@ -96,7 +97,11 @@ local function Objetivos(q)
     end
   end
   if #partes == 0 then return nil, 0 end
-  return table.concat(partes, COL.gris .. " · " .. C.FIN), #lista
+  local texto = table.concat(partes, COL.gris .. " · " .. C.FIN)
+  if GL.ingles ~= GL.clienteIngles and GL.clienteIngles ~= nil then
+    texto = texto .. COL.gris .. " (" .. L"idioma del cliente" .. ")" .. C.FIN
+  end
+  return texto, #lista
 end
 
 -- 9.6: la frase del texto del paso que dice qué hacer en una misión («Mata lobos para [Los enanos modistos]»).
@@ -124,7 +129,7 @@ local function FraseHacer(texto, nombre)
   if type(texto) ~= "string" or not nombre or nombre == "" then return nil end
   local limpio = texto:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   local marca = "[" .. nombre .. "]"
-  for frase in (limpio .. " "):gmatch("(.-[%.;])%s") do
+  for frase in (limpio .. ". "):gmatch("(.-[%.;])%s") do
     if frase:find(marca, 1, true) then
       -- trozos separados por «, » y «: » (se guarda el separador de después)
       local trozos = {}
@@ -153,9 +158,107 @@ local function FraseHacer(texto, nombre)
 end
 GL._FraseHacer = FraseHacer   -- para las pruebas
 
+-- 10.0.1 (C2): título de la misión. Antes se tomaba del primer destino del paso, y si era un «Objetivo: …» salía
+-- el nombre del sitio («El Cubil Pardo») en lugar del de la misión. Orden:
+--  1. el título que da el juego (si la guía va en el idioma del cliente);
+--  2. en inglés, la tabla de nombres ingleses de la guía (Idioma\enUS_*);
+--  3. Questie, si está cargado (también en el idioma del cliente);
+--  4. el nombre de Recoger o Entregar de esa misión en la ruta;
+--  5. si solo hay «Objetivo: …» (que puede ser un sitio), «Misión» sin más.
+-- Questie es opcional. Se guardan los títulos del juego y de Questie por separado:
+-- si el juego aún no conoce el título, se vuelve a consultar antes de usar una fuente de menor prioridad.
+local titulos, titulosQuestie, titulosIdioma, titulosCliente = {}, {}, nil, nil
+local function TextoSeguro(v)
+  if v == nil then return nil end
+  if GL.Seguro then v = GL.Seguro(v) end
+  if type(v) == "string" and v ~= "" then return v end
+  return nil
+end
+local function TituloJuego(q)
+  if not C_QuestLog then return nil end
+  local funciones = { C_QuestLog.GetTitleForQuestID, C_QuestLog.GetQuestInfo }
+  for i = 1, 2 do   -- ipairs se detendría si falta la primera API
+    local f = funciones[i]
+    if type(f) == "function" then
+      local ok, t = pcall(f, q)
+      t = ok and TextoSeguro(t) or nil
+      if t then return t end
+    end
+  end
+  return nil
+end
+local questieDB
+local function TituloQuestie(q)
+  local cargador = rawget(_G, "QuestieLoader")
+  if type(cargador) ~= "table" or type(cargador.ImportModule) ~= "function" then return nil end
+  if not questieDB then
+    local ok, m = pcall(cargador.ImportModule, cargador, "QuestieDB")
+    if not ok or type(m) ~= "table" then return nil end
+    questieDB = m
+  end
+  if type(questieDB.QueryQuestSingle) == "function" then
+    local ok, t = pcall(questieDB.QueryQuestSingle, q, "name")
+    t = ok and TextoSeguro(t) or nil
+    if t then return t end
+  end
+  if type(questieDB.GetQuest) == "function" then
+    local ok, m = pcall(questieDB.GetQuest, q)
+    if ok and type(m) == "table" then return TextoSeguro(m.name) end
+  end
+  return nil
+end
+local function TituloRuta(q)
+  local e = Indice()[q]
+  for _, k in ipairs({ "A", "T" }) do
+    local d = e and e[k] and e[k].d
+    local nombre = d and (Partir(d.n))
+    if nombre and nombre ~= "" then return nombre end
+  end
+  return nil
+end
+local function TituloMision(q, destino)
+  q = tonumber(q)
+  if not q then return L"Misión" end
+  local idioma = GL.ingles and "en" or "es"
+  local cliente = GL.clienteIngles and "en" or "es"
+  if titulosIdioma ~= idioma or titulosCliente ~= cliente or titulos._ruta ~= GL.RUTA then
+    titulos, titulosQuestie = { _ruta = GL.RUTA }, {}
+    titulosIdioma, titulosCliente = idioma, cliente
+  end
+  local mismoIdioma = idioma == cliente
+  if mismoIdioma and titulos[q] then return titulos[q] end
+  local t = mismoIdioma and TituloJuego(q) or nil
+  if t then titulos[q] = t; return t end   -- del juego: no cambia
+  if GL.ingles and GL.misionesIngles then
+    if GL.NombreMisionIngles and GL.misionesIngles[q] == nil then pcall(GL.NombreMisionIngles, q, nil) end
+    t = TextoSeguro(GL.misionesIngles[q])
+    if t then return t end
+  end
+  if mismoIdioma then
+    t = titulosQuestie[q] or TituloQuestie(q)
+    if t then titulosQuestie[q] = t; return t end
+  end   -- Questie no debe impedir que una fuente prioritaria aparezca después
+  t = TituloRuta(q)   -- sin guardar: si luego el juego da el título, manda el del juego
+  if t then return t end
+  -- solo «Objetivo: …»: puede ser un sitio. Si el destino es de Recoger o Entregar, su nombre es el de la misión.
+  local pre = destino and string.match(tostring(destino.n or ""), "^([^:]+): ")
+  if pre and PREFIJO[pre] and PREFIJO[pre] ~= "C" then
+    local nombre = Partir(destino.n)
+    if nombre then return nombre end
+  end
+  return L"Misión"   -- sin guardar: el juego o Questie pueden darlo más tarde
+end
+GL.TituloMision = TituloMision
+
 -- Las tarjetas del paso: una por misión (en el orden en que salen) y una para lo que no es misión.
 local function Tarjetas(paso)
   local lista, porQ, sueltos = {}, {}, {}
+  -- R51: durante un reintento mostrar la recogida y el texto de recuperación,
+  -- no reconstruir C/T de la misión fallida desde el índice de la ruta.
+  if paso.recuperacionActivaR51 or paso.requisitoErmitanoR54 then
+    for i,d in ipairs(paso.wp or {}) do sueltos[#sueltos+1]={d=d,i=i} end
+    return lista,sueltos
+  end
   for i, d in ipairs(paso.wp or {}) do
     if d.q and (d.a == "A" or d.a == "C" or d.a == "T") then
       local t = porQ[d.q]
@@ -165,7 +268,7 @@ local function Tarjetas(paso)
         table.insert(lista, t)
       end
       table.insert(t[d.a], { d = d, i = i })
-      if not t.nombre then t.nombre = (Partir(d.n)) end
+      if not t.nombre then t.nombre = TituloMision(d.q, d) end   -- 10.0.1 (C2): título real, no el sitio
     else
       table.insert(sueltos, { d = d, i = i })
     end
@@ -216,8 +319,10 @@ local function FilasMision(t, textoPaso)
     elseif objetivos and nObj > 0 then
       filas[2] = { k = "C", hecho = listo, texto = QUE, sub = objetivos }
     else
-      filas[2] = { k = "C", hecho = Completada(t.q), nada = true,
-        texto = COL.claro .. L"Nada que hacer: se entrega al momento" .. C.FIN }
+      -- Sin un punto C o datos del diario no se puede inferir una entrega directa.
+      local indicacion = listo and L"Objetivos listos para entregar" or
+          (frase or L"Consulta y completa los objetivos en el diario de misiones")
+      filas[2] = { k = "C", hecho = listo, texto = COL.claro .. indicacion .. C.FIN }
     end
   end
   -- Entregar
@@ -234,8 +339,6 @@ local function FilasMision(t, textoPaso)
       texto = (pnj and (COL.blanco .. pnj .. C.FIN .. Donde(otro)) or (COL.gris .. L"Se entrega más adelante" .. C.FIN)) ..
         ((otro and idx.T) and (COL.gris .. L" · más adelante en la ruta" .. C.FIN) or "") }
   end
-  -- «Nada que hacer» cuenta como hecho cuando ya la llevas
-  if filas[2].nada and filas[1].hecho then filas[2].hecho = true end
   return filas
 end
 
@@ -243,6 +346,8 @@ end
 -- Marcos
 ------------------------------------------------------------------------
 local tarjetas, extras = {}, {}
+local plegadas, cabPlegadas = {}, nil   -- 9.7.9.7
+local abiertaPaso, abiertaQ, PintarCabeceraPlegadas, PintarPlegada
 
 local function Fila(card, j)
   card.filas = card.filas or {}
@@ -259,7 +364,7 @@ local function Fila(card, j)
   brillo:SetColorTexture(1, 1, 1, 0.04)
   f.circulo = f:CreateTexture(nil, "ARTWORK")
   f.circulo:SetWidth(16); f.circulo:SetHeight(16)
-  f.circulo:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -5)
+  f.circulo:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -3)
   f.circulo:SetTexture(BLANCO8)
   f.num = GL.Texto(f, "GameFontHighlightSmall", "CENTER")
   f.num:SetPoint("CENTER", f.circulo, "CENTER", 0, 0)
@@ -268,11 +373,11 @@ local function Fila(card, j)
   f.marca:SetPoint("CENTER", f.circulo, "CENTER", 0, 0)
   f.marca:SetTexture(MARCA_HECHO)
   f.etiqueta = GL.Texto(f, "GameFontNormalSmall")
-  f.etiqueta:SetPoint("TOPLEFT", f, "TOPLEFT", 24, -7)
+  f.etiqueta:SetPoint("TOPLEFT", f, "TOPLEFT", 24, -5)
   f.etiqueta:SetWidth(70)
   GL.UnaLinea(f.etiqueta)
   f.texto = GL.Texto(f, "GameFontHighlightSmall")
-  f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 96, -7)
+  f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 96, -5)
   f.sub = GL.Texto(f, "GameFontHighlightSmall")
   f:SetScript("OnClick", function(self)
     local r = self.datos
@@ -280,6 +385,7 @@ local function Fila(card, j)
     if IsShiftKeyDown and IsShiftKeyDown() and r.d.q and GL.EnlazarMision and GL.EnlazarMision(r.d) then return end
     if r.i then
       GuiaAventureroDB.destino = r.i
+      GuiaAventureroDB.destinoR36=nil
       if GL.SeguirDesvio then GL.SeguirDesvio(nil) end   -- vuelve al paso y repinta
     elseif r.d.m and GL.SeguirDesvio then
       GL.SeguirDesvio(r.d)                               -- fuera del paso: desvío sin cambiar de paso
@@ -300,9 +406,9 @@ local function Tarjeta(panel, i)
   t = CreateFrame("Frame", nil, panel, PLANTILLA)
   GL.Caja(t, GL.COLOR.caja or { 1, 1, 1, 0.04 }, GL.COLOR.cajaBorde or { 1, 1, 1, 0.10 })
   t.titulo = GL.Texto(t, "GameFontNormal")
-  t.titulo:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -9)
+  t.titulo:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -7)   -- 10.0.1: 2 px más arriba
   t.der = GL.Texto(t, "GameFontHighlightSmall", "RIGHT")
-  t.der:SetPoint("TOPRIGHT", t, "TOPRIGHT", -12, -11)
+  t.der:SetPoint("TOPRIGHT", t, "TOPRIGHT", -10, -9)
   t.titulo:SetPoint("RIGHT", t.der, "LEFT", -8, 0)
   GL.UnaLinea(t.titulo)
   t:EnableMouse(true)
@@ -315,6 +421,13 @@ local function Tarjeta(panel, i)
     GameTooltip:Show()
   end)
   t:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  -- 9.7.9.7: en un paso con varias misiones, pulsar la tarjeta abierta la vuelve a plegar
+  t:SetScript("OnMouseUp", function(self)
+    if self.plegarQ and abiertaQ == self.plegarQ then
+      abiertaQ = nil
+      if GL.Refrescar then GL.Refrescar() end
+    end
+  end)
   tarjetas[i] = t
   return t
 end
@@ -324,35 +437,40 @@ local function PintarFila(card, j, r, y, ancho, numero, objetivo)
   local f = Fila(card, j)
   f.datos = r
   f:ClearAllPoints()
-  f:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -y)
-  f:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -y)
-  local anchoTexto = math.max(80, ancho - 24 - 96)
+  f:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -y)
+  f:SetPoint("TOPRIGHT", card, "TOPRIGHT", -10, -y)
+  local anchoTexto = math.max(80, ancho - 20 - 96)
   -- marca: hecho (gris con la marca), el de la flecha (morado) o número
+  -- 9.7.9.7 (Quini): sin números en Coger, Hacer y Entregar. Hecho: la marca; el de la flecha: un cuadro morado.
+  f.num:SetText("")
   if r.hecho then
-    f.circulo:SetVertexColor(0.25, 0.85, 0.35, 0.18); f.marca:Show(); f.num:SetText("")
+    f.circulo:SetVertexColor(0.25, 0.85, 0.35, 0.18); f.circulo:Show(); f.marca:Show()
   elseif objetivo then
-    f.circulo:SetVertexColor(MORADO[1], MORADO[2], MORADO[3], 1); f.marca:Hide(); f.num:SetText(COL.blanco .. numero .. C.FIN)
+    f.circulo:SetVertexColor(MORADO[1], MORADO[2], MORADO[3], 1); f.circulo:Show(); f.marca:Hide()
   else
-    f.circulo:SetVertexColor(1, 1, 1, 0.10); f.marca:Hide(); f.num:SetText(COL.claro .. numero .. C.FIN)
+    f.circulo:Hide(); f.marca:Hide()
   end
   local col = r.hecho and COL.gris or (COL[r.k] or COL.blanco)
-  f.etiqueta:SetText(col .. L(ETIQUETA[r.k] or "IR") .. C.FIN)
+  f.etiqueta:SetText(col .. (r.estadoR5 and (GL.ingles and "CHECK" or "REVISAR") or L(ETIQUETA[r.k] or "IR")) .. C.FIN)
   local texto = r.texto or ""
   if r.hecho then texto = COL.gris .. string.gsub(texto, "|c%x%x%x%x%x%x%x%x", "") .. C.FIN end
   f.texto:SetWidth(anchoTexto)
+  local tam = GL.EscalarFuente and GL.EscalarFuente(f.texto, 10) or 10   -- 10.0.1 (C6): tamaño del texto
+  local linea = math.floor(13 * tam / 10 + 0.5)
   f.texto:SetText(texto)
-  local h = GL.Alto(f.texto, texto, 13, anchoTexto)
+  local h = GL.Alto(f.texto, texto, linea, anchoTexto)
   if r.sub and r.sub ~= "" and not r.hecho then
+    if GL.EscalarFuente then GL.EscalarFuente(f.sub, 10) end
     f.sub:ClearAllPoints()
     f.sub:SetPoint("TOPLEFT", f.texto, "BOTTOMLEFT", 0, -3)
     f.sub:SetWidth(anchoTexto)
     f.sub:SetText(r.sub)
     f.sub:Show()
-    h = h + 3 + GL.Alto(f.sub, r.sub, 13, anchoTexto)
+    h = h + 3 + GL.Alto(f.sub, r.sub, linea, anchoTexto)
   else
     f.sub:SetText(""); f.sub:Hide()
   end
-  h = math.max(26, math.floor(h + 14))
+  h = math.max(22, math.floor(h + 10))   -- 10.0.1: 26/14 -> 22/10
   f:SetHeight(h)
   GL.Mostrar(f.linea, j > 1)
   f:Show()
@@ -365,11 +483,19 @@ local function PintarTarjeta(panel, i, y, ancho, titulo, derecha, filas, ayudaTi
   card:ClearAllPoints()
   card:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
   card:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -y)
+  local tamT = GL.EscalarFuente and GL.EscalarFuente(card.titulo, 12) or 12   -- 10.0.1 (C6)
   card.titulo:SetText(COL.titulo .. (titulo or "") .. C.FIN)
   card.der:SetText(derecha or "")
   card.ayudaTitulo, card.ayudaTexto = ayudaTitulo or titulo, ayudaTexto
   local destino = GL.DestinoActual and GL.DestinoActual()
-  local h = 32
+  local h = 28   -- 10.0.1: 32 -> 28
+  if card.titulo.SetWordWrap then card.titulo:SetWordWrap(tamT > 12) end
+  if tamT > 12 then
+    -- 10.0.1 (C6): con letra más grande, el nombre puede ir en dos líneas y la cabecera crece lo que haga falta
+    local anchoT = card.titulo.GetWidth and card.titulo:GetWidth()
+    if type(anchoT) ~= "number" or anchoT <= 20 or anchoT > ancho then anchoT = ancho - 110 end
+    h = 14 + math.max(tamT + 2, GL.Alto(card.titulo, COL.titulo .. (titulo or "") .. C.FIN, tamT + 2, anchoT))
+  end
   for j, r in ipairs(filas) do
     h = h + PintarFila(card, j, r, h, ancho, j, (not r.hecho) and destino ~= nil and r.d == destino)
   end
@@ -381,6 +507,149 @@ local function PintarTarjeta(panel, i, y, ancho, titulo, derecha, filas, ayudaTi
 end
 
 ------------------------------------------------------------------------
+-- 9.7.9.7: misiones plegadas (pasos con dos o más misiones). Una línea por misión con lo que toca:
+-- Coger (quién y dónde) y Llévame; Hacer con el contador de cada objetivo y Llévame; Entregar (a quién,
+-- «lista para entregar») y Llévame; Entregada en verde y tachada. Pulsar la línea abre la tarjeta normal.
+------------------------------------------------------------------------
+local function Metros(d)
+  if not (d and d.x and GL.Vector) then return nil end
+  local ok, este, _, dist = pcall(GL.Vector, d)
+  if not (ok and este and type(dist) == "number") then return nil end
+  local m = math.floor(dist * 0.9144 + 0.5)
+  if m >= 1000 then return string.format("%.1f km", m / 1000) end
+  return m .. " m"
+end
+local function Llevar(r)
+  if not (r and r.d) then return end
+  if r.i then
+    GuiaAventureroDB.destino = r.i
+    GuiaAventureroDB.destinoR36=nil
+    if GL.SeguirDesvio then GL.SeguirDesvio(nil) end
+  elseif r.d.m and GL.SeguirDesvio then
+    GL.SeguirDesvio(r.d)
+  end
+end
+GL._LlevarFila = Llevar   -- para las pruebas
+-- Lo que toca de una misión: etiqueta, fila de destino y texto de debajo.
+local function LoQueToca(t, filas)
+  if Completada(t.q) or filas[3].hecho then return "ENTREGADA", nil, nil end
+  if not filas[1].hecho then return "A", filas[1], filas[1].texto end
+  if not filas[2].hecho then
+    local r = filas[2]
+    return "C", r, (r.sub and r.sub ~= "") and r.sub or r.texto
+  end
+  return "T", filas[3], (filas[3].texto or "") .. COL.gris .. L" · lista para entregar" .. C.FIN
+end
+GL._LoQueToca = function(t, paso) return LoQueToca(t, FilasMision(t, paso and paso.t)) end   -- para las pruebas
+-- 10.0.1: la ventana compacta usa los mismos datos que la Guía clara
+GL.TarjetasDelPaso = function(paso) return Tarjetas(paso or {}) end
+GL.MetrosDestino, GL.DondeDestino, GL.PartirNombre = Metros, Donde, Partir
+
+PintarCabeceraPlegadas = function(panel, y, ancho, n, entregadas)
+  if not cabPlegadas then cabPlegadas = GL.Texto(panel, "GameFontHighlightSmall") end
+  cabPlegadas:SetParent(panel)
+  cabPlegadas:ClearAllPoints()
+  cabPlegadas:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, -(y + 2))
+  cabPlegadas:SetWidth(ancho - 4)
+  cabPlegadas:SetText(COL.titulo .. n .. L" misiones en este paso" .. C.FIN .. COL.gris .. "  ·  " .. entregadas .. L" entregadas" ..
+    "  ·  " .. L"pulsa una para verla entera" .. C.FIN)
+  cabPlegadas:Show()
+  return 20
+end
+
+local function Plegada(panel, i)
+  local f = plegadas[i]
+  if f then return f end
+  f = CreateFrame("Button", nil, panel, PLANTILLA)
+  GL.Caja(f, GL.COLOR.caja or { 1, 1, 1, 0.04 }, GL.COLOR.cajaBorde or { 1, 1, 1, 0.10 })
+  local brillo = f:CreateTexture(nil, "HIGHLIGHT")
+  brillo:SetAllPoints()
+  brillo:SetColorTexture(1, 1, 1, 0.04)
+  f.raya = f:CreateTexture(nil, "ARTWORK")
+  f.raya:SetWidth(3)
+  f.raya:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  f.raya:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+  f.raya:SetColorTexture(1, 0.82, 0, 1)
+  f.flecha = GL.Texto(f, "GameFontHighlightSmall")
+  f.flecha:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -6)
+  f.etiqueta = GL.Texto(f, "GameFontNormalSmall")
+  f.etiqueta:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -6)
+  f.etiqueta:SetWidth(76)
+  GL.UnaLinea(f.etiqueta)
+  f.nombre = GL.Texto(f, "GameFontHighlightSmall")
+  f.nombre:SetPoint("TOPLEFT", f, "TOPLEFT", 98, -6)
+  GL.UnaLinea(f.nombre)
+  f.sub = GL.Texto(f, "GameFontHighlightSmall")
+  f.sub:SetPoint("TOPLEFT", f.nombre, "BOTTOMLEFT", 0, -3)
+  f.llevar = GL.CrearBoton(f, L"Llévame", function(b) Llevar(b:GetParent().fila) end, nil, 18)
+  f.llevar:SetWidth(64)
+  f.llevar:SetPoint("RIGHT", f, "RIGHT", -6, 0)
+  if GL.Ayuda then GL.Ayuda(f.llevar, L"Llévame", L"La flecha te lleva a esta misión para hacerla antes que las demás.") end
+  f:SetScript("OnClick", function(self)
+    if IsShiftKeyDown and IsShiftKeyDown() and self.fila and self.fila.d and GL.EnlazarMision and GL.EnlazarMision(self.fila.d) then return end
+    abiertaQ = self.q
+    if GL.Refrescar then GL.Refrescar() end
+  end)
+  f:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.titulo or "", 1, 0.82, 0)
+    GameTooltip:AddLine(L"Clic: ver la misión entera (Coger, Hacer, Entregar). Mayús+clic: enlazar la misión en el chat.", 0.6, 0.6, 0.65, true)
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  plegadas[i] = f
+  return f
+end
+
+PintarPlegada = function(panel, i, y, ancho, t, filas, etiquetaMision)
+  local f = Plegada(panel, i)
+  f.q = t.q
+  f.titulo = t.nombre
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
+  f:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -y)
+  local tipo, r, sub = LoQueToca(t, filas)
+  f.fila = r
+  local destino = GL.DestinoActual and GL.DestinoActual()
+  local actual = false
+  if destino then for _, x in ipairs(filas) do if x.d and x.d == destino then actual = true end end end
+  GL.Mostrar(f.raya, actual and tipo ~= "ENTREGADA")
+  local anchoTexto = math.max(80, ancho - 98 - 76)
+  local tamN = GL.EscalarFuente and GL.EscalarFuente(f.nombre, 10) or 10   -- 10.0.1 (C6)
+  if GL.EscalarFuente then GL.EscalarFuente(f.sub, 10) end
+  f.nombre:SetWidth(anchoTexto)
+  if tipo == "ENTREGADA" then
+    f.flecha:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t")
+    f.etiqueta:SetText(COL.T .. L"ENTREGADA" .. C.FIN)
+    f.nombre:SetText("|cff66cc66" .. (t.nombre or L"Misión") .. C.FIN)
+    f.sub:SetText(""); f.sub:Hide()
+    f.llevar:Hide()
+    f:SetHeight(26)
+    f:Show()
+    return 26
+  end
+  f.flecha:SetText("|TInterface\\Buttons\\UI-PlusButton-Up:12|t")
+  f.etiqueta:SetText((COL[tipo] or COL.blanco) .. L(ETIQUETA[tipo] or "") .. C.FIN)
+  f.nombre:SetText(COL.titulo .. (t.nombre or L"Misión") .. (etiquetaMision or "") .. C.FIN)
+  local lejos = r and r.d and Metros(r.d)
+  local texto = (sub or "") .. (lejos and (COL.gris .. " · " .. lejos .. C.FIN) or "")
+  f.sub:SetWidth(anchoTexto)
+  f.sub:SetText(texto)
+  f.sub:Show()
+  -- 10.0.1 (C6): con letra más grande, el nombre puede ocupar dos líneas en lugar de cortarse
+  local altoN = math.max(14, tamN + 4)
+  if f.nombre.SetWordWrap then f.nombre:SetWordWrap(tamN > 10) end
+  if tamN > 10 then altoN = math.max(altoN, GL.Alto(f.nombre, COL.titulo .. (t.nombre or L"Misión") .. (etiquetaMision or "") .. C.FIN, tamN + 3, anchoTexto)) end
+  local h = 6 + altoN + 3 + GL.Alto(f.sub, texto, math.floor(13 * tamN / 10 + 0.5), anchoTexto) + 5   -- 10.0.1: 4 px menos de aire
+  GL.Mostrar(f.llevar, r and r.d ~= nil)
+  h = math.max(30, math.floor(h))
+  f:SetHeight(h)
+  f:Show()
+  return h
+end
+
+------------------------------------------------------------------------
 -- Pintar la Guía clara. Devuelve el alto que ocupa (desde y).
 ------------------------------------------------------------------------
 function GL.PintarGuiaClara(panel, y, ancho)
@@ -388,16 +657,37 @@ function GL.PintarGuiaClara(panel, y, ancho)
   if not paso then return 0 end
   local textoPaso = GL.Colorear and GL.Colorear(paso.t or "") or (paso.t or "")
   local lista, sueltos = Tarjetas(paso)
-  local usadas, alto = 0, 0
+  local usadas, alto, plegadasUsadas = 0, 0, 0
+  -- 9.7.9.7 (Quini): con dos o más misiones en el paso, todas plegadas en una línea con lo que toca;
+  -- al pulsar una se abre su tarjeta normal (Coger, Hacer, Entregar). Solo una abierta a la vez.
+  local db = DB()
+  local clavePaso = tostring(db.seccion) .. ":" .. tostring(db.paso)
+  if abiertaPaso ~= clavePaso then abiertaPaso, abiertaQ = clavePaso, nil end
+  local plegar = #lista >= 2
+  if plegar then
+    local entregadas = 0
+    for _, t in ipairs(lista) do if Completada(t.q) then entregadas = entregadas + 1 end end
+    alto = alto + PintarCabeceraPlegadas(panel, y, ancho, #lista, entregadas)
+  end
   for _, t in ipairs(lista) do
     local filas = FilasMision(t, paso.t)
     local hechos = 0
     for _, r in ipairs(filas) do if r.hecho then hechos = hechos + 1 end end
     local etiqueta = (GL.EtiquetaMision and not filas[3].hecho) and GL.EtiquetaMision(t.q) or ""
-    usadas = usadas + 1
-    alto = alto + PintarTarjeta(panel, usadas, y + alto, ancho, (t.nombre or L"Misión") .. (etiqueta or ""),
-      COL.gris .. hechos .. L" de " .. #filas .. L" hechos" .. C.FIN, filas, t.nombre, textoPaso) + 8
+    if plegar and abiertaQ ~= t.q then
+      plegadasUsadas = plegadasUsadas + 1
+      alto = alto + PintarPlegada(panel, plegadasUsadas, y + alto, ancho, t, filas, etiqueta) + 4
+    else
+      usadas = usadas + 1
+      local card
+      alto = alto + PintarTarjeta(panel, usadas, y + alto, ancho, (plegar and "|TInterface\\Buttons\\UI-MinusButton-Up:12|t " or "") .. (t.nombre or L"Misión") .. (etiqueta or ""),
+        COL.gris .. hechos .. L" de " .. #filas .. L" hechos" .. C.FIN, filas, t.nombre, textoPaso) + 6   -- 10.0.1: 8 -> 6
+      card = tarjetas[usadas]
+      card.plegarQ = plegar and t.q or nil
+    end
   end
+  for i = plegadasUsadas + 1, #plegadas do plegadas[i]:Hide() end
+  if not plegar and cabPlegadas then cabPlegadas:Hide() end
   -- lo que no es misión: una tarjeta con un paso «Ir» por destino (o solo el texto si no hay destino)
   if #sueltos > 0 or #lista == 0 then
     local filas = {}
@@ -408,16 +698,18 @@ function GL.PintarGuiaClara(panel, y, ancho)
     end
     if #lista == 0 then
       if filas[1] then filas[1].sub = textoPaso
-      else filas[1] = { k = "IR", texto = textoPaso } end
+      else filas[1] = { k = "IR", texto = textoPaso, estadoR5 = paso.espera or paso.noAplicableR5 } end
     end
     local tipo = L"Ir"
     if GL.TipoPaso then
       local okT, _, ti = pcall(GL.TipoPaso, paso)
       if okT and type(ti) == "table" and ti.n then tipo = ti.n end
     end
-    if #lista > 0 then tipo = L"Además" end
+    if paso.espera then tipo = GL.ingles and "Waiting for data" or "Esperando datos"
+    elseif paso.noAplicableR5 then tipo = GL.ingles and "Check route availability" or "Comprobar disponibilidad de ruta"
+    elseif #lista > 0 then tipo = L"Además" end
     usadas = usadas + 1
-    alto = alto + PintarTarjeta(panel, usadas, y + alto, ancho, tipo, "", filas, tipo, textoPaso) + 8
+    alto = alto + PintarTarjeta(panel, usadas, y + alto, ancho, tipo, "", filas, tipo, textoPaso) + 6
   end
   for i = usadas + 1, #tarjetas do tarjetas[i]:Hide() end
   return alto
@@ -462,46 +754,45 @@ function GL.PintarLuego(panel, y, ancho)
   end
   local alto = 0
   local cs, cp
-  if GL.PasoDespues then cs, cp = GL.PasoDespues(db.seccion, db.paso) end   -- (con «and» solo llegaba la sección)
+  if GL.BuscarPasoAplicableR5 and GL.RUTA then
+    cs, cp = GL.BuscarPasoAplicableR5(GL.RUTA, db.seccion, db.paso, 1, false)
+  elseif GL.PasoDespues then cs, cp = GL.PasoDespues(db.seccion, db.paso) end
   extras.raya:ClearAllPoints()
   extras.raya:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
   extras.raya:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -y)
   extras.raya:Show()
   if cs and GL.RUTA and GL.RUTA.secciones[cs] then
-    local sig = GL.RUTA.secciones[cs].pasos[cp]
-    local t = C.BLANCO .. L"Luego: " .. C.FIN .. COL.gris .. Corto(sig, 110) .. "." .. C.FIN
+    local sig = GL.PasoDisponible(GL.RUTA.secciones[cs].pasos[cp])
+    local sigP = GL.RUTA.secciones[cs].pasos[cp]
+    local t = C.BLANCO .. L"Luego: " .. C.FIN .. (type(sigP) == "table" and sigP.extra == true and (COL.mision .. L"(opcional) " .. C.FIN) or "") ..   -- rc2 (Q21)
+      COL.gris .. Corto(sig, 110) .. "." .. C.FIN
     extras.luego:ClearAllPoints()
     extras.luego:SetPoint("TOPLEFT", panel, "TOPLEFT", 2, -(y + 7))
     extras.luego:SetWidth(ancho - 4)
+    local tamL = GL.EscalarFuente and GL.EscalarFuente(extras.luego, 10) or 10   -- 10.0.1 (C6)
     extras.luego:SetText(t)
     extras.luego:Show()
-    alto = 7 + GL.Alto(extras.luego, t, 13, ancho - 4) + 6
+    alto = 7 + GL.Alto(extras.luego, t, math.floor(13 * tamL / 10 + 0.5), ancho - 4) + 6
   else
     extras.luego:Hide()
     alto = 6
   end
-  extras.atras:ClearAllPoints()
-  extras.atras:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(y + alto))
-  extras.saltar:ClearAllPoints()
-  extras.saltar:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -(y + alto))
-  extras.minivel:ClearAllPoints()
-  extras.minivel:SetPoint("TOP", panel, "TOP", 0, -(y + alto))
-  extras.atras:Show(); extras.saltar:Show(); extras.minivel:Show()
-  extras.comprobar:ClearAllPoints()
-  extras.comprobar:SetPoint("TOP", panel, "TOP", 0, -(y + alto + 25))
-  extras.comprobar:SetWidth(math.min(240, math.max(150, ancho - 20)))
-  extras.comprobar:Show()
-  return alto + 52
+  -- 9.7.9.7 (Quini): Atrás, Mi nivel, Siguiente y «?» (¿Atascado?) van arriba, debajo de la barra de la ruta
+  -- (fila ui.nav de GuiaAventurero.lua); con muchas misiones en el paso, abajo no se veían.
+  extras.atras:Hide(); extras.saltar:Hide(); extras.minivel:Hide(); extras.comprobar:Hide()
+  return alto
 end
 
--- Con la Guía clara encendida se ocultan los botones de arriba (Anterior, Mi nivel, Siguiente);
--- apagada, se ocultan las tarjetas. Lo llama RefrescarGuia en cada refresco.
+-- 9.7.9.7: los botones de arriba (Atrás, Mi nivel, Siguiente, ?) se ven siempre; con la Guía clara apagada,
+-- se ocultan las tarjetas. Lo llama RefrescarGuia en cada refresco.
 function GL.GuiaClaraOcultar(clara)
   local ui = GL.ui
-  if ui and ui.nav then for _, b in ipairs(ui.nav) do GL.Mostrar(b, not clara) end end
+  if ui and ui.nav then for _, b in ipairs(ui.nav) do GL.Mostrar(b, true) end end   -- 9.7.9.7: siempre a la vista
   if not clara then
     for _, t in ipairs(tarjetas) do t:Hide() end
-    for _, k in ipairs({ "raya", "luego", "atras", "saltar", "minivel" }) do if extras[k] then extras[k]:Hide() end end
+    for _, k in ipairs({ "raya", "luego", "atras", "saltar", "minivel", "comprobar" }) do if extras[k] then extras[k]:Hide() end end
+    for _, f in ipairs(plegadas) do f:Hide() end
+    if cabPlegadas then cabPlegadas:Hide() end
   end
 end
 
@@ -519,6 +810,7 @@ function GL.SubirAvisos(panel, cuanto)
   end
 end
 GL._tarjetasClara = tarjetas
+GL._plegadasClara = plegadas   -- 9.7.9.7: para las pruebas
 
 -- 9.6: ¿el mapa m está en otro continente que el tuyo? (sube por los mapas padre hasta el de tipo continente)
 local function MapaValido(m)
@@ -570,6 +862,8 @@ local cruces = {
   { "H", 1454, "Orgrimmar", 1420, "Claros de Tirisfal", "Zepelín" },
   { "H", 1454, "Orgrimmar", 1434, "Campamento Grom'gol", "Zepelín" },
   { "N", 1413, "Trinquete", 1434, "Bahía del Botín", "Barco" },
+  -- L22: enlace neutral acreditado en Forever (opción, no garantía de embarque).
+  { "N", 1446, "Puerto Bonvapor", 2548, "Puerto Polvofusil", "Barco" },
 }
 local function Dentro(m, objetivo, cache)
   for _ = 1, 8 do
@@ -599,7 +893,10 @@ function GL.TransporteDirecto(origen, destino, faccion)
   if GL.Seguro then faccion = GL.Seguro(faccion) end
   local lado = faccion == "Alliance" and "A" or faccion == "Horde" and "H" or "N"
   local cache = {}
-  for _, r in ipairs(directos) do
+  -- Los cruces acreditados también sirven cuando coinciden las dos zonas,
+  -- sin depender de que el cliente devuelva el continente de cada mapa.
+  for _, lista in ipairs({directos, cruces}) do
+   for _, r in ipairs(lista) do
     if r[1] == lado or r[1] == "N" then
       if Dentro(origen, r[2], cache) and Dentro(destino, r[4], cache) then
         return { salida = r[3], llegada = r[5], tipo = r[6] }
@@ -607,6 +904,7 @@ function GL.TransporteDirecto(origen, destino, faccion)
         return { salida = r[5], llegada = r[3], tipo = r[6] }
       end
     end
+   end
   end
 end
 function GL.TextoTransporteDirecto(destino)

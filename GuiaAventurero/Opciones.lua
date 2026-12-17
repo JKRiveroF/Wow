@@ -29,17 +29,25 @@ end
 local function Aplicar()
   local db = DB()
   if GL.frame then
-    GL.frame:SetScale(db.escala or 1)
+    GL.EscalaVisibleR10(GL.frame, db.escala or 1)
     AplicarFondo(GL.frame)
   end
   if compacto then
-    compacto:SetScale(db.escala or 1)
+    GL.EscalaVisibleR10(compacto, db.escala or 1)
     AplicarFondo(compacto)
   end
-  if GL.flecha then GL.flecha:SetScale(db.escalaFlecha or 1); if GL.FlechaAlPixel then GL.FlechaAlPixel() end end
+  if GL.franja then GL.EscalaVisibleR10(GL.franja, db.escala or 1) end
+  if GL.flecha then GL.EscalaVisibleR10(GL.flecha, db.escalaFlecha or 1); if GL.FlechaAlPixel then GL.FlechaAlPixel() end end
   if GL.AplicarTransparencia then GL.AplicarTransparencia() end
 end
 GL.AplicarAjustes = Aplicar
+-- No modificar preferencias al cambiar la resolución o la escala global.
+local eventosEscala = CreateFrame("Frame")
+GL.Evento(eventosEscala, "DISPLAY_SIZE_CHANGED")
+GL.Evento(eventosEscala, "UI_SCALE_CHANGED")
+eventosEscala:SetScript("OnEvent", function()
+  if type(DB()) == "table" and GL.frame then Aplicar() end
+end)
 
 -- 9.0: transparencia de toda la ventana (texto y cajas incluidos) para ver el juego que hay detrás.
 -- Con «opaca al pasar el ratón», se ve entera mientras el ratón está encima.
@@ -47,7 +55,7 @@ function GL.AplicarTransparencia()
   local db = DB()
   if type(db) ~= "table" then return end
   local a = tonumber(db.alphaVentana) or 1
-  for _, f in ipairs({ GL.frame, compacto, GL.franja, _G.GuiaAventureroModoMazmorra }) do
+  for _, f in pairs({ GL.frame, compacto, GL.franja, _G.GuiaAventureroModoMazmorra }) do
     if f and f.SetAlpha then
       local encima = a < 1 and db.alphaRaton ~= false and f:IsShown() and MouseIsOver and MouseIsOver(f)
       f:SetAlpha(encima and 1 or a)
@@ -63,92 +71,506 @@ relojAlpha:SetScript("OnUpdate", function(_, dt)   -- mira si el ratón entra o 
 end)   -- 7.1: el tema Pergamino repinta el fondo con la opacidad elegida
 
 ------------------------------------------------------------------------
--- Modo compacto: una ventana pequeña con el paso actual y el destino
+-- Modo compacto: una ventana pequeña con el paso actual y lo que viene
+-- 10.0.1 (Quini): rediseño con estilo propio (10.0.1/propuesta/guia-leveo-10.0.1-v2.png).
+--  · Cabecera: nivel, zona, niveles y paso; Abrir (ventana completa) y Franja.
+--  · Barrita de XP de 4 px (los datos salen al pasar el ratón).
+--  · Línea de tiempo: lo entregado del paso (verde), la tarjeta dorada del destino de la flecha (con una
+--    barra por objetivo y la distancia) y debajo el resto del paso y «Luego» con los pasos siguientes.
+--  · Abajo: Atrás · Mi nivel · Siguiente · ? y la barra de la ruta.
+-- Es la misma ventana de siempre (GuiaAventureroCompacto): no cambian la posición guardada ni los datos.
 ------------------------------------------------------------------------
+local ANCHO_C = 300
+local MAX_LINEAS_C = 7          -- líneas de la lista, sin contar la tarjeta
+local MAX_HECHAS_C = 2          -- entregadas que se ven arriba
+local MAX_OBJ_C = 3             -- objetivos con barra en la tarjeta
+local BLANCO8 = "Interface\\Buttons\\WHITE8X8"
+local MARCA_OK = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local ETQ = { A = "COGER", C = "HACER", T = "ENTREGAR", IR = "IR", ENTREGADA = "ENTREGADA", LUEGO = "LUEGO" }
+local COLC = { A = "|cffffd100", C = "|cff5ab4ff", T = "|cff4ade80", IR = "|cffa48cff", ENTREGADA = "|cff4a9a4a",
+  LUEGO = "|cff8a8d99", nombre = "|cffffc94d", gris = "|cff8a8d99", claro = "|cffd0d2dc", dist = "|cff40d959" }
+local ORO = { 1, 0.69, 0 }
+
+local function Fuente(fs, tam)
+  if not (fs and fs.GetFont) then return end
+  local f, _, o = fs:GetFont()
+  if f then pcall(fs.SetFont, fs, f, tam, o) end
+end
+
+local function SinColor(t)
+  t = tostring(t or "")
+  return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("\n", " "))
+end
+
+-- Primera frase del paso, corta («Luego»)
+local function Corto(p, max)
+  local t = SinColor(p and p.t)
+  t = t:gsub("%[(.-)%]", "%1"):gsub("<(.-)>", "%1")
+  local frase = t:match("^(.-[%.:;])%s") or t
+  frase = frase:gsub("[%.:;]$", "")
+  max = max or 70
+  if #frase > max then frase = (frase:sub(1, max):match("^(.*)%s") or frase:sub(1, max)) .. "..." end
+  return frase
+end
+
+-- Objetivos de una misión según el registro de misiones: { texto, hechos, total }
+local function ObjetivosAPI(q)
+  if not (q and C_QuestLog and C_QuestLog.GetQuestObjectives) then return nil end
+  local ok, lista = pcall(C_QuestLog.GetQuestObjectives, q)
+  if not ok then return nil end
+  if GL.Seguro then lista = GL.Seguro(lista) end
+  if type(lista) ~= "table" then return nil end
+  local res = {}
+  for _, o in ipairs(lista) do
+    if GL.Seguro then o = GL.Seguro(o) end
+    if type(o) == "table" then
+      local h, n, tx = o.numFulfilled, o.numRequired, o.text
+      if GL.Seguro then h, n, tx = GL.Seguro(h), GL.Seguro(n), GL.Seguro(tx) end
+      h, n = tonumber(h), tonumber(n)
+      if h and n and h == h and n == n and h >= 0 and n > 0 and h < math.huge and n < math.huge then
+        tx = type(tx) == "string" and tx or ""
+        tx = tx:gsub("^%s*%d+%s*/%s*%d+%s*", ""):gsub("%s*:?%s*%d+%s*/%s*%d+%s*$", "")
+        table.insert(res, { t = tx, h = math.min(h, n), n = n })
+      end
+    end
+  end
+  return #res > 0 and res or nil
+end
+
+local function AyudaLinea(self)
+  if not (GameTooltip and self.ayudaT) then return end
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText(self.ayudaT, 1, 0.82, 0)
+  if self.ayudaX and self.ayudaX ~= "" then GameTooltip:AddLine(self.ayudaX, 1, 1, 1, true) end
+  if self.fila and self.fila.d then
+    GameTooltip:AddLine(L"Clic en una fila: la flecha va allí. Mayús+clic: enlazar la misión en el chat.", 0.6, 0.6, 0.65, true)
+  end
+  GameTooltip:Show()
+end
+local function CerrarAyuda() if GameTooltip then GameTooltip:Hide() end end
+
+local function PulsarLinea(self)
+  local r = self.fila
+  if not (r and r.d) then return end
+  if IsShiftKeyDown and IsShiftKeyDown() and r.d.q and GL.EnlazarMision and GL.EnlazarMision(r.d) then return end
+  if GL._LlevarFila then GL._LlevarFila(r) end
+end
+
+-- Una línea de la lista (se crean al necesitarlas y se reutilizan)
+local function LineaC(i)
+  local f = compacto.lineasC[i]
+  if f then return f end
+  f = CreateFrame("Button", nil, compacto)
+  f:SetHeight(14)
+  local brillo = f:CreateTexture(nil, "HIGHLIGHT")
+  brillo:SetAllPoints()
+  brillo:SetColorTexture(1, 1, 1, 0.06)
+  f.punto = f:CreateTexture(nil, "ARTWORK")
+  f.punto:SetWidth(7); f.punto:SetHeight(7)
+  f.punto:SetPoint("LEFT", f, "LEFT", 3, 0)
+  f.punto:SetTexture(BLANCO8)
+  f.ok = f:CreateTexture(nil, "OVERLAY")
+  f.ok:SetWidth(11); f.ok:SetHeight(11)
+  f.ok:SetPoint("CENTER", f.punto, "CENTER", 0, 0)
+  f.ok:SetTexture(MARCA_OK)
+  f.etq = GL.Texto(f, "GameFontNormalSmall")
+  f.etq:SetPoint("LEFT", f, "LEFT", 15, 0)
+  f.etq:SetWidth(58)
+  GL.UnaLinea(f.etq)
+  Fuente(f.etq, 9)
+  f.texto = GL.Texto(f, "GameFontHighlightSmall")
+  f.texto:SetPoint("LEFT", f, "LEFT", 75, 0)
+  f.texto:SetPoint("RIGHT", f, "RIGHT", -2, 0)
+  GL.UnaLinea(f.texto)
+  f.texto.icono = f.punto
+  f:SetScript("OnClick", PulsarLinea)
+  f:SetScript("OnEnter", AyudaLinea)
+  f:SetScript("OnLeave", CerrarAyuda)
+  compacto.lineasC[i] = f
+  return f
+end
+
+local function PintarLinea(i, y, tipo, texto, fila, ayudaT, ayudaX)
+  local f = LineaC(i)
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", compacto, "TOPLEFT", 6, -y)
+  f:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -6, -y)
+  local hecha = tipo == "ENTREGADA"
+  if hecha then
+    f.punto:SetVertexColor(0.08, 0.20, 0.08, 1); f.ok:Show()
+  else
+    f.punto:SetVertexColor(0.35, 0.39, 0.50, 1); f.ok:Hide()
+  end
+  f.etq:SetText((COLC[tipo] or COLC.gris) .. L(ETQ[tipo] or "IR") .. C.FIN)
+  local tam = GL.EscalarFuente and GL.EscalarFuente(f.texto, 10) or 10   -- 10.0.1 (C6): tamaño del texto
+  local alto = math.max(14, tam + 4)
+  f:SetHeight(alto)
+  f.texto:SetText(texto or "")
+  f.texto:Show()
+  f.tipo, f.fila, f.ayudaT, f.ayudaX = tipo, fila, ayudaT, ayudaX
+  f:Show()
+  return alto
+end
+
+-- La tarjeta del destino de la flecha
+local function CrearTarjetaC()
+  local t = CreateFrame("Button", nil, compacto, PLANTILLA)
+  GL.Caja(t, { ORO[1], ORO[2], ORO[3], 0.10 }, { ORO[1], ORO[2], ORO[3], 0.45 })
+  t.raya = t:CreateTexture(nil, "ARTWORK")
+  t.raya:SetWidth(3)
+  t.raya:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
+  t.raya:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 0, 0)
+  t.raya:SetColorTexture(ORO[1], ORO[2], ORO[3], 1)
+  t.punto = t:CreateTexture(nil, "ARTWORK")
+  t.punto:SetWidth(9); t.punto:SetHeight(9)
+  t.punto:SetPoint("TOPLEFT", t, "TOPLEFT", -14, -6)
+  t.punto:SetColorTexture(ORO[1], ORO[2], ORO[3], 1)
+  t.etq = GL.Texto(t, "GameFontNormalSmall")
+  t.etq:SetPoint("TOPLEFT", t, "TOPLEFT", 9, -5)
+  GL.UnaLinea(t.etq)
+  Fuente(t.etq, 9)
+  t.dist = GL.Texto(t, "GameFontHighlightSmall", "RIGHT")
+  t.dist:SetPoint("TOPRIGHT", t, "TOPRIGHT", -6, -4)
+  GL.UnaLinea(t.dist)
+  t.nombre = GL.Texto(t, "GameFontNormal")
+  t.nombre:SetPoint("TOPLEFT", t, "TOPLEFT", 9, -15)
+  t.nombre:SetPoint("RIGHT", t, "RIGHT", -6, 0)
+  GL.UnaLinea(t.nombre)
+  t.obj = {}
+  for i = 1, MAX_OBJ_C do
+    local o = {}
+    o.texto = GL.Texto(t, "GameFontHighlightSmall")
+    GL.UnaLinea(o.texto)
+    o.cuenta = GL.Texto(t, "GameFontHighlightSmall", "RIGHT")
+    o.cuenta:SetWidth(30)
+    o.fondo = t:CreateTexture(nil, "ARTWORK")
+    o.fondo:SetHeight(5); o.fondo:SetWidth(56)
+    o.fondo:SetColorTexture(0.16, 0.18, 0.24, 1)
+    o.barra = t:CreateTexture(nil, "OVERLAY")
+    o.barra:SetHeight(5)
+    o.barra:SetPoint("LEFT", o.fondo, "LEFT", 0, 0)
+    t.obj[i] = o
+  end
+  t.donde = GL.Texto(t, "GameFontHighlightSmall")
+  t:SetScript("OnClick", PulsarLinea)
+  t:SetScript("OnEnter", AyudaLinea)
+  t:SetScript("OnLeave", CerrarAyuda)
+  return t
+end
+
+local function PintarObjetivos(t, lista, y, ancho)
+  local n = 0
+  local paso = 13
+  for i = 1, MAX_OBJ_C do
+    local o, dato = t.obj[i], lista and lista[i]
+    if dato then
+      n = n + 1
+      o.cuenta:ClearAllPoints(); o.cuenta:SetPoint("TOPRIGHT", t, "TOPRIGHT", -6, -y)
+      o.fondo:ClearAllPoints(); o.fondo:SetPoint("TOPRIGHT", t, "TOPRIGHT", -40, -(y + 4))
+      o.texto:ClearAllPoints(); o.texto:SetPoint("TOPLEFT", t, "TOPLEFT", 9, -y)
+      o.texto:SetWidth(math.max(40, ancho - 9 - 104))
+      if GL.EscalarFuente then   -- 10.0.1 (C6)
+        paso = math.max(13, GL.EscalarFuente(o.texto, 10) + 3)
+        GL.EscalarFuente(o.cuenta, 10)
+      end
+      local lista2 = dato.h >= dato.n
+      o.texto:SetText((lista2 and COLC.gris or C.BLANCO) .. (dato.t ~= "" and dato.t or L"Objetivo") .. C.FIN)
+      o.cuenta:SetText((lista2 and COLC.T or "|cffff8a6b") .. dato.h .. "/" .. dato.n .. C.FIN)
+      o.barra:SetWidth(math.max(1, 56 * dato.h / dato.n))
+      if lista2 then o.barra:SetColorTexture(0.25, 0.85, 0.35, 1) else o.barra:SetColorTexture(0.35, 0.69, 1, 1) end
+      GL.Mostrar(o.barra, dato.h > 0)
+      o.texto:Show(); o.cuenta:Show(); o.fondo:Show()
+      y = y + paso
+    else
+      o.texto:Hide(); o.cuenta:Hide(); o.fondo:Hide(); o.barra:Hide()
+    end
+  end
+  return y, n
+end
+
+-- Pinta la tarjeta y devuelve su alto
+local function PintarTarjetaC(y, ancho, datos)
+  local t = compacto.tarjeta
+  t:ClearAllPoints()
+  t:SetPoint("TOPLEFT", compacto, "TOPLEFT", 22, -y)
+  t:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -6, -y)
+  local w = ancho - 28
+  t.etq:SetText((COLC[datos.tipo] or COLC.IR) .. L(ETQ[datos.tipo] or "IR") .. C.FIN)
+  t.dist:SetText(datos.dist and (COLC.dist .. datos.dist .. C.FIN) or "")
+  local tamN = GL.EscalarFuente and GL.EscalarFuente(t.nombre, 12) or 12   -- 10.0.1 (C6)
+  t.nombre:SetText(datos.nombre or "")
+  local h = 29 + math.max(0, tamN - 12)
+  local tamT = GL.EscalarFuente and GL.EscalarFuente(compacto.texto, 10) or 10
+  if GL.EscalarFuente then GL.EscalarFuente(t.donde, 10) end
+  local lineaT = math.floor(12 * tamT / 10 + 0.5)
+  local nObj
+  h, nObj = PintarObjetivos(t, datos.objetivos, h, w)
+  -- texto del paso (pasos sin misión) o dónde
+  local texto = compacto.texto
+  texto:ClearAllPoints()
+  if datos.texto and datos.texto ~= "" then
+    texto:SetPoint("TOPLEFT", t, "TOPLEFT", 9, -h)
+    texto:SetWidth(w - 15)
+    texto:SetText(datos.texto)
+    texto:Show()
+    h = h + GL.Alto(texto, datos.texto, lineaT, w - 15) + 2
+  else
+    texto:SetText(""); texto:Hide()
+  end
+  if datos.donde and datos.donde ~= "" then
+    t.donde:ClearAllPoints()
+    t.donde:SetPoint("TOPLEFT", t, "TOPLEFT", 9, -h)
+    t.donde:SetWidth(w - 15)
+    t.donde:SetText(COLC.gris .. SinColor(datos.donde) .. C.FIN)
+    t.donde:Show()
+    h = h + GL.Alto(t.donde, datos.donde, lineaT, w - 15) + 1
+  else
+    t.donde:SetText(""); t.donde:Hide()
+  end
+  h = h + 5
+  t:SetHeight(h)
+  t.fila, t.ayudaT, t.ayudaX = datos.fila, datos.ayudaT, datos.ayudaX
+  t:Show()
+  return h
+end
+
+-- Qué sale en la compacta: entregadas, tarjeta, resto del paso y «Luego»
+local function DatosCompacto(s, p, solo)
+  local db = DB()
+  local d = GL.DestinoActual and GL.DestinoActual()
+  local lista, sueltos = {}, {}
+  if GL.TarjetasDelPaso then
+    local ok, l, su = pcall(GL.TarjetasDelPaso, p)
+    if ok then lista, sueltos = l or {}, su or {} end
+  elseif GL.MisionesDelPaso then
+    lista = GL.MisionesDelPaso(p) or {}
+  end
+  local hechas, resto, tarjeta = {}, {}, nil
+  local textoPaso = GL.Colorear(p.t or "")
+  -- lo que toca de cada misión
+  local mis = {}
+  for _, t in ipairs(lista) do
+    local tipo, r, sub
+    if GL._LoQueToca then
+      local ok, a, b, c = pcall(GL._LoQueToca, t, p)
+      if ok then tipo, r, sub = a, b, c end
+    end
+    table.insert(mis, { t = t, tipo = tipo or "C", r = r, sub = sub })
+  end
+  -- la de la tarjeta: la de la flecha; si ya está entregada (o la flecha va a otro sitio del paso que no es
+  -- misión), la primera que falta
+  local elegida
+  for _, m in ipairs(mis) do
+    if d and d.q and tonumber(d.q) == tonumber(m.t.q) and m.tipo ~= "ENTREGADA" then elegida = m end
+  end
+  local flechaSuelta = false
+  for _, e in ipairs(sueltos) do if d and e.d == d then flechaSuelta = true end end
+  if not elegida and not flechaSuelta then
+    for _, m in ipairs(mis) do if m.tipo ~= "ENTREGADA" and not elegida then elegida = m end end
+  end
+  for _, m in ipairs(mis) do
+    local t, tipo, r, sub = m.t, m.tipo, m.r, m.sub
+    if m == elegida then
+      local deLaFlecha = d and d.q and tonumber(d.q) == tonumber(t.q)
+      local dd = deLaFlecha and d or (r and r.d)
+      local tt = (deLaFlecha and (d.a == "A" or d.a == "C" or d.a == "T")) and d.a or tipo
+      local objetivos = (tt == "C") and ObjetivosAPI(t.q) or nil
+      local donde
+      if tt == "C" and not objetivos then donde = sub
+      elseif tt ~= "C" and dd then
+        local pnj
+        if GL.PartirNombre then _, pnj = GL.PartirNombre(dd.n) end
+        donde = (pnj and (pnj .. " ") or "") .. ((GL.DondeDestino and GL.DondeDestino(dd)) or "")
+      elseif dd then
+        donde = GL.DondeDestino and GL.DondeDestino(dd)
+      end
+      if type(donde) == "string" then donde = donde:gsub("^%s*·%s*", "") end
+      tarjeta = { tipo = tt, nombre = t.nombre or L"Misión", objetivos = objetivos, donde = donde, d = dd,
+        dist = (dd and GL.MetrosDestino) and GL.MetrosDestino(dd) or nil,
+        fila = deLaFlecha and { d = d, i = db.destino } or r,
+        ayudaT = t.nombre, ayudaX = textoPaso }
+    elseif tipo == "ENTREGADA" then
+      table.insert(hechas, { tipo = "ENTREGADA", texto = COLC.ENTREGADA .. (t.nombre or "") .. C.FIN, ayudaT = t.nombre })
+    else
+      local extra = (tipo == "C") and SinColor(sub) or ""
+      local lejos = (GL.MetrosDestino and r and r.d) and GL.MetrosDestino(r.d)
+      local texto = COLC.nombre .. (t.nombre or L"Misión") .. C.FIN ..
+        ((extra ~= "") and (COLC.gris .. " · " .. C.FIN .. C.BLANCO .. extra .. C.FIN) or "") ..
+        (lejos and (COLC.gris .. " · " .. lejos .. C.FIN) or "")
+      table.insert(resto, { tipo = tipo, texto = texto, fila = r, ayudaT = t.nombre, ayudaX = SinColor(sub), mision = true, listo = tipo == "T", q = t.q })
+    end
+  end
+  for _, e in ipairs(sueltos) do
+    local esFlecha = d and e.d == d
+    if esFlecha and not tarjeta then
+      local tipo = "IR"
+      tarjeta = { tipo = tipo, nombre = C.BLANCO .. tostring(e.d.n or "") .. C.FIN, texto = (#lista == 0) and textoPaso or nil, d = e.d,
+        donde = GL.DondeDestino and GL.DondeDestino(e.d), dist = GL.MetrosDestino and GL.MetrosDestino(e.d),
+        fila = { d = e.d, i = e.i }, ayudaT = s.titulo, ayudaX = textoPaso }
+    elseif not (GL.DestinoHecho and GL.DestinoHecho(e.d)) then
+      table.insert(resto, { tipo = "IR", texto = C.BLANCO .. tostring(e.d.n or "") .. C.FIN, fila = { d = e.d, i = e.i }, ayudaT = e.d.n, ayudaX = textoPaso })
+    end
+  end
+  if not tarjeta then
+    -- sin destino para la flecha (o la flecha va a otro sitio): el texto del paso en la tarjeta
+    local tipo, nombre = "IR", s.titulo
+    if GL.TipoPaso then
+      local okT, _, ti = pcall(GL.TipoPaso, p)
+      if okT and type(ti) == "table" and ti.n then nombre = ti.n end
+    end
+    tarjeta = { tipo = tipo, nombre = COLC.nombre .. tostring(nombre or "") .. C.FIN, texto = textoPaso,
+      donde = (not d) and L"Este paso no tiene destino para la flecha." or nil,
+      dist = d and GL.MetrosDestino and GL.MetrosDestino(d), ayudaT = s.titulo, ayudaX = textoPaso,
+      fila = d and { d = d, i = db.destino } or nil }
+  end
+  -- QA-10: en la vista de paso actual se conserva la tarjeta y el resto de este paso.
+  -- No se leen pasos futuros; el tooltip conserva todos los objetivos, incluso los que no caben.
+  if solo then
+    if not tarjeta.texto or tarjeta.texto == "" then tarjeta.texto = textoPaso end
+    if tarjeta.objetivos and #tarjeta.objetivos > 0 then
+      local lineas = { tarjeta.ayudaX or textoPaso }
+      for _, o in ipairs(tarjeta.objetivos) do
+        lineas[#lineas+1] = (o.t ~= "" and o.t or L"Objetivo") .. ": " .. o.h .. "/" .. o.n
+      end
+      tarjeta.ayudaX = table.concat(lineas, "\n")
+    end
+    return hechas, tarjeta, resto, {}
+  end
+  -- «Luego»: los pasos que vienen después
+  local luego = {}
+  local cs, cp = db.seccion, db.paso
+  for _ = 1, 3 do
+    if not GL.PasoDespues then break end
+    cs, cp = GL.PasoDespues(cs, cp)
+    local sec = cs and GL.RUTA and GL.RUTA.secciones[cs]
+    local sig = sec and GL.PasoDisponible(sec.pasos[cp])
+    if not sig then break end
+    table.insert(luego, { tipo = "LUEGO", texto = ((#luego == 0) and C.BLANCO or COLC.gris) .. Corto(sig, 70) .. C.FIN,
+      ayudaT = L"Luego: " .. (sec.titulo or ""), ayudaX = GL.Colorear(sig.t or "") })
+  end
+  return hechas, tarjeta, resto, luego
+end
+
+-- 10.0.1 (C5): la franja enseña la misma tarjeta que la compacta (misión, etiqueta y colores)
+function GL.TarjetaCompacta()
+  local s, p = GL.PasoActual()
+  if not s or not p then return nil end
+  local ok, _, tarjeta = pcall(DatosCompacto, s, p)
+  if ok then return tarjeta end
+  return nil
+end
+function GL.EtiquetaCompacta(tipo)
+  return (COLC[tipo] or COLC.IR) .. L(ETQ[tipo] or "IR") .. C.FIN
+end
+
+-- Progreso de destinos del paso (no confundir con misiones entregadas ni XP).
+local function ProgresoPasoQA(p)
+  local hechos, total, desconocidos = 0, 0, 0
+  for _, d in ipairs((p and p.wp) or {}) do
+    total = total + 1
+    local ok, estado = pcall(GL.DestinoHecho, d)
+    if ok and GL.EstadoMisionR14 then estado = GL.EstadoMisionR14(estado) end
+    if ok and estado == true then hechos = hechos + 1
+    elseif not ok or estado ~= false then desconocidos = desconocidos + 1 end
+  end
+  return hechos, total, desconocidos
+end
+
 local function RefrescarCompacto()
   if not compacto or not compacto:IsShown() then return end
   local db = DB()
   local s, p = GL.PasoActual()
   if not s or not p then return end
-  compacto.titulo:SetText(C.AMARILLO .. s.titulo .. C.FIN .. C.GRIS .. L"  ·  paso " .. db.paso .. "/" .. #s.pasos .. C.FIN)
-  local texto = GL.Colorear(p.t)
-  compacto.texto:SetText(texto)
-  local d = GL.DestinoActual()
-  if d then
-    local hecho = GL.DestinoHecho(d)
-    if hecho then
-      GL.PonerIcono(compacto.icono, GL.ICONO_HECHO, false)
-    elseif d.a and GL.ICONO_ACCION[d.a] then
-      GL.PonerIcono(compacto.icono, GL.ICONO_ACCION[d.a], false)
-    else
-      GL.PonerIcono(compacto.icono, GL.ICONO_LUGAR)
+  local ancho = ANCHO_C
+  compacto:SetWidth(ancho)
+  -- cabecera
+  compacto.titulo:SetText(C.AMARILLO .. (s.titulo or "") .. C.FIN .. COLC.gris .. "  " .. (s.min or "?") .. "-" .. (s.max or "?") ..
+    L"  ·  paso " .. db.paso .. "/" .. #s.pasos .. C.FIN)
+  local nivel = UnitLevel and GL.Seguro and GL.Seguro(UnitLevel("player"))
+  compacto.nivel:SetText(tonumber(nivel) and tostring(nivel) or "")
+  local solo = db.soloPasoCompactoQA == true and not (GL.N60 and GL.N60.Activo and GL.N60.Activo())
+  local hechas, tarjeta, resto, luego = DatosCompacto(s, p, solo)
+  if compacto.soloPaso then
+    compacto.soloPaso.texto:SetText(solo and L"Vista normal" or L"Solo paso")
+    compacto.soloPaso:SetActivo(solo)
+  end
+  local y = 30
+  local usadas = 0
+  compacto.misiones = {}
+  -- entregadas (arriba, en verde)
+  for i = 1, math.min(#hechas, MAX_HECHAS_C) do
+    local e = hechas[i]
+    usadas = usadas + 1
+    if i == MAX_HECHAS_C and #hechas > MAX_HECHAS_C then
+      e = { tipo = "ENTREGADA", texto = COLC.ENTREGADA .. (#hechas - MAX_HECHAS_C + 1) .. L" entregadas" .. C.FIN }
     end
-    compacto.icono:Show()
-    local progreso = GL.ProgresoDestino(d, hecho)
-    compacto.destino:SetText(C.BLANCO .. d.n .. C.FIN .. (progreso and progreso ~= "" and ("  " .. progreso) or ""))
+    y = y + PintarLinea(usadas, y, e.tipo, e.texto, nil, e.ayudaT, e.ayudaX)
+  end
+  local yLinea = 30
+  -- la tarjeta
+  y = y + 2
+  local yTarjeta = y
+  y = y + PintarTarjetaC(y, ancho, tarjeta) + 3
+  -- el resto del paso y «Luego»
+  local libres = MAX_LINEAS_C - usadas
+  local nLuego = math.min(#luego, math.max(1, libres - #resto))
+  local nResto = math.min(#resto, libres - nLuego)
+  for i = 1, nResto do
+    local e = resto[i]
+    usadas = usadas + 1
+    y = y + PintarLinea(usadas, y, e.tipo, e.texto, e.fila, e.ayudaT, e.ayudaX)
+    if e.mision then
+      local fs = compacto.lineasC[usadas].texto
+      fs._listo = e.listo
+      table.insert(compacto.misiones, fs)
+    end
+  end
+  for i = 1, nLuego do
+    local e = luego[i]
+    usadas = usadas + 1
+    y = y + PintarLinea(usadas, y, e.tipo, e.texto, nil, e.ayudaT, e.ayudaX)
+  end
+  for i = usadas + 1, #compacto.lineasC do compacto.lineasC[i]:Hide() end
+  -- línea de tiempo: de la primera línea a la última
+  compacto.tiempo:ClearAllPoints()
+  compacto.tiempo:SetPoint("TOPLEFT", compacto, "TOPLEFT", 12, -(yLinea + 6))
+  compacto.tiempo:SetHeight(math.max(1, y - yLinea - 12))
+  -- destino (lo leen otras partes y las pruebas): el nombre de la tarjeta
+  compacto.destino = compacto.tarjeta.nombre
+  -- pie: botones y ruta
+  y = y + 2
+  for _, b in ipairs(compacto.pie) do
+    b:ClearAllPoints()
+  end
+  compacto.pie[1]:SetPoint("TOPLEFT", compacto, "TOPLEFT", 6, -y)
+  for i = 2, #compacto.pie do compacto.pie[i]:SetPoint("LEFT", compacto.pie[i - 1], "RIGHT", 3, 0) end
+  local hechos, total
+  if solo then
+    local desconocidos
+    hechos, total, desconocidos = ProgresoPasoQA(p)
+    compacto.rutaTexto:SetText(COLC.gris .. (total > 0 and (L"Paso " .. hechos .. "/" .. total .. (desconocidos > 0 and " · ?" or "")) or L"Paso sin destinos") .. C.FIN)
+    compacto.ruta.ayudaT = L"Destinos resueltos del paso" .. ": " .. hechos .. "/" .. total
+    compacto.ruta.ayudaX = desconocidos > 0 and (L"Sin comprobar: " .. desconocidos) or L"No equivale a misiones entregadas."
+    if total > 0 and desconocidos == 0 and hechos > 0 then
+      compacto.rutaBarra:SetWidth(math.max(1, (ancho - 2) * hechos / total)); compacto.rutaBarra:Show()
+    else compacto.rutaBarra:Hide() end
+  elseif GL.PasosHechos then hechos, total = GL.PasosHechos() end
+  if solo then
+    -- ya se ha pintado el progreso del paso
+  elseif hechos and total and total > 0 then
+    local pct = math.floor(hechos * 100 / total)
+    compacto.rutaTexto:SetText(COLC.gris .. L"Ruta " .. pct .. " %" .. C.FIN)
+    compacto.rutaBarra:SetWidth(math.max(1, (ancho - 2) * hechos / total))
+    compacto.rutaBarra:Show()
+    local estim = GL.TextoTiempoSeccion and GL.TextoTiempoSeccion()
+    compacto.ruta.ayudaT = L"Ruta " .. hechos .. "/" .. total .. " · " .. pct .. " %"
+    compacto.ruta.ayudaX = estim
   else
-    compacto.icono:Hide()
-    compacto.destino:SetText(C.GRIS .. L"Este paso no tiene destino para la flecha." .. C.FIN)
+    compacto.rutaTexto:SetText(""); compacto.rutaBarra:Hide()
   end
-  -- 9.7.4: una línea por cada misión del paso que llevas en el diario, con lo que llevas de ella
-  -- (antes solo salía la del destino de la flecha)
-  local lineas = {}
-  if GL.MisionesDelPaso and GL.MisionEnDiario then
-    for _, t in ipairs(GL.MisionesDelPaso(p)) do
-      -- 9.7.7.2: la misión de la línea del objetivo (la de la flecha) ya sale abajo con su progreso: no se repite
-      local deLaFlecha = d and d.q and tonumber(d.q) == tonumber(t.q)
-      if t.q and not deLaFlecha and GL.MisionEnDiario(t.q) and not (GL.MisionCompletada and GL.MisionCompletada(t.q)) then
-        -- 9.7.5: solo los números (1/6 · 0/10); el nombre del objetivo repetía el de la misión y la línea se cortaba
-        local obj
-        if C_QuestLog and C_QuestLog.GetQuestObjectives then
-          local ok, lista = pcall(C_QuestLog.GetQuestObjectives, t.q)
-          if ok and type(lista) == "table" then
-            local partes = {}
-            for _, o in ipairs(lista) do
-              local h, n = tonumber(GL.Seguro and GL.Seguro(o.numFulfilled) or o.numFulfilled), tonumber(GL.Seguro and GL.Seguro(o.numRequired) or o.numRequired)
-              if h and n and n > 0 then table.insert(partes, ((h >= n) and C.VERDE or C.BLANCO) .. h .. "/" .. n .. C.FIN) end
-            end
-            if #partes > 0 then obj = table.concat(partes, C.GRIS .. " · " .. C.FIN) end
-          end
-        end
-        if not obj then obj = GL.ObjetivosDeMision and GL.ObjetivosDeMision(t.q) end
-        local listo = GL.ObjetivosListos and GL.ObjetivosListos(t.q)
-        local estado = listo and (C.VERDE .. L"lista para entregar" .. C.FIN) or (obj or "")
-        table.insert(lineas, { texto = C.AMARILLO .. (t.nombre or L"Misión") .. C.FIN .. ((estado ~= "") and ("  " .. estado) or ""), listo = listo })
-      end
-    end
-  end
-  compacto.misiones = compacto.misiones or {}
-  local MAX = 5
-  local n = math.min(#lineas, MAX)
-  -- 9.7.6: cada misión con su icono, como la línea del objetivo (objetivos por hacer, o entregar si está lista)
-  for i = 1, MAX do
-    local fs = compacto.misiones[i]
-    if not fs and i <= n then
-      fs = GL.Texto(compacto, "GameFontHighlightSmall")
-      GL.UnaLinea(fs)
-      fs.icono = compacto:CreateTexture(nil, "ARTWORK")
-      fs.icono:SetWidth(13); fs.icono:SetHeight(13)
-      compacto.misiones[i] = fs
-    end
-    if fs then
-      if i <= n then
-        local y = 10 + 18 + (n - i) * 14
-        fs.icono:ClearAllPoints()
-        fs.icono:SetPoint("BOTTOMLEFT", compacto, "BOTTOMLEFT", 10, y)
-        local ic = GL.ICONO_ACCION and GL.ICONO_ACCION[lineas[i].listo and "T" or "C"]
-        if ic then GL.PonerIcono(fs.icono, ic, false); fs.icono:Show() else fs.icono:Hide() end
-        fs:ClearAllPoints()
-        fs:SetPoint("LEFT", fs.icono, "RIGHT", 5, 0)
-        fs:SetPoint("RIGHT", compacto, "RIGHT", -10, 0)
-        fs:SetText(lineas[i].texto); fs:Show()
-      else
-        fs:SetText(""); fs:Hide(); fs.icono:Hide()
-      end
-    end
-  end
-  local alto = GL.Alto(compacto.texto, texto, 12, compacto:GetWidth() - 20)
-  compacto:SetHeight(32 + alto + 6 + 16 + 10 + n * 14 + (n > 0 and 4 or 0) + ((compacto.barraXP and compacto.barraXP:IsShown()) and 22 or 0))   -- 9.0: barra de XP
+  y = y + 16 + 4 + 4
+  compacto:SetHeight(y)
+  GL.EscalaVisibleR10(compacto, DB().escala or 1)
 end
 
 local function GuardarPosicionCompacto()
@@ -159,8 +581,9 @@ end
 local function CrearCompacto()
   local db = DB()
   compacto = CreateFrame("Frame", "GuiaAventureroCompacto", UIParent, PLANTILLA)
-  compacto:SetWidth(320)
-  compacto:SetHeight(96)
+  compacto.v2 = true   -- 10.0.1: Detalles.lua no pone su barrita del destino (ya va en la tarjeta)
+  compacto:SetWidth(ANCHO_C)
+  compacto:SetHeight(160)
   compacto:SetFrameStrata("MEDIUM")
   compacto:SetClampedToScreen(true)
   compacto:SetMovable(true)
@@ -175,72 +598,232 @@ local function CrearCompacto()
   end)
   GL.Caja(compacto, GL.COLOR.fondo, GL.COLOR.borde)
   GL.Sombra(compacto)
-  GL.Acento(compacto, 2)
   AplicarFondo(compacto)
   if db.posCompacto then
     compacto:SetPoint(db.posCompacto[1], UIParent, db.posCompacto[2], db.posCompacto[3], db.posCompacto[4])
   else
     compacto:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -200)
   end
+  compacto.lineasC = {}
+  compacto.misiones = {}
 
-  local marco = GL.CrearMarcoIcono(compacto, 20)
-  marco:SetPoint("TOPLEFT", compacto, "TOPLEFT", 8, -8)
+  -- cabecera: fondo algo más claro, icono con el nivel, zona y botones
+  local cab = compacto:CreateTexture(nil, "BORDER")
+  cab:SetPoint("TOPLEFT", compacto, "TOPLEFT", 1, -1)
+  cab:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -1, -1)
+  cab:SetHeight(22)
+  cab:SetColorTexture(1, 1, 1, 0.04)
+  local marco = GL.CrearMarcoIcono(compacto, 18)
+  marco:SetPoint("TOPLEFT", compacto, "TOPLEFT", 5, -3)
   GL.PorTema(function() GL.Caja(marco, GL.COLOR.icono, GL.COLOR.acento) end)
   GL.PonerIcono(marco.icono, GL.RUTA.icono)
+  compacto.nivel = marco:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  compacto.nivel:SetPoint("BOTTOMRIGHT", marco, "BOTTOMRIGHT", 4, -3)
+  Fuente(compacto.nivel, 9)
+  compacto.nivel:SetShadowOffset(1, -1)
+  compacto.nivel:SetShadowColor(0, 0, 0, 1)
 
-  local abrir = GL.CrearBoton(compacto, L"Abrir", function() GL.SalirCompacto() end, nil, 18)
-  -- 9.0: botón para pasar a la franja (lo más pequeño)
-  local plegar = GL.CrearBoton(compacto, "_", function() if GL.PonerTamano then GL.PonerTamano("franja") end end, nil, 18)
-  plegar:SetWidth(20)
-  plegar:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -8, -9)
+  local plegar = GL.CrearBoton(compacto, "_", function() if GL.PonerTamano then GL.PonerTamano("franja") end end, nil, 16)
+  plegar:SetWidth(18)
+  plegar:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -5, -4)
   GL.Ayuda(plegar, L"Franja", L"Deja solo una franja con el paso y la distancia.")
-  abrir:SetWidth(44)
-  abrir:SetPoint("RIGHT", plegar, "LEFT", -4, 0)
+  -- Abrir: tres rayas (menú) que abren la ventana completa con la barra lateral
+  local abrir = GL.CrearBoton(compacto, "", function() GL.SalirCompacto() end, nil, 16)
+  abrir:SetWidth(18)
+  abrir:SetPoint("RIGHT", plegar, "LEFT", -3, 0)
+  for i = 1, 3 do
+    local r = abrir:CreateTexture(nil, "OVERLAY")
+    r:SetHeight(2); r:SetWidth(10)
+    r:SetPoint("CENTER", abrir, "CENTER", 0, 4 - (i - 1) * 4)
+    r:SetColorTexture(1, 0.82, 0, 1)
+  end
   GL.Ayuda(abrir, L"Ventana completa", L"Vuelve a la ventana grande de la guía.")
-  local sig = GL.CrearBoton(compacto, ">", function() GL.Siguiente() end, nil, 18)
-  sig:SetWidth(22)
-  sig:SetPoint("RIGHT", abrir, "LEFT", -4, 0)
-  GL.Ayuda(sig, L"Paso siguiente")
-  local ant = GL.CrearBoton(compacto, "<", function() GL.Anterior() end, nil, 18)
-  ant:SetWidth(22)
-  ant:SetPoint("RIGHT", sig, "LEFT", -4, 0)
-  GL.Ayuda(ant, L"Paso anterior")
+  compacto.abrir, compacto.plegar = abrir, plegar
 
-  compacto.titulo = GL.Texto(compacto, "GameFontNormalSmall")
-  compacto.titulo:SetPoint("TOPLEFT", compacto, "TOPLEFT", 34, -12)
-  compacto.titulo:SetPoint("RIGHT", ant, "LEFT", -6, 0)
+  compacto.titulo = GL.Texto(compacto, "GameFontNormal")
+  compacto.titulo:SetPoint("LEFT", marco, "RIGHT", 7, 0)
+  compacto.titulo:SetPoint("RIGHT", abrir, "LEFT", -4, 0)
   GL.UnaLinea(compacto.titulo)
 
-  compacto.texto = GL.Texto(compacto, "GameFontHighlightSmall")
-  compacto.texto:SetPoint("TOPLEFT", compacto, "TOPLEFT", 10, -32)
-  compacto.texto:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -10, -32)
-  -- 9.0: la barra de XP también en la ventana compacta (encima del texto del paso)
+  -- 9.0: la barra de XP (ahora una barrita de 4 px bajo la cabecera; los datos, al pasar el ratón)
   if GL.ConstruirBarraXP then
-    compacto.barraXP = GL.ConstruirBarraXP(compacto, 14)
-    compacto.barraXP:SetPoint("TOPLEFT", compacto, "TOPLEFT", 10, -32)
-    compacto.barraXP:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -10, -32)
-    compacto.barraXP:SetHeight(14)
-    compacto.barraXP:SetScript("OnShow", function() compacto.texto:SetPoint("TOPLEFT", compacto, "TOPLEFT", 10, -54); compacto.texto:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -10, -54) end)
-    compacto.barraXP:SetScript("OnHide", function() compacto.texto:SetPoint("TOPLEFT", compacto, "TOPLEFT", 10, -32); compacto.texto:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -10, -32) end)
+    compacto.barraXP = GL.ConstruirBarraXP(compacto, 4)
+    compacto.barraXP:SetPoint("TOPLEFT", compacto, "TOPLEFT", 1, -23)
+    compacto.barraXP:SetPoint("TOPRIGHT", compacto, "TOPRIGHT", -1, -23)
+    compacto.barraXP:SetHeight(4)
   end
 
-  compacto.icono = compacto:CreateTexture(nil, "ARTWORK")
-  compacto.icono:SetWidth(13)
-  compacto.icono:SetHeight(13)
-  compacto.icono:SetPoint("BOTTOMLEFT", compacto, "BOTTOMLEFT", 10, 10)
-  compacto.destino = GL.Texto(compacto, "GameFontHighlightSmall")
-  compacto.destino:SetPoint("LEFT", compacto.icono, "RIGHT", 5, 0)
-  compacto.destino:SetPoint("RIGHT", compacto, "RIGHT", -10, 0)
-  GL.UnaLinea(compacto.destino)
+  -- línea de tiempo (detrás de los puntos)
+  compacto.tiempo = compacto:CreateTexture(nil, "BORDER")
+  compacto.tiempo:SetWidth(1)
+  compacto.tiempo:SetColorTexture(0.23, 0.25, 0.34, 1)
 
-  compacto:SetScale(db.escala or 1)
-  compacto:SetScript("OnShow", RefrescarCompacto)
+  compacto.tarjeta = CrearTarjetaC()
+  compacto.texto = GL.Texto(compacto.tarjeta, "GameFontHighlightSmall")
+  if compacto.texto.SetMaxLines then pcall(compacto.texto.SetMaxLines, compacto.texto, 4) end
+  compacto.destino = compacto.tarjeta.nombre
+  -- se conservan para quien los use (ya no se ven: el icono va en la tarjeta)
+  compacto.icono = compacto:CreateTexture(nil, "ARTWORK")
+  compacto.icono:Hide()
+
+  -- pie: Atrás · Mi nivel · Siguiente · ? y la ruta
+  local function Boton(texto, ancho, funcion, estilo, titulo, ayuda)
+    local b = GL.CrearBoton(compacto, texto, funcion, nil, 16, estilo)
+    b:SetWidth(ancho)
+    if b.texto then Fuente(b.texto, 10) end
+    GL.Ayuda(b, titulo, ayuda)
+    return b
+  end
+  compacto.pie = {
+    Boton(L"< Atrás", 52, function() GL.Anterior() end, nil, L"Atrás", L"Vuelve al paso anterior."),
+    Boton(L"Mi nivel", 52, function() if GL.IrAMiNivel then GL.IrAMiNivel() end end, nil, L"Mi nivel",
+      L"Si te pierdes: la guía vuelve a la sección de tu nivel y al primer paso que te falta."),
+    Boton(L"Siguiente >", 66, function() GL.Siguiente() end, nil, L"Siguiente", L"Pasa al paso siguiente aunque este no esté hecho."),
+    Boton("?", 18, function() if GL.comandos and GL.comandos["comprobar"] then GL.comandos["comprobar"]() end end, nil,
+      L"¿Atascado? Comprobar paso", L"Comprueba qué misiones están en el diario y cuáles están entregadas; no altera tu progreso."),
+  }
+  if compacto.pie[3].texto then compacto.pie[3].texto:SetTextColor(1, 0.82, 0) end
+  compacto.soloPaso = Boton(L"Solo paso", 84, function()
+    DB().soloPasoCompactoQA = not (DB().soloPasoCompactoQA == true)
+    if GL.PintarIconosCompacta then GL.PintarIconosCompacta() end
+    RefrescarCompacto()
+  end, nil, L"Solo paso actual", L"Muestra únicamente el paso actual y su progreso. Pulsa de nuevo para volver a la vista normal.")
+  table.insert(compacto.pie, compacto.soloPaso)
+  compacto.ruta = CreateFrame("Frame", nil, compacto)
+  compacto.ruta:SetPoint("BOTTOMLEFT", compacto, "BOTTOMLEFT", 1, 1)
+  compacto.ruta:SetPoint("BOTTOMRIGHT", compacto, "BOTTOMRIGHT", -1, 1)
+  compacto.ruta:SetHeight(24)
+  compacto.ruta:EnableMouse(false)
+  compacto.rutaFondo = compacto.ruta:CreateTexture(nil, "BORDER")
+  compacto.rutaFondo:SetPoint("BOTTOMLEFT", compacto.ruta, "BOTTOMLEFT", 0, 0)
+  compacto.rutaFondo:SetPoint("BOTTOMRIGHT", compacto.ruta, "BOTTOMRIGHT", 0, 0)
+  compacto.rutaFondo:SetHeight(3)
+  compacto.rutaFondo:SetColorTexture(0.08, 0.10, 0.16, 1)
+  compacto.rutaBarra = compacto.ruta:CreateTexture(nil, "ARTWORK")
+  compacto.rutaBarra:SetPoint("BOTTOMLEFT", compacto.ruta, "BOTTOMLEFT", 0, 0)
+  compacto.rutaBarra:SetHeight(3)
+  compacto.rutaBarra:SetColorTexture(0.23, 0.50, 0.82, 1)
+  compacto.rutaTexto = GL.Texto(compacto, "GameFontHighlightSmall", "RIGHT")
+  compacto.rutaTexto:SetPoint("RIGHT", compacto, "RIGHT", -7, 0)
+  compacto.rutaTexto:SetPoint("BOTTOM", compacto, "BOTTOM", 0, 9)
+  Fuente(compacto.rutaTexto, 9)
+  -- la ayuda de la ruta sale al pasar el ratón por el porcentaje
+  local zonaRuta = CreateFrame("Frame", nil, compacto)
+  zonaRuta:SetPoint("BOTTOMRIGHT", compacto, "BOTTOMRIGHT", -4, 4)
+  zonaRuta:SetWidth(60); zonaRuta:SetHeight(18)
+  zonaRuta:EnableMouse(true)
+  zonaRuta:SetScript("OnEnter", function(self)
+    if not GameTooltip or not compacto.ruta.ayudaT then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(compacto.ruta.ayudaT, 1, 0.82, 0)
+    if compacto.ruta.ayudaX then GameTooltip:AddLine(compacto.ruta.ayudaX, 1, 1, 1, true) end
+    GameTooltip:Show()
+  end)
+  zonaRuta:SetScript("OnLeave", CerrarAyuda)
+
+  -- 9.7.9.8: fila con los iconos de la barra lateral debajo de la compacta; cada uno abre la ventana grande
+  -- en esa pestaña, con «Volver a compacta» para regresar tal como estabas.
+  compacto.iconos = CreateFrame("Frame", nil, compacto, PLANTILLA)
+  compacto.iconos:SetPoint("TOPLEFT", compacto, "BOTTOMLEFT", 0, 1)
+  compacto.iconos:SetHeight(28)
+  compacto.iconos:SetWidth(40)
+  GL.Caja(compacto.iconos, GL.COLOR.fondo, GL.COLOR.borde)
+  compacto.iconos.botones = {}
+
+  GL.EscalaVisibleR10(compacto, db.escala or 1)
+  compacto:SetScript("OnShow", function() GL.PintarIconosCompacta(); RefrescarCompacto() end)
   compacto:Hide()
+end
+
+-- los botones de la barra grande que salen en la fila (el de tamaño no: la compacta ya tiene los suyos)
+local function LateralesCompacta()
+  local l = {}
+  for _, b in ipairs(GL.botonesLaterales or {}) do
+    if b ~= GL.ui.botonCompacto and b.IsShown and b:IsShown() then table.insert(l, b) end
+  end
+  return l
+end
+
+function GL.AbrirDesdeCompacto(b)
+  if not b then return end
+  GL._desdeCompacto = true
+  if GL.PonerTamano then GL.PonerTamano("completo") else GL.SalirCompacto() end
+  local f = b.GetScript and b:GetScript("OnClick")
+  if f then pcall(f, b, "LeftButton") end
+  GL._desdeCompacto = nil
+  DB().volverCompacto = true
+  GL.ActualizarVolverCompacta()
+end
+
+function GL.VolverACompacta()
+  local db = DB()
+  db.volverCompacto = nil
+  local guia = db.modoGuia or "guia"
+  if db.modo ~= guia and GL.AbrirModo then pcall(GL.AbrirModo, guia) end
+  if GL.PonerTamano then GL.PonerTamano("compacto") else GL.EntrarCompacto() end
+  GL.ActualizarVolverCompacta()
+end
+
+-- Guía en la barra grande, abierta desde la compacta: vuelve a la compacta
+function GL.AntesLateral(b)
+  if GL._desdeCompacto or not DB().volverCompacto or not b or b.clave ~= "guia" then return false end
+  GL.VolverACompacta()
+  return true
+end
+
+function GL.ActualizarVolverCompacta()
+  local v = GL.ui and GL.ui.volverCompacta
+  if v then GL.Mostrar(v, DB().volverCompacto == true) end
+end
+
+function GL.PintarIconosCompacta()
+  local fila = compacto and compacto.iconos
+  if not fila then return end
+  if DB().soloPasoCompactoQA == true and not (GL.N60 and GL.N60.Activo and GL.N60.Activo()) then fila:Hide(); return end
+  local lista = LateralesCompacta()
+  for k, b in ipairs(lista) do
+    local i = fila.botones[k]
+    if not i then
+      i = CreateFrame("Button", nil, fila)
+      i:SetSize(20, 20)
+      i.tex = i:CreateTexture(nil, "ARTWORK")
+      i.tex:SetPoint("TOPLEFT", i, "TOPLEFT", 1, -1)
+      i.tex:SetPoint("BOTTOMRIGHT", i, "BOTTOMRIGHT", -1, 1)
+      local brillo = i:CreateTexture(nil, "HIGHLIGHT")
+      brillo:SetAllPoints()
+      brillo:SetColorTexture(1, 1, 1, 0.15)
+      i:SetScript("OnClick", function(self) GL.AbrirDesdeCompacto(self.lateral) end)
+      fila.botones[k] = i
+    end
+    i:ClearAllPoints()
+    i:SetPoint("LEFT", fila, "LEFT", 6 + (k - 1) * 24, 0)
+    i.lateral = b
+    local tx = b.icono and b.icono.GetTexture and b.icono:GetTexture()
+    if tx then
+      i.tex:SetTexture(tx)
+      if b.icono.GetTexCoord then
+        local c = { b.icono:GetTexCoord() }
+        if #c >= 4 then pcall(i.tex.SetTexCoord, i.tex, unpack(c)) end
+      end
+    elseif b.iconoRuta then
+      GL.PonerIcono(i.tex, b.iconoRuta)
+    end
+    local nombre = (b == GL.ui.botonOpciones) and L"Ajustes" or b.etiqueta or ""
+    i.nombre = nombre
+    GL.Ayuda(i, nombre, L"Abre la ventana grande en esta pestaña. Con «Volver a compacta» regresas tal como estabas.")
+    i:Show()
+  end
+  for k = #lista + 1, #fila.botones do fila.botones[k]:Hide() end
+  fila:SetWidth(12 + #lista * 24 - 4)
+  GL.Mostrar(fila, #lista > 0)
 end
 
 function GL.EntrarCompacto()
   local db = DB()
+  if db.franja and GL.PonerTamano then GL.PonerTamano("compacto"); return end
   db.compacto = true
+  db.franja = false
+  db.tamano = "compacto"
   db.ocultoCompacto = false
   if GL.frame then GL.frame:Hide() end
   compacto:Show()
@@ -248,12 +831,13 @@ function GL.EntrarCompacto()
   if controles.compacto then controles.compacto.Actualizar() end
 end
 
-function GL.SalirCompacto()
+function GL.SalirCompacto(sinMostrar)
   local db = DB()
   db.compacto = false
+  if not sinMostrar then db.tamano = "completo" end
   db.oculto = false
   compacto:Hide()
-  if GL.frame then GL.frame:Show() end
+  if GL.frame and not sinMostrar then GL.frame:Show() end
   if controles.compacto then controles.compacto.Actualizar() end
 end
 
@@ -275,6 +859,9 @@ end
 ------------------------------------------------------------------------
 -- Panel de opciones (dentro de la ventana, como una pestaña más)
 ------------------------------------------------------------------------
+local function NumeroControl(v)
+  return not (issecretvalue and issecretvalue(v)) and type(v) == "number" and v == v and math.abs(v) < math.huge
+end
 local function Redondear(v, paso)
   return math.floor(v / paso + 0.5) * paso
 end
@@ -312,18 +899,29 @@ local function CrearDeslizador(padre, etiqueta, minimo, maximo, paso, leer, escr
   cont.valor = GL.Texto(cont, "GameFontHighlightSmall", "RIGHT")
   cont.valor:SetPoint("LEFT", s, "RIGHT", 10, 0)
   local cargando = false
-  s:SetScript("OnValueChanged", function(self, v)
-    v = Redondear(v, paso)
+  local function Pintar(v)
     cont.valor:SetText(C.AMARILLO .. (formato and formato(v) or (math.floor(v * 100 + 0.5) .. "%")) .. C.FIN)
-    if not cargando then escribir(v) end
+  end
+  s:SetScript("OnValueChanged", function(self, v)
+    if cargando or not NumeroControl(v) then return end
+    v = math.max(minimo, math.min(maximo, Redondear(v, paso)))
+    escribir(v)
+    cont.Actualizar()
   end)
   cont.Actualizar = function()
+    if cargando then return end
+    local v = leer()
+    if not NumeroControl(v) then
+      cont.valor:SetText("—")
+      return
+    end
     cargando = true
-    s:SetValue(leer())
-    cont.valor:SetText(C.AMARILLO .. (formato and formato(leer()) or (math.floor(leer() * 100 + 0.5) .. "%")) .. C.FIN)
+    s:SetValue(math.max(minimo, math.min(maximo, v)))
+    Pintar(v) -- no reescribir precios antiguos que superen el rango del control
     cargando = false
   end
   cont.deslizador = s
+  cont.leerRC2, cont.escribirRC2 = leer, escribir   -- rc2 (Q33)
   return cont
 end
 
@@ -358,6 +956,7 @@ local function CrearCasilla(padre, etiqueta, ayuda, leer, escribir)
   c:HookScript("OnEnter", function() Pintar(true) end)
   c:HookScript("OnLeave", function() Pintar(false) end)
   c.Actualizar = function() c:SetChecked(leer() and true or false); Pintar(false) end
+  c.leerRC2, c.escribirRC2 = leer, escribir   -- rc2 (Q33): para restablecer la pestaña
   return c
 end
 GL.CrearCasilla = CrearCasilla   -- también la usa Exploracion.lua
@@ -380,10 +979,16 @@ end
 -- 7.5.4: copiar los ajustes de otro personaje de la cuenta (los guarda Cuenta.lua al conectar con cada uno)
 local function OtrosPersonajes()
   local r = {}
-  local yo = (UnitName and UnitName("player") or "") .. "-" .. ((GetRealmName and GetRealmName()) or "")
+  local yo = GL.ClavePersonajeCuenta and GL.ClavePersonajeCuenta()
   local lista = type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.personajes
   if type(lista) ~= "table" then lista = {} end
-  for k, p in pairs(lista) do if k ~= yo and type(p.ajustes) == "table" then table.insert(r, { k = k, p = p }) end end
+  if not yo then return r end
+  for k, p in pairs(lista) do
+    if type(k) == "string" and type(p) == "table" and type(p.ajustes) == "table"
+        and k ~= yo and not (GL.EsPersonajeActualCuenta and GL.EsPersonajeActualCuenta(k, p)) then
+      table.insert(r, { k = k, p = p })
+    end
+  end
   table.sort(r, function(a, b) return a.k < b.k end)
   return r
 end
@@ -395,20 +1000,29 @@ local function CrearCopiar(padre)
   cont.texto = GL.Texto(cont, "GameFontHighlightSmall")
   cont.texto:SetPoint("TOPLEFT", cont, "TOPLEFT", 0, 0)
   cont.texto:SetText(L"Copiar ajustes de otro personaje")
-  cont.i = 1
   cont.quien = GL.CrearBoton(cont, "", function()
     local l = OtrosPersonajes()
-    if #l > 0 then cont.i = cont.i % #l + 1 end
+    local i = 0
+    for j, e in ipairs(l) do if e.k == cont.clave and e.p == cont.registro and e.p.guid == cont.guid then i = j; break end end
+    local e = #l > 0 and l[i % #l + 1] or nil
+    cont.clave, cont.registro, cont.guid = e and e.k, e and e.p, e and e.p.guid
     cont.Actualizar()
   end, nil, 22)
   cont.quien:SetPoint("TOPLEFT", cont, "TOPLEFT", 0, -16)
   cont.quien:SetPoint("TOPRIGHT", cont, "TOPRIGHT", -84, -16)
   GL.Ayuda(cont.quien, L"Personaje", L"Clic: pasa al siguiente personaje de la cuenta.")
   cont.copiar = GL.CrearBoton(cont, L"Copiar", function()
-    local e = OtrosPersonajes()[cont.i]
-    if not e then return end
-    for _, k in ipairs(GL.AJUSTES_COPIABLES or {}) do DB()[k] = e.p.ajustes[k] end
-    if GL.CambiarTema then GL.CambiarTema(DB().tema or "dorado") end
+    local e
+    for _, candidato in ipairs(OtrosPersonajes()) do
+      if candidato.k == cont.clave and candidato.p == cont.registro and candidato.p.guid == cont.guid then e = candidato; break end
+    end
+    if not e then cont.Actualizar(); return end
+    for _, k in ipairs(GL.AJUSTES_COPIABLES or {}) do
+      -- Los automatismos son individuales: no activar ni desactivar acciones al copiar el aspecto.
+      if k ~= "rangosBarras" and k ~= "rangosAuto" and k ~= "modoPesca" and k ~= "autoSeguimiento"
+          and GL.AjusteCopiableValidoR09(k, e.p.ajustes[k]) then DB()[k] = e.p.ajustes[k] end
+    end
+    if GL.CambiarTema and DB().tema then GL.CambiarTema(DB().tema) end
     Aplicar()
     if GL.AplicarTamTexto then GL.AplicarTamTexto() end
     if GL.AplicarGraficos then pcall(GL.AplicarGraficos) end   -- 8.8
@@ -421,9 +1035,14 @@ local function CrearCopiar(padre)
   GL.Ayuda(cont.copiar, L"Copiar", L"Copia tema, tamaños, opacidad y casillas de Ajustes. No toca automatismos ni el progreso de la ruta.")
   cont.Actualizar = function()
     local l = OtrosPersonajes()
-    if cont.i > #l then cont.i = 1 end
-    local e = l[cont.i]
-    cont.quien.texto:SetText(e and ((e.p.n or e.k) .. " " .. GL.Icono("▾")) or L"Ningún otro personaje guardado")
+    local e
+    for _, candidato in ipairs(l) do
+      if candidato.k == cont.clave and candidato.p == cont.registro and candidato.p.guid == cont.guid then e = candidato; break end
+    end
+    e = e or l[1]
+    cont.clave, cont.registro, cont.guid = e and e.k, e and e.p, e and e.p.guid
+    cont.quien.texto:SetText(e and (e.k .. " " .. GL.Icono("▾")) or L"Ningún otro personaje guardado")
+    if cont.quien.SetEnabled then cont.quien:SetEnabled(e ~= nil) end
     GL.Mostrar(cont.copiar, e ~= nil)
   end
   return cont
@@ -498,6 +1117,7 @@ local function CrearSelector(padre, etiqueta, opciones, leer, escribir)
     local elegido = leer()
     for _, b in ipairs(cont.botones) do b:SetActivo(b.valor == elegido) end
   end
+  cont.leerRC2, cont.escribirRC2 = leer, escribir   -- rc2 (Q33)
   return cont
 end
 GL.CrearSelector = CrearSelector
@@ -507,7 +1127,7 @@ GL.CrearSelector = CrearSelector
 local PESTANAS_AJUSTES = {
   { id = "general", nombre = "General", desc = "Ventana, combate, minimapa, sonido y bienvenida.", basicas = 10,
     claves = { "idioma", "escala", "alphaVentana", "alphaRaton", "tamano", "bloqueada", "discretoCombate", "minimapa", "sonidos", "bienvenida",
-      "xpEnCombate", "imanes", "modoPesca", "rangosBarras", "rangosAuto" } },
+      "xpEnCombate", "imanes", "rangosBarras", "rangosAuto" } },   -- 9.8.6: sin modo pesca
   { id = "aspecto", nombre = "Aspecto", desc = "Colores, marcos, fuentes y cabecera.", basicas = 4,
     claves = { "tema", "marco", "fuentePaso", "barraXP", "fuenteContorno", "degradado", "separadores", "retratoCabecera", "fondoZona",
       "escudo", "insignias", "ayudasEstilo", "compactoEstilo" } },
@@ -545,6 +1165,49 @@ local QUITADOS = { compacto = true, opacidad = true, avisosPlegables = true, fon
 GL.AJUSTES_QUITADOS = QUITADOS
 local RepartirPestanas   -- 9.4.2: se usa en ColocarOpciones, se define debajo
 local verMas, botonVerMas = {}, nil   -- verMas[pestaña] = true: se ven también los ajustes avanzados
+local controlesPestana = {}   -- rc2 (Q33): todos los controles de la pestaña abierta (también los avanzados ocultos)
+local botonRestablecer, botonVentana = nil, nil
+
+-- rc2 (Q33): restablecer los ajustes de UNA pestaña. Solo los controles cuyo valor depende de una única clave de
+-- GuiaAventureroDB (se averigua leyendo el control con una tabla espía, sin escribir nada). El valor de serie es el
+-- que el propio control da cuando esa clave no existe, y se aplica con su función de siempre (mismos efectos).
+-- Nunca: idioma, tutorial, copiar/pasar datos, editor, copia de seguridad, carga ni precios (otra cuenta).
+local NO_RESTABLECER = { idioma = true, tutorial = true, copiar = true, traspaso = true, editor = true, respaldo = true, cargarAlAbrir = true,
+  pEquitacion = true, pMontura = true, pDoble = true }
+local function Leer(leer, nulas)
+  local real = GuiaAventureroDB
+  if type(real) ~= "table" then return false end
+  local leidas, vistas = {}, {}
+  local espia = setmetatable({}, {
+    __index = function(_, k) if not vistas[k] then vistas[k] = true; leidas[#leidas + 1] = k end; if nulas and nulas[k] then return nil end; return real[k] end,
+    __newindex = function() error("solo lectura") end,
+  })
+  GuiaAventureroDB = espia
+  local ok, v = pcall(leer)
+  GuiaAventureroDB = real
+  return ok, v, leidas
+end
+local function RestablecerControles(lista)
+  local n = 0
+  for _, ctl in ipairs(lista) do
+    local k = rawget(ctl, "claveOpcion")
+    local leer, escribir = rawget(ctl, "leerRC2"), rawget(ctl, "escribirRC2")
+    if k and not NO_RESTABLECER[k] and type(leer) == "function" and type(escribir) == "function" then
+      local ok, actual, leidas = Leer(leer)
+      if ok and #leidas == 1 then
+        local ok2, serie = Leer(leer, { [leidas[1]] = true })
+        if ok2 and serie == nil and rawget(ctl, "bola") then serie = false end   -- casilla: sin valor = apagada
+        if ok2 and actual == nil and rawget(ctl, "bola") then actual = false end
+        if ok2 and serie ~= nil and serie ~= actual then
+          if pcall(escribir, serie) then n = n + 1 end
+        end
+      end
+    end
+  end
+  return n
+end
+GL._restablecerControlesRC2 = RestablecerControles   -- pruebas
+GL._opcionesRC2 = function() return { restablecer = botonRestablecer, ventana = botonVentana, lista = controlesPestana, controles = controles } end   -- pruebas
 local function ColocarOpciones()
   if not hijoOp then return end
   local t = PestanaAjustes()
@@ -561,9 +1224,11 @@ local function ColocarOpciones()
     DB().ajusteBuscado = nil
   end
   local mostrar, avanzados = {}, 0
+  controlesPestana = {}
   for i, ctl in ipairs(listaOpciones) do
     local k = rawget(ctl, "claveOpcion")
     local pest = (k and enPestana[k]) or (t == BASICO and "-" or "general")
+    if pest == t.id and not (k and QUITADOS[k]) then controlesPestana[#controlesPestana + 1] = ctl end
     if rawget(ctl, "oculto") or (k and QUITADOS[k]) then ctl:Hide()
     elseif pest == t.id then
       local o = (k and orden[k]) or (100 + i)
@@ -602,6 +1267,24 @@ local function ColocarOpciones()
       y = y - 6 - 20
     else
       botonVerMas:Hide()
+    end
+  end
+  -- rc2 (Q33/Q32): restablecer esta pestaña; en General y Básico, también la ventana
+  if botonRestablecer then
+    botonRestablecer:ClearAllPoints()
+    botonRestablecer:SetPoint("TOPLEFT", hijoOp, "TOPLEFT", 0, y - 8)
+    botonRestablecer.texto:SetText(L"Restablecer esta pestaña")
+    botonRestablecer.pestana = t
+    botonRestablecer:Show()
+    y = y - 8 - 20
+    local conVentana = t == BASICO or t.id == "general"
+    if botonVentana then
+      GL.Mostrar(botonVentana, conVentana)
+      if conVentana then
+        botonVentana:ClearAllPoints()
+        botonVentana:SetPoint("TOPLEFT", hijoOp, "TOPLEFT", 0, y - 4)
+        y = y - 4 - 20
+      end
     end
   end
   altoOpciones = -y + 4
@@ -746,6 +1429,38 @@ local function CrearPanelOpciones()
     ColocarOpciones(); AjustarScroll()
   end, nil, 20)
   botonVerMas:SetWidth(170)
+  botonRestablecer = GL.CrearBoton(h, L"Restablecer esta pestaña", function(self)
+    local t = self.pestana or PestanaAjustes()
+    if InCombatLockdown and InCombatLockdown() then
+      if GL.QoL then GL.QoL.Aviso(L"No se pueden restablecer ajustes en combate.", "ajustes") end
+      return
+    end
+    local lista = {}
+    for _, c in ipairs(controlesPestana) do lista[#lista + 1] = c end
+    local function Hacer()
+      local n = RestablecerControles(lista)
+      Aplicar()
+      if GL.AplicarAjustes then pcall(GL.AplicarAjustes) end
+      if GL.Refrescar then pcall(GL.Refrescar) end
+      RefrescarOpciones()
+      if GL.QoL then GL.QoL.Aviso((L"Pestaña «%s» restablecida: %d ajustes."):format(L(t.nombre), n), "ajustes") end
+    end
+    if not (GL.QoL and GL.QoL.Confirmar((L"¿Restablecer los ajustes de la pestaña «%s»? No borra tu progreso, tus guardados ni los ajustes de otras pestañas."):format(L(t.nombre)), Hacer)) then
+      if GL.QoL then GL.QoL.Aviso(L"No se pudo pedir confirmación: no se ha restablecido nada.", "ajustes") end
+    end
+  end, nil, 20)
+  botonRestablecer:SetWidth(190)
+  if GL.Ayuda then GL.Ayuda(botonRestablecer, L"Restablecer esta pestaña", L"Vuelve a los valores de serie solo los ajustes de esta pestaña. Pide confirmación. No toca el idioma, los datos copiados, el editor ni las copias de seguridad.") end
+  botonVentana = GL.CrearBoton(h, L"Restablecer posición y tamaño de la ventana", function()
+    local function Hacer()
+      if GL.RestablecerVentanaRC2 and GL.RestablecerVentanaRC2() and GL.QoL then GL.QoL.Aviso(L"Ventana en su posición y tamaño de serie.", "ventana") end
+    end
+    if not (GL.QoL and GL.QoL.Confirmar(L"¿Volver a la posición y el tamaño de serie de la ventana? No cambia nada más.", Hacer)) then
+      if GL.QoL then GL.QoL.Aviso(L"No se pudo pedir confirmación: no se ha restablecido nada.", "ventana") end
+    end
+  end, nil, 20)
+  botonVentana:SetWidth(260)
+  if GL.Ayuda then GL.Ayuda(botonVentana, L"Restablecer posición y tamaño de la ventana", L"Solo la ventana principal: no borra datos, progreso ni ajustes. La flecha y la ventana compacta no se mueven.") end
   if GL.Ayuda then GL.Ayuda(botonVerMas, L"Ver más ajustes", L"Arriba van los ajustes que más se usan. Aquí salen los demás de esta pestaña.") end
   descAjustes = GL.Texto(p, "GameFontHighlightSmall")
   descAjustes:SetPoint("TOPLEFT", p, "TOPLEFT", 2, -26)
@@ -766,11 +1481,11 @@ local function CrearPanelOpciones()
   controles.tamTexto = CrearDeslizador(h, L"Tamaño del texto del paso", 0.8, 1.5, 0.05,
     function() return DB().tamTexto or 1 end,
     function(v) DB().tamTexto = v; if GL.AplicarTamTexto then GL.AplicarTamTexto() end end)
-  -- 7.3: el tutorial sale al conectar con todos los personajes hasta que se quite esta marca (guardado en la cuenta)
-  controles.tutorial = CrearCasilla(h, L"Mostrar el tutorial al conectar (toda la cuenta)",
-    L"Quita la marca para no verlo más con ningún personaje de esta cuenta. Con /ga tutorial se puede ver igual.",
-    function() return not (type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.tutorial == false) end,
-    function(v) if type(GuiaAventureroCuenta) ~= "table" then GuiaAventureroCuenta = {} end; GuiaAventureroCuenta.tutorial = v end)
+  -- A12-05: terminar el tutorial lo desactiva solo para este personaje.
+  controles.tutorial = CrearCasilla(h, L"Mostrar el tutorial al conectar (este personaje)",
+    L"Quita la marca para no verlo más con este personaje. Con /ga tutorial se puede ver igual.",
+    function() return GL.TutorialPendienteR12 and GL.TutorialPendienteR12() or false end,
+    function(v) DB().tutorialR12 = v == true end)
   table.insert(lista, controles.tutorial)
   controles.tema = CrearTemas(h)
   table.insert(lista, controles.tema)
@@ -809,7 +1524,7 @@ local function CrearPanelOpciones()
   table.insert(lista, controles.tamTexto)
   -- 7.5.1: precios del ahorro (para toda la cuenta). 7.9.3: Equitación 100 o en Forever, con la primera montura (montura 0).
   local function Precio(k, def)
-    return function() local c = type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.precios; return (type(c) == "table" and tonumber(c[k])) or def end,
+    return function() local c = GL.PreciosAhorro and GL.PreciosAhorro(); return (type(c) == "table" and c[k]) or def end,
       function(v) if type(GuiaAventureroCuenta) ~= "table" then GuiaAventureroCuenta = {} end
         if type(GuiaAventureroCuenta.precios) ~= "table" then GuiaAventureroCuenta.precios = {} end; GuiaAventureroCuenta.precios[k] = v
         if GL.Refrescar then GL.Refrescar() end end
@@ -819,7 +1534,7 @@ local function CrearPanelOpciones()
   controles.pEquitacion = CrearDeslizador(h, L"Ahorro: precio de la equitación", 0, 200, 1, l1, e1, Oro)
   local l2, e2 = Precio("montura", 0)
   controles.pMontura = CrearDeslizador(h, L"Ahorro: precio de la montura", 0, 200, 1, l2, e2, Oro)
-  local l3, e3 = Precio("doble", 10)
+  local l3, e3 = Precio("doble", 50)   -- B2-DAT-001
   controles.pDoble = CrearDeslizador(h, L"Ahorro: precio de la doble especialización", 0, 100, 1, l3, e3, Oro)
   table.insert(lista, controles.pEquitacion)
   table.insert(lista, controles.pMontura)
@@ -848,19 +1563,16 @@ local function CrearPanelOpciones()
       function(v) DB().marcaPantalla = v; if v then DB().marcaMapa = true end
         if GL.AplicarMarcaPantalla then GL.AplicarMarcaPantalla(true) end
         if GL.ActualizarMarca then GL.ActualizarMarca(true) end end },
-    { "modoPesca", L"Modo pesca (botón en pantalla)",
-      L"Si llevas caña, un botón que te la pone, baja la música y lanza. Otro clic cuando pica saca el pez. Tus armas y tus volúmenes vuelven solos.",
-      function() return DB().modoPesca ~= false end,
-      function(v) DB().modoPesca = v; if not v and GL.DevolverPesca then GL.DevolverPesca() end
-        if GL.ActualizarPesca then GL.ActualizarPesca() end end },
     { "rangosBarras", L"Rangos nuevos en las barras",
       L"Al aprender un rango nuevo de un hechizo que tienes en las barras, te pregunta si cambias los botones por el nuevo. /ga rangos lo busca cuando quieras.",
       function() return DB().rangosBarras ~= false end,
-      function(v) DB().rangosBarras = v end },
+      function(v) DB().rangosBarras = v; if not v then DB().rangosAuto = false end
+        if GL.ActualizarRangosBarras then GL.ActualizarRangosBarras(true) end end },
     { "rangosAuto", L"Poner los rangos nuevos sin preguntar",
       L"Cambia solo los botones de las barras al rango nuevo, sin el aviso (fuera de combate).",
-      function() return DB().rangosAuto == true end,
-      function(v) DB().rangosAuto = v; if v then DB().rangosBarras = true end end },
+      function() return DB().rangosBarras ~= false and DB().rangosAuto == true end,
+      function(v) DB().rangosAuto = v; if v then DB().rangosBarras = true end
+        if GL.ActualizarRangosBarras then GL.ActualizarRangosBarras(true) end end },
     { "guiaClara", L"Guía clara (Coger, Hacer, Entregar)",
       L"Cada misión del paso en una tarjeta con lo que hay que coger, hacer y entregar. Apagado: la caja del paso de antes, con Siguiente, Cerca de ti y Después.",
       function() return DB().guiaClara ~= false end,
@@ -878,10 +1590,12 @@ local function CrearPanelOpciones()
       function(v) if v then GL.EntrarCompacto() else GL.SalirCompacto() end end },
     { "discretoCombate", L"Modo discreto durante el combate", L"Oculta la ventana principal y la flecha mientras estás en combate. Al terminar, restaura solo lo que estaba visible. No modifica la ruta ni el progreso.",
       function() return DB().discretoCombate == true end,
-      function(v) DB().discretoCombate = v; if v and InCombatLockdown and InCombatLockdown() and GL.ModoDiscretoCombate then GL.ModoDiscretoCombate(true) end end },
+      function(v) DB().discretoCombate = v; if GL.ModoDiscretoCombate then
+        if not v then GL.ModoDiscretoCombate(false)
+        elseif InCombatLockdown and InCombatLockdown() then GL.ModoDiscretoCombate(true) end end end },
     { "comparador", L"Comparador de equipo en los tooltips", L"En las piezas que puedes equiparte: diferencia de estadísticas con lo que llevas en esa ranura y si es mejor o peor según lo que busca la guía para tu clase.",
       function() return DB().comparador ~= false end, function(v) DB().comparador = v end },
-    { "autoReparar", L"Reparar solo en el vendedor", L"Al abrir un vendedor que repara, arregla todo tu equipo con tu oro. Shift al abrirlo: no repara.",
+    { "autoReparar", L"Reparar solo en el vendedor", L"Al abrir un vendedor que repara, solicita reparar todo con tu oro si hay saldo suficiente, respetando la reserva si está activada. Mayús al abrirlo: no repara.",
       function() return DB().autoReparar ~= false end, function(v) DB().autoReparar = v end },
     { "avisos", L"Avisos de equipo, bolsas y comida", L"En la pestaña Guía: pieza a punto de romperse, pocos huecos en las bolsas (con qué tirar), objetos de misión que ya no usas y poca comida o agua.",
       function() return DB().avisos ~= false end, function(v) DB().avisos = v; if GL.Refrescar then GL.Refrescar() end end },
@@ -961,14 +1675,14 @@ local AUTOS = {
     { "autoDestino", "Siguiente destino al llegar", "Al llegar a un destino del paso, la flecha pasa sola al siguiente." },
   } },
   { "Misiones", {
-    { "autoMisiones", "Aceptar y entregar las misiones de la guía", "Solo las de la ruta. Mayús al hablar con el PNJ para hacerlo a mano." },
+    { "autoMisiones", "Aceptar y entregar las misiones de la guía", "En las rutas de facción del 1 al 59, recoge y entrega siempre a mano. En el resto, Mayús permite hacerlo a mano." },
   } },
   { "Instructores", {
     { "autoHechizos", "Aprender los hechizos recomendados", "Compra los marcados con Compra, lo más importante primero. Mayús al abrirlo para no hacerlo." },
     { "autoRecetas", "Aprender las recetas de la guía", "En el instructor de profesión: el rango nuevo y las recetas que usa la guía." },
   } },
   { "Vendedor", {
-    { "autoVender", "Vender lo gris", "Al abrir un vendedor, vende los objetos grises y te dice cuánto has ganado. Mayús al abrirlo para no hacerlo." },
+    { "autoVender", "Vender lo gris", "Al abrir un vendedor, solicita la venta de basura gris confirmada y muestra su valor estimado. Conserva equipo, materiales y objetos de misión. Mayús al abrirlo para no hacerlo." },
   } },
   { "Talentos", {
     { "autoTalentos", "Poner los talentos de la guía al subir de nivel", "Sigue el plan de Personaje > Talentos. Nunca quita puntos." },
@@ -977,13 +1691,18 @@ local AUTOS = {
 
 local filasAuto, cuentaAuto, modoAuto = {}, nil, nil
 
-local function Encendido(k) return DB()[k] ~= false end
+local function Encendido(k)
+  -- La venta es opt-in: usar exactamente el mismo criterio que Mejoras.lua.
+  if k == "autoVender" then return DB()[k] == true end
+  return DB()[k] ~= false
+end
 
 local function PonerAuto(k, v)
   if k == "auto" then
     if Encendido("auto") ~= v then GL.AlternarAuto() end   -- avisa en el chat y sincroniza como /ga auto
   else
     DB()[k] = v
+    if GL.NotificarAutomatismo then GL.NotificarAutomatismo(k, v) end
   end
 end
 
@@ -1004,7 +1723,7 @@ local function RefrescarAutomatismos()
     local todo, nada = a and b and c, not a and not b and not c
     modoAuto.auto:SetActivo(todo); modoAuto.mano:SetActivo(nada)
     modoAuto.texto:SetText(todo and L"La guía avanza sola, mueve la flecha al llegar y pone tus talentos al subir de nivel."
-      or nada and L"Tú pulsas «Saltar paso», eliges adónde va la flecha y pones los talentos."
+      or nada and L"Tú pulsas «Siguiente», eliges adónde va la flecha y pones los talentos."
       or L"A tu medida: tienes unos encendidos y otros no. Cámbialos uno a uno aquí debajo.")
   end
 end
@@ -1042,7 +1761,7 @@ local function CrearPanelAutomatismos()
   end, nil, 20)
   apagar:SetWidth(96)
   apagar:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -52)
-  GL.Ayuda(apagar, L"Apagar todos", L"Apaga todos los automatismos de este personaje. Luego enciendes los que quieras.")
+  GL.Ayuda(apagar, L"Apagar todos", L"Apaga los automatismos de esta lista. Los de Ajustes se configuran por separado.")
 
   local y = -80
   for _, grupo in ipairs(AUTOS) do
@@ -1061,20 +1780,23 @@ local function CrearPanelAutomatismos()
         PonerAuto(f.clave, not Encendido(f.clave))
         RefrescarAutomatismos()
       end, nil, 18)
-      f.estado:SetWidth(74)
+      f.estado:SetWidth(64)   -- 10.0.1: 74 -> 64 (Encendido / Apagado caben)
       f.estado:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, y)
       GL.Ayuda(f.estado, L(a[2]), L(a[3]))
       f.nombre = GL.Texto(p, "GameFontHighlight")
       f.nombre:SetPoint("TOPLEFT", p, "TOPLEFT", 0, y - 1)
       f.nombre:SetPoint("RIGHT", f.estado, "LEFT", -8, 0)
-      GL.UnaLinea(f.nombre)
+      -- 10.0.1 (C3): con la ventana de 400 px un nombre largo pasa a dos líneas en vez de cortarse
+      local _, letras = string.gsub(L(a[2]), "[^\128-\191]", "")
+      local lineasN = (letras > 38) and 2 or 1   -- también con el ancho mínimo (380)
+      if lineasN == 1 then GL.UnaLinea(f.nombre) end
       f.nombre:SetText(L(a[2]))
       f.desc = GL.Texto(p, "GameFontDisableSmall")
       f.desc:SetPoint("TOPLEFT", f.nombre, "BOTTOMLEFT", 0, -2)
       f.desc:SetPoint("RIGHT", f.estado, "LEFT", -8, 0)
       f.desc:SetText(L(a[3]))
       local lineas = math.max(1, math.ceil(string.len(L(a[3])) / 58))   -- estimado: el alto real no se sabe hasta mostrarlo
-      y = y - 18 - lineas * 12 - 6
+      y = y - 4 - lineasN * 14 - lineas * 12 - 6
       table.insert(filasAuto, f)
     end
   end
@@ -1083,14 +1805,16 @@ end
 
 function GL.AbrirAutomatismos()
   local db = DB()
-  if db.compacto then GL.SalirCompacto() end
+  if db.franja and GL.PonerTamano then GL.PonerTamano("completo")
+  elseif db.compacto then GL.SalirCompacto() end
   if GL.frame then GL.frame:Show(); db.oculto = false end
   GL.AbrirModo("automatismos")
 end
 
 function GL.AbrirOpciones()
   local db = DB()
-  if db.compacto then GL.SalirCompacto() end
+  if db.franja and GL.PonerTamano then GL.PonerTamano("completo")
+  elseif db.compacto then GL.SalirCompacto() end
   if GL.frame then GL.frame:Show(); db.oculto = false end
   GL.AbrirModo("opciones")
 end
@@ -1128,7 +1852,7 @@ local function BotonCabecera(icono, x, funcion, titulo, ayuda)
   -- 9.0: van abajo en la barra lateral (x: -70 el de tamaño, -100 el de opciones)
   if GL.BotonLateral then
     local b = GL.BotonLateral(nil, titulo, icono, ayuda, funcion)
-    b:SetPoint("BOTTOMLEFT", GL.frame, "BOTTOMLEFT", (GL.RAIL - 36) / 2, x == -100 and 8 or 42)
+    b:SetPoint("BOTTOMLEFT", GL.frame, "BOTTOMLEFT", GL.LAT_X or (GL.RAIL - 36) / 2, x == -100 and 6 or 6 + (GL.LAT_PASO or 34))   -- 10.0.1: 8/42 -> 6/32
     return b
   end
   local b = GL.CrearBoton(GL.frame, "", funcion, nil, 26)
@@ -1184,15 +1908,20 @@ local function CrearBotonMinimapa()
   boton:SetScript("OnDragStart", function(self)
     if DB().bloqueada then return end
     self:SetScript("OnUpdate", function()
+      if DB().bloqueada then self:SetScript("OnUpdate", nil); return end
       local mx, my = Minimap:GetCenter()
       local px, py = GetCursorPosition()
       local escala = Minimap:GetEffectiveScale()
+      if not NumeroControl(mx) or not NumeroControl(my) or not NumeroControl(px) or not NumeroControl(py)
+          or not NumeroControl(escala) or escala <= 0 then return end
       px, py = px / escala, py / escala
+      if not NumeroControl(px) or not NumeroControl(py) or (px == mx and py == my) then return end
       DB().anguloMinimapa = math.deg(math.atan2(py - my, px - mx)) % 360
       ColocarBoton()
     end)
   end)
   boton:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+  boton:HookScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
   boton:SetScript("OnEnter", function(self)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -1253,6 +1982,16 @@ table.insert(GL.alIniciar, function()
   CrearPanelAutomatismos()
   GL.ui.botonCompacto = BotonCabecera(ICONO_COMPACTO, -70, function() GL.EntrarCompacto() end,
     L"Modo compacto", L"Una ventana pequeña con el paso actual y el destino.")
+  -- 9.7.9.8: «‹ Volver a compacta», encima de la ventana grande, solo cuando la abriste desde la compacta
+  if GL.frame then
+    local v = GL.CrearBoton(GL.frame, L"‹ Volver a compacta", function() GL.VolverACompacta() end, nil, 20, "accion")
+    v:SetWidth(140)
+    v:SetPoint("BOTTOMRIGHT", GL.frame, "TOPRIGHT", 0, 2)
+    GL.Ayuda(v, L"Volver a compacta", L"Vuelve a la ventana compacta, con el paso y la flecha como estaban.")
+    GL.ui.volverCompacta = v
+    GL.ActualizarVolverCompacta()
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(GL.PintarIconosCompacta) end) end   -- Oro, Buscar... se crean después
   GL.ui.botonOpciones = BotonCabecera(ICONO_OPCIONES, -100, function()
     if db.modo == "opciones" or db.modo == "automatismos" or db.modo == "novedades" then GL.AbrirModo("guia") else GL.AbrirModo("opciones") end
   end, L"Opciones", L"Tamaño, transparencia, misiones automáticas, mapa y más.")
@@ -1273,7 +2012,8 @@ end)
 table.insert(GL.alReiniciar, function()
   local db = DB()
   db.escala, db.opacidad, db.escalaFlecha, db.posCompacto, db.anguloMinimapa = nil, nil, nil, nil, nil
-  db.tamTexto = nil
+  db.alphaVentana, db.alphaRaton = nil, nil
+  db.tamTexto, db.soloPasoCompactoQA = nil, nil
   if GL.AplicarTamTexto then GL.AplicarTamTexto() end
   if db.compacto then GL.SalirCompacto() end
   if compacto then
@@ -1294,3 +2034,20 @@ GL.comandos["minimapa"] = function()
   if boton then GL.Mostrar(boton, db.minimapa) end
   GL.Mensaje(L"botón del minimapa " .. (db.minimapa and L"visible." or L"oculto."))
 end
+
+-- rc2: textos nuevos (Q32/Q33)
+if GL.AnadirIngles then GL.AnadirIngles({
+  ["Restablecer esta pestaña"] = "Reset this tab",
+  ["No se pueden restablecer ajustes en combate."] = "Settings cannot be reset in combat.",
+  ["Pestaña «%s» restablecida: %d ajustes."] = "Tab “%s” reset: %d settings.",
+  ["¿Restablecer los ajustes de la pestaña «%s»? No borra tu progreso, tus guardados ni los ajustes de otras pestañas."] =
+    "Reset the settings of the “%s” tab? It does not erase your progress, your saved data or the settings of other tabs.",
+  ["No se pudo pedir confirmación: no se ha restablecido nada."] = "Confirmation could not be requested: nothing was reset.",
+  ["Vuelve a los valores de serie solo los ajustes de esta pestaña. Pide confirmación. No toca el idioma, los datos copiados, el editor ni las copias de seguridad."] =
+    "Restores the default values of this tab's settings only. Asks for confirmation. It does not touch the language, copied data, the editor or backups.",
+  ["Restablecer posición y tamaño de la ventana"] = "Reset window position and size",
+  ["Ventana en su posición y tamaño de serie."] = "Window back to its default position and size.",
+  ["¿Volver a la posición y el tamaño de serie de la ventana? No cambia nada más."] = "Return the window to its default position and size? Nothing else changes.",
+  ["Solo la ventana principal: no borra datos, progreso ni ajustes. La flecha y la ventana compacta no se mueven."] =
+    "Main window only: it does not erase data, progress or settings. The arrow and the compact window do not move.",
+}) end

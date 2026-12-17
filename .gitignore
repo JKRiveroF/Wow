@@ -1,0 +1,27 @@
+# En el árbol activo se distribuye un solo instalable.
+/GuiaAventurero*.zip
+!/GuiaAventurero-ultima.zip
+/GuiaAventurero*.zip.sha256
+/GuiaAventurero (*/
+/GuiaAventurero-[0-9]*/
+
+# Resultados locales de integración y empaquetado
+/build/
+/dist/
+/tmp/
+/rc*_vs_*.diff
+/rc*_vs_*.patch
+/INSTRUCCIONES_CODEX_*.md
+/CHANGELOG_CURSEFORGE_* (*).md
+/PENDIENTES_* (*).md
+*.orig
+*.rej
+*.tmp
+*.swp
+*~
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.DS_Store
+Thumbs.db

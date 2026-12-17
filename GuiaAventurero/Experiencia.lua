@@ -136,11 +136,7 @@ local function Celebrar(titulo, texto, hechizos)
   if DB().celebracion == false then return end
   if not cel then
     cel = CrearPopup(380, -140)
-    local brillo = cel:CreateTexture(nil, "BACKGROUND", nil, 1)
-    brillo:SetPoint("TOPLEFT", cel, "TOPLEFT", 1, -1)
-    brillo:SetPoint("TOPRIGHT", cel, "TOPRIGHT", -1, -1)
-    brillo:SetHeight(50)
-    brillo:SetColorTexture(1, 0.82, 0, 0.12)
+    -- 9.7.9.8: sin la franja dorada de arriba; el panel entero es de un solo color, como los demás avisos
     if cel.titulo.GetFont then
       local fuente, _, op = cel.titulo:GetFont()
       if fuente then cel.titulo:SetFont(fuente, 26, op) end
@@ -230,7 +226,7 @@ local function Bienvenida()
   if type(db) ~= "table" or db.bienvenida == false or not GL.RUTA or not db.seccion then return end
   if type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.bienvenida == false then return end   -- 9.0: apagada para toda la cuenta
   -- 9.0: si va a salir el tutorial, no sale también la bienvenida (una sola ventana al conectar)
-  if not (type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.tutorial == false) then return end
+  if not GL.TutorialPendienteR12 or GL.TutorialPendienteR12() then return end
   if (db.seccion or 1) == 1 and (db.paso or 1) <= 1 then return end   -- personaje nuevo: no hay nada que retomar
   local s = GL.RUTA.secciones[db.seccion]
   if not s then return end
@@ -238,7 +234,9 @@ local function Bienvenida()
     bien = CrearPopup(360, -120)
     bien.seguir = GL.CrearBoton(bien, L"Seguir", function()
       bien:Hide()
-      if GL.frame then GL.frame:Show(); db.oculto = false end
+      if GL.MostrarVentanaCompletaR10 then GL.MostrarVentanaCompletaR10() else
+    if GL.frame then GL.frame:Show(); db.oculto = false end
+  end
       if GL.AbrirModo then GL.AbrirModo("guia") end
     end, nil, 22, "accion")
     bien.seguir:SetWidth(150)
@@ -298,10 +296,11 @@ local function OcultarDesde(n)
   for i = n, #pines do if pines[i]:IsShown() then pines[i]:Hide() end end
 end
 
+local mundoSuspendidoR31
 local function ActualizarMinimapa()
   local db = DB()
-  if type(db) ~= "table" or db.minimapaDestinos == false or not Minimap or not GL.PasoActual or not GL.Vector then OcultarDesde(1); return end
-  local okP, _, p = pcall(GL.PasoActual)
+  if mundoSuspendidoR31 or (GL.QuestieConvivencia976 and GL.QuestieConvivencia976()) or type(db) ~= "table" or db.minimapaDestinos == false or not Minimap or not GL.PasoActual or not GL.Vector then OcultarDesde(1); return end
+  local okP, _, p = pcall(GL.PasoActual,true)
   if not okP or not p or not p.wp then OcultarDesde(1); return end
   local dentro = IsIndoors and IsIndoors() and true or false
   local zoom = (Minimap.GetZoom and Minimap:GetZoom()) or 0
@@ -338,6 +337,7 @@ end
 ------------------------------------------------------------------------
 -- Eventos
 ------------------------------------------------------------------------
+GL.ActualizarMinimapaR31 = ActualizarMinimapa
 local ev = CreateFrame("Frame")
 GL.Evento(ev, "PLAYER_LEVEL_UP")
 GL.Evento(ev, "PLAYER_ENTERING_WORLD")
@@ -347,7 +347,8 @@ ev:SetScript("OnEvent", function(_, evento, a1)
   if evento == "PLAYER_REGEN_DISABLED" then
     if retrato then retrato.boton:Hide() end   -- en combate no se puede tocar; se vuelve a poner al acabar
   elseif evento == "PLAYER_LEVEL_UP" then
-    local nivel = tonumber(a1) or ((UnitLevel and UnitLevel("player")) or 1)
+    local nivel = GL.NivelJugadorR14(a1)
+    if not nivel then return end
     if C_Timer and C_Timer.After then C_Timer.After(1, function() pcall(CelebrarNivel, nivel) end) else pcall(CelebrarNivel, nivel) end
   elseif evento == "PLAYER_ENTERING_WORLD" and a1 then   -- solo al conectar, no al cambiar de zona
     if C_Timer and C_Timer.After then C_Timer.After(4, function() pcall(Bienvenida) end) end
@@ -358,6 +359,7 @@ ev:SetScript("OnUpdate", function(_, dt)
   espera = espera + dt
   if espera < 0.1 then return end
   espera = 0
+  if mundoSuspendidoR31 then return end
   pcall(ActualizarMinimapa)
   -- 9.7.6: section and portrait checks do not need ten calls per second.
   ev.ga976Lento = (ev.ga976Lento or 0) + 0.1
@@ -414,7 +416,13 @@ end
 local vigiladasPropias = {}
 local function EstadoVigilada(i)
   local ok, v = pcall(IsQuestWatched, i)
-  if ok then return not not v end
+  if not ok then return nil end
+  if type(issecretvalue)=="function" then
+    local comprobado, secreto=pcall(issecretvalue,v)
+    if not comprobado or secreto then return nil end
+  end
+  if v==true or v==1 then return true end
+  if v==false or v==0 then return false end
   return nil
 end
 local function SeguirMisionesPaso()
@@ -426,8 +434,8 @@ local function SeguirMisionesPaso()
     db.vigiladas = {}
     return
   end
-  if not GL.PasoActual or not (AddQuestWatch and RemoveQuestWatch and IsQuestWatched) then return end
-  local _, p = GL.PasoActual()
+  if mundoSuspendidoR31 or not GL.PasoActual or not (AddQuestWatch and RemoveQuestWatch and IsQuestWatched) then return end
+  local _, p = GL.PasoActual(true)
   if not p then return end
   local delPaso = {}
   for _, d in ipairs(p.wp or {}) do
@@ -482,7 +490,7 @@ local function MirarPaso()
   local db = DB()
   if type(db) ~= "table" or not (GL.PasoActual and GL.DestinoHecho) then return end
   local clave = tostring(db.seccion) .. ":" .. tostring(db.paso)
-  local _, p = GL.PasoActual()
+  local _, p = GL.PasoActual(true)
   local hechos = 0
   for _, d in ipairs((p and p.wp) or {}) do
     if d.a == "C" and GL.DestinoHecho(d) == true then hechos = hechos + 1 end
@@ -498,10 +506,10 @@ end
 
 -- Primer uso: cuatro pantallas cortas para quien abre el addon por primera vez.
 local PRIMER_USO = {
-  { L"Tu paso", L"La caja de arriba dice qué hacer ahora. Debajo están los objetivos: clic en uno para seguirlo, posponerlo o ignorarlo. Con Shift+clic enlazas la misión en el chat." },
-  { L"La flecha", L"Te lleva al objetivo y cambia de color con la distancia: verde cerca, amarillo a media distancia y rojo lejos. También te dice el rumbo." },
-  { L"Las guías", L"Los botones de la derecha abren la Guía, la Reputación, las Mazmorras y la Biblioteca." },
-  { L"Opciones", L"En Opciones > Ajustes cambias el tema, el tamaño y lo que se muestra: retrato, celebraciones, sonidos y seguimiento de misiones." },
+  { "Tu paso", "La caja de arriba dice qué hacer ahora. Debajo están los objetivos: clic en uno para seguirlo, posponerlo o ignorarlo. Con Shift+clic enlazas la misión en el chat." },
+  { "La flecha", "Te lleva al objetivo y cambia de color con la distancia: verde cerca, amarillo a media distancia y rojo lejos. También te dice el rumbo." },
+  { "Las guías", "Los botones de la derecha abren la Guía, la Reputación, las Mazmorras y la Biblioteca." },
+  { "Opciones", "En Opciones > Ajustes cambias el tema, el tamaño y lo que se muestra: retrato, celebraciones, sonidos y seguimiento de misiones." },
 }
 local guia = nil
 local function MostrarPrimerUso(i)
@@ -529,8 +537,8 @@ local function MostrarPrimerUso(i)
   i = math.max(1, math.min(i or 1, #PRIMER_USO))
   guia.i = i
   guia.paso:SetText(C.GRIS .. i .. L" de " .. #PRIMER_USO .. C.FIN)
-  guia.titulo:SetText(C.AMARILLO .. PRIMER_USO[i][1] .. C.FIN)
-  guia.texto:SetText(PRIMER_USO[i][2])
+  guia.titulo:SetText(C.AMARILLO .. L(PRIMER_USO[i][1]) .. C.FIN)
+  guia.texto:SetText(L(PRIMER_USO[i][2]))
   if guia.ant.SetEnabled then guia.ant:SetEnabled(i > 1) end
   if guia.ant.SetAlpha then guia.ant:SetAlpha(i > 1 and 1 or 0.4) end
   if guia.sig.texto then guia.sig.texto:SetText(i == #PRIMER_USO and L"Empezar" or L"Siguiente") end
@@ -543,15 +551,29 @@ GL.comandos["tutorial"] = function() if GL.Tutorial9 then GL.Tutorial9(1) else M
 local ev2 = CreateFrame("Frame")
 GL.Evento(ev2, "PLAYER_ENTERING_WORLD")
 GL.Evento(ev2, "QUEST_ACCEPTED")
+GL.Evento(ev2, "PLAYER_LEAVING_WORLD")
+local seguimientoR31 = GL.NuevoTemporizadorR14 and GL.NuevoTemporizadorR14()
 ev2:SetScript("OnEvent", function(_, evento, a1)
+  if evento == "PLAYER_LEAVING_WORLD" then
+    mundoSuspendidoR31=true
+    if seguimientoR31 then seguimientoR31.mundo(false) end
+    OcultarDesde(1)
+    return
+  elseif evento == "PLAYER_ENTERING_WORLD" then
+    mundoSuspendidoR31=nil
+    if seguimientoR31 then seguimientoR31.mundo(true) end
+  end
   local db = DB()
   if type(db) ~= "table" then return end
   if evento == "QUEST_ACCEPTED" then
-    if C_Timer and C_Timer.After then C_Timer.After(0.5, function() pcall(SeguirMisionesPaso) end) else pcall(SeguirMisionesPaso) end
+    if mundoSuspendidoR31 then return end
+    if seguimientoR31 then seguimientoR31.programar(0.5, SeguirMisionesPaso) else pcall(SeguirMisionesPaso) end
   elseif a1 then
     pcall(SeguirMisionesPaso)
-    if not (type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.tutorial == false) and C_Timer and C_Timer.After then   -- 7.3: a todos
-      C_Timer.After(4, function() pcall(GL.Tutorial9 or MostrarPrimerUso, 1) end)   -- 9.0: tutorial nuevo
+    if GL.TutorialPendienteR12 and GL.TutorialPendienteR12() and C_Timer and C_Timer.After then
+      C_Timer.After(4, function()
+        if GL.TutorialPendienteR12() then pcall(GL.Tutorial9 or MostrarPrimerUso, 1) end
+      end)
     end
   end
 end)
@@ -560,7 +582,7 @@ ev2:SetScript("OnUpdate", function(_, dt)
   espera2 = espera2 + dt
   if espera2 < 0.5 then return end
   espera2 = 0
-  pcall(MirarPaso)
+  if not mundoSuspendidoR31 then pcall(MirarPaso) end
 end)
 
 GL._exp.EnlaceMision, GL._exp.Seguir, GL._exp.PrimerUso, GL._exp.MirarPaso = EnlaceMision, SeguirMisionesPaso, MostrarPrimerUso, MirarPaso
@@ -586,8 +608,10 @@ GL.EditarNota = function()
     if GL.Caja and GL.COLOR then GL.Caja(caja, { 0, 0, 0, 0.4 }, GL.COLOR.botonBorde) end
     local function Guardar()
       local t = (caja:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-      DB().notas = DB().notas or {}
-      DB().notas[editor.clave] = (t ~= "") and t or nil
+      local actual = DB()
+      if actual ~= editor.db or actual.ruta ~= editor.ruta then caja:ClearFocus(); editor:Hide(); return end
+      if type(actual.notas) ~= "table" then actual.notas = {} end
+      actual.notas[editor.clave] = (t ~= "") and t or nil
       caja:ClearFocus(); editor:Hide()
       if GL.Refrescar then GL.Refrescar() end
     end
@@ -602,7 +626,7 @@ GL.EditarNota = function()
     editor.borrar:SetPoint("RIGHT", editor.guardar, "LEFT", -6, 0)
     editor:SetHeight(112)
   end
-  editor.clave = clave
+  editor.clave, editor.db, editor.ruta = clave, db, db.ruta
   editor.titulo:SetText(C.AMARILLO .. L"Tu nota del paso " .. db.paso .. C.FIN)
   editor.texto:SetText("")
   editor.caja:SetText((db.notas and db.notas[clave]) or "")

@@ -4,6 +4,7 @@
 --  · Mueres mucho: 3 muertes en 10 minutos en el mismo paso. Si la sección es de más nivel que tú, vuelves a la
 --    de tu nivel; si no, el paso se deja para luego y sigues con el siguiente.
 --  · Vas adelantado: tienes 2 niveles o más por encima de la sección. Pasas a la sección de tu nivel.
+-- QA-13: las muertes siempre requieren una decisión explícita, incluso en Sola.
 -- Ajustes › Paso › «Recalcular la ruta»: Sola (de serie), Preguntar (tarjeta con botón) o No.
 -- Si vuelves a mano a un paso anterior (con < o desde la lista), ese paso no se recalcula: lo has elegido tú.
 -- Lo que hace queda en GuiaAventureroDB.recalculos (sale en /ga informe).
@@ -16,6 +17,7 @@ local C = GL.colores
 local PLANTILLA = BackdropTemplateMixin and "BackdropTemplate" or nil
 
 local MIN_SALTADOS = 3       -- pasos ya hechos por delante para dar por saltado el de ahora
+local MIN_EMPEZADO = 5       -- 9.7.9.4: los mismos, si el paso de ahora ya está empezado
 local MIRAR = 25             -- pasos por delante que se miran
 local MUERTES, VENTANA_MUERTES = 3, 600
 local ADELANTO = 2           -- niveles por encima del máximo de la sección
@@ -24,17 +26,40 @@ local ESPERA = 60            -- segundos entre dos recalculados
 local function DB() return GuiaAventureroDB or {} end
 local function Ahora() return (GetTime and GetTime()) or 0 end
 local function Modo() return DB().recalcular or "auto" end
-local function Nivel() local n = UnitLevel and UnitLevel("player"); n = GL.Seguro and GL.Seguro(n) or n; return type(n) == "number" and n or 1 end
+local function Nivel() return GL.NivelJugadorR14() end
 
 local muertes = {}           -- momentos de las muertes en el paso actual
-local claveMuertes
+local claveMuertes, rutaMuertes, umbralMuertes
 local ultimo = -1000         -- último recalculado
 local elegidoAMano = {}      -- pasos a los que volviste tú: no se tocan
 local descartados = {}       -- "clave:motivo" que deshiciste o no quisiste
 local indiceAntes
+local enMundoR14, generacionR14 = true, 0
 local pendiente              -- propuesta o cambio hecho: { motivo, texto, s, p, desde = {s, p, d}, hecho }
 
 local function Clave() local db = DB(); return tostring(db.seccion) .. ":" .. tostring(db.paso) end
+
+-- QA-13: las muertes se cuentan en el mismo paso/ruta y ventana estricta de 10 min.
+-- La tercera muerte deja una propuesta pendiente aunque tardes en resucitar.
+local function SincronizarMuertes()
+  if rutaMuertes and rutaMuertes ~= GL.RUTA then
+    descartados, elegidoAMano, indiceAntes = {}, {}, nil
+  end
+  if Clave() ~= claveMuertes or GL.RUTA ~= rutaMuertes then
+    claveMuertes, rutaMuertes, muertes, umbralMuertes = Clave(), GL.RUTA, {}, nil
+  end
+end
+local function RegistrarMuerte()
+  SincronizarMuertes()
+  local ahora = Ahora()
+  local vigentes = {}
+  for _, t in ipairs(muertes) do if ahora >= t and ahora - t < VENTANA_MUERTES then vigentes[#vigentes+1] = t end end
+  vigentes[#vigentes+1] = ahora
+  -- Bastan las tres últimas para el umbral; el contador mostrado queda acotado.
+  while #vigentes > 20 do table.remove(vigentes, 1) end
+  muertes = vigentes
+  if #muertes >= MUERTES then umbralMuertes = #muertes end
+end
 
 local function ConMisiones(p)
   for _, d in ipairs((p and p.wp) or {}) do if d.q then return true end end
@@ -51,21 +76,53 @@ end
 ------------------------------------------------------------------------
 -- Los tres casos: cada uno devuelve la propuesta o nil
 ------------------------------------------------------------------------
+-- 9.7.9.4 (Quini: «la ruta cambia el paso automáticamente si ya tienes completados algunos posteriores todo el rato»).
+-- Antes contaba como hecho un paso de Recoger con solo tener la misión en el diario: al coger varias misiones de golpe
+-- en un campamento, los pasos de Recoger de después salían hechos y la guía te sacaba del paso en el que estabas.
+-- Ahora un paso solo prueba que te lo saltaste si sus misiones están ENTREGADAS (o ignoradas a mano); no cuentan las
+-- misiones extra (REFUERZO_97, se hacen en cualquier orden), y si el paso de ahora ya está empezado (misión cogida o
+-- algún destino hecho) hacen falta MIN_EMPEZADO pasos entregados por delante, no 3.
+local function Extra(p)
+  if p and p.extra then return true end
+  local t = p and p.t
+  -- El texto de la ruta ya puede estar traducido por Idioma.lua.
+  return type(t) == "string" and (t:find("^Misión extra") ~= nil or t:find("^Extra quest") ~= nil)
+end
+local function Entregado(p)
+  local alguna = false
+  for _, d in ipairs((p and p.wp) or {}) do
+    if d.q then
+      alguna = true
+      local ignorado = GL.Marcado and GL.Marcado("ignorados", d)
+      if not ignorado and not (GL.MisionCompletada and GL.MisionCompletada(d.q)) then return false end
+    end
+  end
+  return alguna
+end
+local function Empezado(p)
+  for _, d in ipairs((p and p.wp) or {}) do
+    if d.q and (GL.DestinoHecho(d) == true or (GL.MisionEnDiario and GL.MisionEnDiario(d.q))) then return true end
+  end
+  return false
+end
+
 local function Saltados()
   local db = DB()
   local R = GL.RUTA
   local sec = R.secciones[db.seccion]
-  local p = sec and sec.pasos[db.paso]
-  if not p or GL.EstadoPaso(p) ~= "pendiente" then return nil end
+  local p = sec and GL.PasoDisponible(sec.pasos[db.paso])
+  -- Una espera de experiencia puede proceder de una recogida bloqueada, sin meta en el paso original.
+  if not p or p.espera or (p.meta and (Nivel() or 0) < p.meta) or GL.EstadoPaso(p) ~= "pendiente" then return nil end
   local s, q = db.seccion, db.paso
   local hechos, ultimoHecho = 0, nil
   for _ = 1, MIRAR do
     s, q = GL.PasoDespues(s, q)
     if not s then break end
     local paso = R.secciones[s].pasos[q]
-    if ConMisiones(paso) and GL.EstadoPaso(paso) == "hecho" then hechos = hechos + 1; ultimoHecho = { s, q } end
+    if paso.meta and not GL.PuedeSaltar(s, q) then break end
+    if ConMisiones(paso) and not Extra(paso) and Entregado(paso) then hechos = hechos + 1; ultimoHecho = { s, q } end
   end
-  if hechos < MIN_SALTADOS or not ultimoHecho then return nil end
+  if hechos < (Empezado(p) and MIN_EMPEZADO or MIN_SALTADOS) or not ultimoHecho then return nil end
   local ds, dq = GL.PasoDespues(ultimoHecho[1], ultimoHecho[2])
   if not ds then return nil end
   return { motivo = "saltados", s = ds, p = dq,
@@ -73,30 +130,31 @@ local function Saltados()
 end
 
 local function Muertes()
-  local n = 0
-  for _, t in ipairs(muertes) do if Ahora() - t <= VENTANA_MUERTES then n = n + 1 end end
+  SincronizarMuertes()
+  local n = umbralMuertes or 0
   if n < MUERTES then return nil end
   local db = DB()
   local sec = GL.RUTA.secciones[db.seccion]
   local nivel = Nivel()
+  if not nivel then return nil end
   if sec and nivel < sec.min then
     local s = GL.SeccionPorNivel(nivel)
     if s and s < db.seccion then
       return { motivo = "muertes", s = s, p = 1,
-        texto = n .. L" muertes en 10 min y esta sección es de nivel " .. sec.min .. L": vuelves a la de tu nivel (" .. tostring(GL.RUTA.secciones[s].titulo) .. ")." }
+        texto = n .. L" muertes en 10 min y esta sección es de nivel " .. sec.min .. L": ¿volver a la de tu nivel (" .. tostring(GL.RUTA.secciones[s].titulo) .. ")?" }
     end
   end
   local s, p = GL.PasoDespues(db.seccion, db.paso)
   if not s then return nil end
   return { motivo = "muertes", s = s, p = p, posponer = true,
-    texto = n .. L" muertes en 10 min en este paso: lo dejas para luego y sigues con el siguiente." }
+    texto = n .. L" muertes en 10 min en este paso: ¿dejarlo para luego y continuar con el siguiente?" }
 end
 
 local function Adelantado()
   local db = DB()
   local sec = GL.RUTA.secciones[db.seccion]
   local nivel = Nivel()
-  if not sec or nivel < (sec.max or 60) + ADELANTO then return nil end
+  if not nivel or not sec or nivel < (sec.max or 60) + ADELANTO then return nil end
   local s = GL.SeccionPorNivel(nivel)
   if not s or s <= db.seccion then return nil end
   return { motivo = "nivel", s = s, p = 1,
@@ -107,18 +165,37 @@ end
 -- Hacer, deshacer
 ------------------------------------------------------------------------
 local function Aplicar(prop)
+  if not enMundoR14 or Modo() == "no" or not GL.PersonajeVivoR14() or not Nivel() or not GL.TransitoLibreR14() then return false end
+  if GL.N60 and GL.N60.Activo and GL.N60.Activo() then return false end
+  if InCombatLockdown and InCombatLockdown() then return false end
   local db = DB()
+  if (prop.clave and prop.clave ~= Clave()) or (prop.ruta and prop.ruta ~= GL.RUTA) then return false end
+  if prop.motivo == "saltados" then
+    local vigente = Saltados()
+    if not vigente or vigente.s ~= prop.s or vigente.p ~= prop.p then return false end
+  end
+  if prop.motivo == "nivel" then
+    local vigente = Adelantado()
+    if not vigente or vigente.s ~= prop.s or vigente.p ~= prop.p then return false end
+  end
   prop.desde = { db.seccion, db.paso, db.destino }
+  prop.marcasQA = {}
   if prop.posponer then
     local _, p = GL.PasoActual()
     for _, d in ipairs((p and p.wp) or {}) do
-      if GL.DestinoHecho(d) == false and GL.Marcar then GL.Marcar("pospuestos", d, true) end
+      if GL.DestinoHecho(d) == false and GL.Marcar and GL.Marcado and not GL.Marcado("pospuestos", d) then
+        GL.Marcar("pospuestos", d, true); prop.marcasQA[#prop.marcasQA+1] = d
+      end
     end
   end
-  if not GL.SaltarA(prop.s, prop.p, 1) then return false end
+  if not GL.SaltarA(prop.s, prop.p, 1) then
+    for _, d in ipairs(prop.marcasQA) do GL.Marcar("pospuestos", d, false) end
+    prop.marcasQA = nil
+    return false
+  end
   prop.hecho = true
   ultimo = Ahora()
-  muertes = {}
+  muertes, umbralMuertes = {}, nil
   Apuntar(prop.texto)
   return true
 end
@@ -130,34 +207,117 @@ local function Deshacer()
   if prop.hecho and prop.desde then
     descartados[prop.desde[1] .. ":" .. prop.desde[2] .. ":" .. prop.motivo] = true
     elegidoAMano[prop.desde[1] .. ":" .. prop.desde[2]] = true
-    GL.SaltarA(prop.desde[1], prop.desde[2], prop.desde[3])
-    Apuntar(L"deshecho: " .. prop.texto)
+    if GL.SaltarA(prop.desde[1], prop.desde[2], prop.desde[3]) then
+      for _, d in ipairs(prop.marcasQA or {}) do if GL.Marcar then GL.Marcar("pospuestos", d, false) end end
+      Apuntar(L"deshecho: " .. prop.texto)
+    end
   end
   if GL.Refrescar then GL.Refrescar() end
 end
 
+-- QA-13: aviso persistente, sin cuenta atrás. Los botones de la tarjeta y del aviso
+-- comparten exactamente la misma decisión. Nunca aplicar una propuesta obsoleta.
+local decisionQA, ActualizarDecisionQA
+local function VigenteQA(prop)
+  return prop and prop == pendiente and not prop.hecho and Modo() ~= "no"
+    and prop.clave == Clave() and prop.ruta == GL.RUTA
+    and not (GL.N60 and GL.N60.Activo and GL.N60.Activo())
+end
+local function ConfirmarQA(prop)
+  if not VigenteQA(prop) then if ActualizarDecisionQA then ActualizarDecisionQA() end; return false end
+  if not Aplicar(prop) then return false end
+  pendiente = prop
+  if ActualizarDecisionQA then ActualizarDecisionQA() end
+  if GL.Refrescar then GL.Refrescar() end
+  return true
+end
+local function RechazarQA(prop)
+  if not VigenteQA(prop) then if ActualizarDecisionQA then ActualizarDecisionQA() end; return false end
+  descartados[prop.clave .. ":" .. prop.motivo] = true
+  if prop.motivo == "muertes" then
+    elegidoAMano[prop.clave] = true
+    muertes, umbralMuertes = {}, nil
+  end
+  pendiente = nil
+  if ActualizarDecisionQA then ActualizarDecisionQA() end
+  if GL.Refrescar then GL.Refrescar() end
+  return true
+end
+ActualizarDecisionQA = function()
+  SincronizarMuertes()
+  if pendiente and pendiente.ruta and pendiente.ruta ~= GL.RUTA then pendiente = nil end
+  if pendiente and not pendiente.hecho and not VigenteQA(pendiente) then pendiente = nil end
+  local p = pendiente
+  local mostrar = p and not p.hecho and p.motivo == "muertes" and enMundoR14 and GL.PersonajeVivoR14()
+    and GL.TransitoLibreR14() and not (InCombatLockdown and InCombatLockdown())
+    and not (GL.N60 and GL.N60.Activo and GL.N60.Activo())
+  if not mostrar then if decisionQA then decisionQA:Hide() end; return end
+  if not decisionQA then
+    -- Si la UI no está lista, la tarjeta existente sigue permitiendo decidir.
+    if not UIParent or not GL.CrearBoton or not GL.Texto or not GL.Caja then return end
+    local f = CreateFrame("Frame", nil, UIParent, PLANTILLA)
+    f:SetWidth(344); f:SetHeight(108); f:SetClampedToScreen(true)
+    f:SetFrameStrata("DIALOG"); f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    GL.Caja(f, GL.COLOR.fondo, GL.COLOR.acento)
+    f.titulo = GL.Texto(f, "GameFontNormal"); f.titulo:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
+    f.titulo:SetText(L"¿Cambiar de paso tras morir?")
+    f.texto = GL.Texto(f, "GameFontHighlightSmall"); f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -29)
+    f.texto:SetWidth(324); f.texto:SetJustifyH("LEFT")
+    f.si = GL.CrearBoton(f, L"Cambiar de paso", function() ConfirmarQA(f.prop) end, nil, 22, "accion")
+    f.no = GL.CrearBoton(f, L"Seguir aquí", function() RechazarQA(f.prop) end, nil, 22)
+    f.si:SetWidth(154); f.no:SetWidth(154)
+    f.si:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 9); f.no:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 9)
+    f:Hide(); decisionQA = f
+  end
+  if decisionQA.prop ~= p then
+    decisionQA.prop = p
+    decisionQA.texto:SetText(p.texto .. "\n" .. L"La guía esperará a que elijas.")
+    local h = GL.Alto and GL.Alto(decisionQA.texto, decisionQA.texto:GetText(), 13, 324) or 52
+    decisionQA:SetHeight(math.max(108, 65 + h))
+  end
+  decisionQA:Show()
+end
+
 local function Mirar()
+  if not enMundoR14 then return end
   if not GL.RUTA or not GL.frame or not GL.EstadoPaso or not GL.SaltarA then return end
-  if Modo() == "no" then pendiente = nil; return end
+  if Modo() == "no" then pendiente = nil; ActualizarDecisionQA(); return end
+  if GL.N60 and GL.N60.Activo and GL.N60.Activo() then pendiente = nil; ActualizarDecisionQA(); return end
+  ActualizarDecisionQA()
+  if not GL.PersonajeVivoR14() or not Nivel() then return end
   if InCombatLockdown and InCombatLockdown() then return end
-  if IsInInstance and IsInInstance() then return end
-  if UnitOnTaxi and UnitOnTaxi("player") then return end
+  if not GL.TransitoLibreR14() then return end
   local db = DB()
   local clave = Clave()
   -- volver atrás no lo hace la guía: si el paso retrocede, lo has elegido tú
   local indice = GL.PosicionEnRuta and GL.PosicionEnRuta()
   if indiceAntes and indice and indice < indiceAntes and not (pendiente and pendiente.hecho) then elegidoAMano[clave] = true end
   indiceAntes = indice
-  if clave ~= claveMuertes then claveMuertes = clave; muertes = {} end
+  SincronizarMuertes()
   if pendiente and not pendiente.hecho then
     -- la propuesta ya no vale si te has movido
-    if pendiente.clave ~= clave then pendiente = nil end
+    if pendiente.clave ~= clave then pendiente = nil
+    elseif pendiente.motivo == "nivel" then
+      local vigente = Adelantado()
+      if not vigente or vigente.s ~= pendiente.s or vigente.p ~= pendiente.p then pendiente = nil end
+    end
   end
   if pendiente and pendiente.hecho and Ahora() - ultimo > 300 then pendiente = nil end   -- el aviso de lo hecho se va solo
+  -- Una decisión de muerte pendiente no se sustituye por recálculos de nivel ni caduca.
+  if pendiente and not pendiente.hecho and pendiente.motivo == "muertes" then return end
+  -- La decisión por muertes tiene prioridad, aun durante la espera entre otros recálculos.
+  local okM, muerte = pcall(Muertes)
+  if okM and muerte and not descartados[clave .. ":muertes"] then
+    muerte.clave, muerte.ruta = clave, GL.RUTA
+    pendiente = muerte
+    ActualizarDecisionQA()
+    if GL.Refrescar then GL.Refrescar() end
+    return
+  elseif not okM and GL.Fallo then GL.Fallo("recalcular", muerte) end
   if Ahora() - ultimo < ESPERA then return end
   if pendiente and not pendiente.hecho then return end
   local prop
-  for _, caso in ipairs({ Muertes, Adelantado, Saltados }) do
+  for _, caso in ipairs({ Adelantado, Saltados }) do
     local ok, r = pcall(caso)
     if ok and r then
       local manual = elegidoAMano[clave] and r.motivo ~= "muertes"
@@ -165,7 +325,7 @@ local function Mirar()
     elseif not ok and GL.Fallo then GL.Fallo("recalcular", r) end
   end
   if not prop then return end
-  prop.clave = clave
+  prop.clave, prop.ruta = clave, GL.RUTA
   if Modo() == "auto" then
     if not Aplicar(prop) then return end
     pendiente = prop
@@ -199,18 +359,15 @@ local function Tarjeta(panel, y, ancho)
     if tarjeta.texto.SetJustifyH then tarjeta.texto:SetJustifyH("LEFT") end
     tarjeta.si = GL.CrearBoton(tarjeta, L"Deshacer", function()
       if pendiente and not pendiente.hecho then
-        local prop = pendiente
-        if Aplicar(prop) then pendiente = prop else pendiente = nil end
-        if GL.Refrescar then GL.Refrescar() end
+        ConfirmarQA(pendiente)
       else
         Deshacer()
       end
     end, nil, 18, "accion")
     tarjeta.si:SetWidth(78)
     tarjeta.no = GL.CrearBoton(tarjeta, L"Vale", function()
-      if pendiente and not pendiente.hecho then descartados[pendiente.clave .. ":" .. pendiente.motivo] = true end
-      pendiente = nil
-      if GL.Refrescar then GL.Refrescar() end
+      if pendiente and not pendiente.hecho then RechazarQA(pendiente)
+      else pendiente = nil; ActualizarDecisionQA(); if GL.Refrescar then GL.Refrescar() end end
     end, nil, 18)
     tarjeta.no:SetWidth(52)
     tarjeta.no:SetPoint("TOPRIGHT", tarjeta, "TOPRIGHT", -4, -4)
@@ -242,15 +399,43 @@ table.insert(GL.tarjetasGuia, 1, Tarjeta)
 ------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 GL.Evento(ev, "PLAYER_DEAD")
+GL.Evento(ev, "PLAYER_ALIVE")
+GL.Evento(ev, "PLAYER_UNGHOST")
+GL.Evento(ev, "PLAYER_REGEN_ENABLED")
+GL.Evento(ev, "PLAYER_REGEN_DISABLED")
 GL.Evento(ev, "PLAYER_LEVEL_UP")
 GL.Evento(ev, "QUEST_TURNED_IN")
 GL.Evento(ev, "ZONE_CHANGED_NEW_AREA")
+GL.Evento(ev, "PLAYER_LEAVING_WORLD")
+GL.Evento(ev, "PLAYER_ENTERING_WORLD")
 ev:SetScript("OnEvent", function(_, evento)
-  if evento == "PLAYER_DEAD" then
-    if Clave() ~= claveMuertes then claveMuertes = Clave(); muertes = {} end
-    table.insert(muertes, Ahora())
+  if evento == "PLAYER_LEAVING_WORLD" then
+    enMundoR14 = false
+    generacionR14 = generacionR14 + 1
+    if pendiente and not pendiente.hecho and pendiente.motivo ~= "muertes" then pendiente = nil end
+    ActualizarDecisionQA()
+    return
+  elseif evento == "PLAYER_ENTERING_WORLD" then
+    enMundoR14 = true
+    generacionR14 = generacionR14 + 1
   end
-  if C_Timer and C_Timer.After then C_Timer.After(2, function() pcall(Mirar) end) else pcall(Mirar) end
+  if not enMundoR14 then return end
+  if evento == "PLAYER_REGEN_DISABLED" then ActualizarDecisionQA(); return end
+  if evento == "PLAYER_DEAD" then
+    if Modo() ~= "no" and not (GL.N60 and GL.N60.Activo and GL.N60.Activo()) then RegistrarMuerte() end
+    ActualizarDecisionQA()
+  end
+  local generacion = generacionR14
+  local ejecutado = false
+  local function ejecutar()
+    if ejecutado or not enMundoR14 or generacion ~= generacionR14 then return end
+    ejecutado = true
+    pcall(Mirar)
+  end
+  if C_Timer and C_Timer.After then
+    local ok, resultado = pcall(C_Timer.After, 2, ejecutar)
+    if not ok or resultado == false then ejecutar() end
+  else ejecutar() end
 end)
 local reloj = 0
 ev:SetScript("OnUpdate", function(_, dt)
@@ -260,12 +445,15 @@ ev:SetScript("OnUpdate", function(_, dt)
   pcall(Mirar)
 end)
 
+-- Cambiar manualmente de paso o de modo invalida la propuesta antes del siguiente tick.
+if GL.trasRefrescar then table.insert(GL.trasRefrescar, ActualizarDecisionQA) end
 GL.ajustesInterfaz = GL.ajustesInterfaz or {}
 table.insert(GL.ajustesInterfaz, { "recalcular", "Recalcular la ruta",
-  "Si te saltas pasos, mueres 3 veces en 10 min o vas 2 niveles por encima de la sección, la guía cambia de paso. Sola: lo hace y te deja deshacerlo. Preguntar: te lo propone en una tarjeta. No: nunca.",
-  function() return Modo() end, function(v) DB().recalcular = v; pendiente = nil; if GL.Refrescar then GL.Refrescar() end end,
+  "Si mueres 3 veces en menos de 10 min en el mismo paso, siempre se pregunta antes de cambiar. Para los demás recálculos: Sola, Preguntar o No. No desactiva todos los recálculos.",
+  function() return Modo() end, function(v) DB().recalcular = v; pendiente = nil; muertes, umbralMuertes = {}, nil; ActualizarDecisionQA(); if GL.Refrescar then GL.Refrescar() end end,
   pestana = "paso", opciones = { { "auto", "Sola" }, { "preguntar", "Preguntar" }, { "no", "No" } } })
 
 GL._recalcular = { Mirar = Mirar, Saltados = Saltados, Muertes = Muertes, Adelantado = Adelantado, Deshacer = Deshacer,
-  Pendiente = function() return pendiente end, Muerte = function() table.insert(muertes, Ahora()); claveMuertes = Clave() end,
-  Reiniciar = function() ultimo = -1000; pendiente = nil; descartados = {}; elegidoAMano = {}; indiceAntes = nil end }
+  Pendiente = function() return pendiente end, Muerte = RegistrarMuerte,
+  Confirmar = ConfirmarQA, Rechazar = RechazarQA, ActualizarDecision = ActualizarDecisionQA,
+  Reiniciar = function() ultimo = -1000; pendiente = nil; descartados = {}; elegidoAMano = {}; indiceAntes = nil; muertes, umbralMuertes, claveMuertes, rutaMuertes = {}, nil, nil, nil; ActualizarDecisionQA() end }

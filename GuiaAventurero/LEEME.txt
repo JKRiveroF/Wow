@@ -1,62 +1,45 @@
-9.7.9 — Fase 12: auditoría de todo lo de la 9.7.7 y arreglos; revisión local cerrada, falta probarla en WoW Forever.
-9.7.9 — Phase 12: audit and fixes of everything in 9.7.7; local review closed, WoW Forever testing pending.
+GUÍA DEL AVENTURERO 1-60 — versión 10.1.0
+WoW Forever, en español o en inglés · Creado por JKRiveroF
+Licencia GPL-3.0 (archivo LICENSE).
 
-9.7.7.6: asistente del personaje (hechizos, talentos, equipo, bolsas, oro), buscador sin tildes y con filtros, convivencia con Questie, rendimiento, traducciones y estabilidad.
-9.7.7.5: viajes más fiables: vuelos descubiertos, posada recomendada, piedra de hogar, aviso de qué barco o zepelín coger y Cerca de ti con instructor de clase y objetivos de la zona.
-9.7.7.4: mapas de Sima Ígnea y Bancal del Creador; 196 de 264 jefes marcados en el mapa y, para los demás, dónde están al pasar el ratón.
+Al llegar al 60 puedes elegir objetivos o seguir la ruta. Alpha en pruebas.
+At 60 you can choose goals or keep following the route. Alpha test build.
 
-9.7.7.3: en la ventana compacta, la misión de la línea del objetivo ya no sale repetida arriba. Cuenta › Personajes vuelve a guardar los personajes aunque el juego no dé el nombre del reino.
-
-9.7.7.2: la guía lee tus talentos de verdad: las ramas de arriba enseñan tus puntos y, si los tienes casi todos en otra rama que la del plan (por ejemplo Furia en vez de Armas), pasa sola a esa especialización y lo dice en el chat. Profesiones revisadas: Encantamiento, Herrería, Ingeniería, Peletería, Cocina, Herboristería, Desuello y Pesca.
-
-9.7.7.1: revisión de jefes, botín y consejos de las mazmorras de nivel bajo y medio (con aviso en las de nivel alto y en Bandas), equipo según la especialización y planes de Sastrería revisados. Consulta NOVEDADES.txt.
-
-9.7.7 — Compilación de desarrollo, fase 1 sin cerrar. Consultar NOVEDADES.txt (informe histórico no incluido). No publicar como estable.
-
-9.7.6 revisión de datos: el botón Buscar y el buscador usan el mismo panel; pestaña Catálogo para jefes, objetos y recetas. /ga contexto muestra también rangos de profesión, reparación y equipo. Consulta NOVEDADES.txt.
-
-9.7.6 revisión adicional: /ga centro, /ga profesionesjuntas, /ga compararplanes, /ga recetasconocidas, /ga preciosubasta ID (resultados visibles, si es compatible), /ga visitas, /ga contexto, /ga preparar Dalaran. Consulta NOVEDADES.txt antes de probar.
-
-9.7.6: mapa en el modo mazmorra y modo banda; /ga centro (lista de herramientas en la ventana de informes), /ga jefes nombre, /ga viajelocal, /ga resumenpersonaje, /ga precio ID PRECIO (cobre/unit), /ga questie on|off.
-No automatic auction scans. No keyboard bindings. See NOVEDADES.txt; historical report not bundled.
-
-NOTA DE VERSIÓN 9.7.4: consulta NOVEDADES.txt para limitaciones de prueba y datos sin certificar. Sin atajos de teclado.
-
-IMPORTANTE — VERSIÓN 9.7.9 DE PRUEBA
-Esta compilación NO está verificada dentro del juego. Lee NOVEDADES.txt para
-ver qué datos NO están confirmados, especialmente las rutas 1–60, el botín
-y las profesiones. Conserva tus SavedVariables antes de probarla.
+La guía reúne el leveo en una ruta para la Alianza y otra para la Horda.
+La ventana principal mide 400×490, la compacta tiene 300 de ancho y la
+franja mide 300×38. Puedes ajustar el tamaño del texto en las tres vistas.
+La guía comprueba las compras, los talentos y los requisitos de equipo.
+Antes de migrar el progreso guarda una copia del personaje y de la cuenta.
+Consulta NOVEDADES.txt o escribe /ga novedades en el juego.
 No incluye atajos de teclado.
 
-INSTALACIÓN DE PRUEBA
+ACTUALIZAR DESDE UNA VERSIÓN ANTERIOR
 - Cierra World of Warcraft.
-- Haz copia de seguridad de la carpeta GuiaAventurero de la versión anterior y de los archivos
-  GuiaAventurero*.lua y sus copias .bak en todas las carpetas SavedVariables
-  de WTF (cuenta y personaje).
-- Extrae el ZIP en Interface/AddOns, de forma que quede
+- Recomendado: copia los archivos GuiaAventurero*.lua (y sus .bak) de las
+  carpetas SavedVariables de WTF (cuenta y personajes).
+- Borra la carpeta Interface/AddOns/GuiaAventurero antigua y extrae el ZIP
+  en Interface/AddOns, de forma que quede
   Interface/AddOns/GuiaAventurero/GuiaAventurero.toc.
-- No mezcles archivos de versiones anteriores con los de la 9.7.9.
-- Entra con un personaje de pruebas y abre la guía con /ga.
-- Si aparecen fallos, restaura tanto el addon anterior como sus variables.
+  No mezcles archivos de versiones anteriores con los de esta.
+- Tu progreso y tus ajustes se conservan: al entrar, la guía los lee y los
+  pone al día sola. Si algo no sale bien, /ga restaurar devuelve lo
+  guardado antes de la versión nueva.
+- Desde la 9.8.6 no hay botón de pesca. Si lo usabas y te dejó la caña
+  puesta o la música bajada, al entrar recuperas tus armas y tus volúmenes.
 
-GUÍA DEL AVENTURERO 1-60  (WoW Forever, en español o en inglés)
-Creado por JKRiveroF
-
-Versión 9.7.9 de prueba: sin atajos de teclado por decisión del autor.
-Puedes navegar con los botones Atrás, Mi nivel y Saltar paso y consultar
+Puedes navegar con los botones Atrás, Mi nivel y Siguiente y consultar
 un paso bloqueado con «¿Atascado? Comprobar paso».
 «Solo ruta» no propone opcionales y puede requerir matar enemigos para subir.
-Gnomo mago: Memorándum tras Los enanos modistos; Mercenarios
-advierte del grupo y hay mejoras de textos de mago.
-Esta copia NO está aún validada en el juego.
-Las rutas llevan misiones extra (marca REFUERZO_97 en Rutas/*.lua) para llegar al 60 solo con
-misiones, usando otras zonas de tu nivel cuando una se queda sin misiones; las mazmorras se recomiendan en Consejos › Equipo, pero son opcionales.
+Si te falta nivel para una misión, la guía te muestra primero las que
+puedes hacer en ese paso. Cuando solo falta subir de nivel, te indica
+el mínimo necesario y dónde ganar experiencia. Al subir de nivel vuelve
+a comprobar el paso. «Mi nivel» tiene en cuenta si ya has desembarcado.
 
 Los primeros 5 minutos
   1. Copia la carpeta GuiaAventurero del zip en Interface\AddOns y entra con
      tu personaje. Si tenías una versión anterior, borra la carpeta GuiaLeveo
      (y GuiaLeveo_Kalimdor y GuiaLeveo_Reinos si siguen ahí).
-  2. La guía elige sola la ruta de tu clase y raza y te pone en la sección
+  2. La guía elige sola la ruta de tu facción y te pone en la sección
      de tu nivel. Si no, escribe /ga nivel.
   3. Sigue la flecha: lleva al destino del paso. Al hacer las misiones el
      paso avanza solo (si no, > o /ga sig).
@@ -64,19 +47,8 @@ Los primeros 5 minutos
      sin moverte), informe (para avisar de un fallo) y opciones.
   5. ¿Te pierdes? /ga ayuda enseña los comandos por temas.
 
-Rutas incluidas: gnomo mago, enano chamán, guerrero enano o gnomo, enano
-paladín, sacerdote enano o gnomo, cazador enano, pícaro enano o gnomo, brujo
-gnomo, guerrero humano, paladín humano, pícaro humano, brujo humano, mago
-humano, sacerdote humano, cazador humano, cazador elfo de la noche, druida
-elfo de la noche (tanque), guerrero elfo de la noche, pícaro elfo de la
-noche y sacerdote elfo de la noche. De la Horda: guerrero, cazador,
-pícaro, chamán, mago y brujo orco o trol, sacerdote trol, y guerrero,
-cazador, chamán y druida tauren (tanque), y guerrero, pícaro, mago,
-sacerdote, brujo y paladín no-muerto, y guerrero, cazador, pícaro,
-chamán y druida Skyborne. Y de la Alianza, guerrero, cazador,
-pícaro, mago y druida Skyborne.
-La guía elige sola la de tu personaje
-(ver "Rutas", al final).
+Las rutas incluidas se llaman «alianza» y «horda». El punto de partida
+depende de tu zona inicial. Consulta «Rutas» al final de este archivo.
 
 Instalación
   1. En la aplicación de Battle.net elige WoW Forever, pulsa la rueda junto
@@ -118,7 +90,7 @@ Uso
   /ga ignorados         vuelven a contar los objetivos ignorados
   /ga llegada           horas que te faltan para el 60 a tu ritmo
   /ga resumen [n]       resumen de la última sección acabada, o de la n
-  /ga rutas | ruta <id> lista las rutas o elige otra (con /reload)
+  /ga rutas | ruta <id> lista las rutas o elige la de tu facción o una propia
   /ga idioma es | en | auto  idioma de la guía (con /reload)
   /ga rangos            cambiar en tus barras los rangos viejos por el más
                         alto que conoces (también te lo ofrece al aprenderlo)
@@ -244,7 +216,7 @@ Ventana
                misión (entrenar, volar, hogar) es una tarjeta con un paso «Ir».
                El texto largo del paso sale al pasar el ratón por la tarjeta.
                «Otras misiones cerca» despliega las opcionales cercanas. Abajo,
-               la línea «Luego» y los botones Atrás, Mi nivel y Saltar paso.
+               la línea «Luego» y los botones Atrás, Mi nivel y Siguiente.
                En el tutorial eliges «Automático» (la guía avanza y pone los
                talentos sola) o «Lo hago yo» (tú avanzas y los pones); viene
                «Lo hago yo» y se cambia en Ajustes › Automatismos.
@@ -325,10 +297,11 @@ Flecha
   destino del paso.
 
 Misiones automáticas
-  Al hablar con un PNJ, el addon acepta las misiones de la guía y entrega las
-  que ya tienes listas. Solo toca misiones que están en la ruta: las demás
-  las aceptas tú. Si mantienes pulsada la tecla Mayús al hablar con el PNJ,
-  no hace nada. Se quita en las opciones.
+  La guía usa el nivel mínimo de aceptación y comprueba las entregas
+  previas conocidas. Al nivel 48 puedes coger una misión de nivel 50
+  si su mínimo es 44. Si exige el 50, la guía espera hasta que lo alcances.
+  Las extra solo se aceptan automáticamente cuando sigues ese paso.
+  Mantén pulsada Mayús para gestionar tú el diálogo.
 
 Recompensa
   Cuando una misión te deja elegir recompensa, el addon marca una y te la
@@ -363,9 +336,8 @@ Recompensa
   La elección la haces tú.
 
 Instructor
-  - La ruta tiene pasos para ir al instructor de clase en los niveles que
-    toca, con su nombre y su sitio. El paso se marca solo cuando aprendes el
-    hechizo importante de ese nivel.
+  - En Hechizos puedes pedir a la flecha que te lleve a un instructor
+    de tu clase. Tú eliges cuándo entrenar.
   - Al subir de nivel, el chat dice qué hechizos nuevos tienes en el
     instructor, lo importante primero.
   - Al hablar con el instructor sale un panel al lado de su ventana con lo
@@ -543,11 +515,9 @@ Datos
   Misiones, PNJ, enemigos y coordenadas comprobados con la base de datos de
   WoW Forever (noviembre de 2026). Los talentos usan los árboles nuevos de
   Forever, y los niveles y precios del instructor son los de Forever. Las
-  rutas usan las misiones clásicas y algunas nuevas de Forever: las de tótem
-  del chamán enano, "Asegurar la montaña" en Kharanos, las de raza del
-  sacerdote gnomo, la primera de Ravenholdt del pícaro y las del bosque de
-  Elwynn de las rutas humanas (por ejemplo "Roedores bribones" o "Río
-  abajo"). Las misiones y PNJ nuevos de Forever no tienen nombre en español
+  rutas combinan misiones clásicas con otras de Forever, por ejemplo
+  «Roedores bribones» en Elwynn. Las cadenas de clase se consultan en
+  Personaje. Las misiones y PNJ nuevos de Forever no tienen nombre en español
   en los datos: la guía les da uno (por ejemplo "La llamada de la tierra",
   "Destello desconcertante", "Sabotaje a la Hermandad" o la suma sacerdotisa
   Mims), así que en el juego pueden llamarse algo distinto.
@@ -562,116 +532,71 @@ Datos
   Afinar la puntería).
 
 Rutas
-  Rutas incluidas:
-    gnomo_mago             Gnomo mago (Rutas\GnomoMago.lua)
-    enano_chaman           Enano chamán (Rutas\EnanoChaman.lua)
-    enano_gnomo_guerrero   Enano o gnomo guerrero (Rutas\EnanoGnomoGuerrero.lua)
-    enano_paladin          Enano paladín (Rutas\EnanoPaladin.lua)
-    enano_gnomo_sacerdote  Enano o gnomo sacerdote (Rutas\EnanoGnomoSacerdote.lua)
-    enano_cazador          Enano cazador (Rutas\EnanoCazador.lua)
-    enano_gnomo_picaro     Enano o gnomo pícaro (Rutas\EnanoGnomoPicaro.lua)
-    gnomo_brujo            Gnomo brujo (Rutas\GnomoBrujo.lua)
-    humano_guerrero        Humano guerrero (Rutas\HumanoGuerrero.lua)
-    humano_paladin         Humano paladín (Rutas\HumanoPaladin.lua)
-    humano_picaro          Humano pícaro (Rutas\HumanoPicaro.lua)
-    humano_brujo           Humano brujo (Rutas\HumanoBrujo.lua)
-    humano_mago            Humano mago (Rutas\HumanoMago.lua)
-    humano_sacerdote       Humano sacerdote (Rutas\HumanoSacerdote.lua)
-    humano_cazador         Humano cazador (Rutas\HumanoCazador.lua)
-    elfo_cazador           Elfo de la noche cazador (Rutas\ElfoCazador.lua)
-    elfo_druida            Elfo de la noche druida (Rutas\ElfoDruida.lua)
-    elfo_guerrero          Elfo de la noche guerrero (Rutas\ElfoGuerrero.lua)
-    elfo_picaro            Elfo de la noche pícaro (Rutas\ElfoPicaro.lua)
-    elfo_sacerdote         Elfo de la noche sacerdote (Rutas\ElfoSacerdote.lua)
-  El addon elige solo la ruta que encaja con la clase y raza del personaje;
-  si no hay ninguna de tu raza, usa la de tu clase. El progreso se guarda
-  por personaje.
-  /ga rutas                 lista las rutas instaladas
-  /ga ruta <id>             fuerza una ruta (después escribe /reload); por
-                            ejemplo /ga ruta enano_chaman
-  Para añadir otra clase o raza: copia una ruta de la carpeta Rutas con otro
-  nombre, cambia id, nombre, clase, razas y el contenido, y añade su línea
-  en GuiaAventurero.toc, antes de GuiaAventurero.lua.
-  Desde la 5.8, cada ruta deja en la cabecera (local R = { ... }) solo id,
-  nombre, clase, razas e instructor, y todo lo demás (R.secciones y el
-  resto) va dentro de R.cargar = function(R) ... end. La guía solo llama a
-  R.cargar de la ruta elegida y suelta las demás. Una ruta escrita a la
-  antigua, con todo fuera de R.cargar, también funciona.
-  Desde la 5.9, un paso de profesión puede llevar iconoObjeto = <id del
-  objeto>: si el juego da el icono de ese objeto, sale ese en vez del de
-  la profesión.
-  Una ruta puede servir para varias razas (razas = { "Dwarf", "Gnome" }).
-  Un destino con raza = "Dwarf" (el token de UnitRace en inglés) solo sale
-  a esa raza: al cargar la ruta se quitan los de las otras razas. Lo mismo
-  con los hechizos de R.entrenamiento y R.hechizosExtra que llevan raza
-  (los de raza del sacerdote). En R.entrenamiento, ant es el rango anterior
-  del mismo hechizo (0 si es el primero) y req lo que pide el instructor:
-  el rango anterior, el talento o una actitud. Sin ant, el rango anterior
-  es el requisito que también está en la lista; ant = 0 separa un hechizo
-  que pide otro distinto (Rezo de espíritu pide Espíritu divino, y las
-  piedras de salud, de alma y de hechizo del brujo piden Drenar alma).
-  R.equivalentes dice qué hechizos cambian de número en el juego (el Sello
-  de rectitud del paladín pasa a ser otro al aprender Sentencia): si
-  conoces cualquiera de la lista, la guía da el hechizo por conocido.
-  R.donde dice dónde se compran los hechizos que no vende tu instructor de
-  clase (los del instructor de mascotas del cazador), con todos sus rangos:
-  la guía lo dice en el aviso y en la pestaña Hechizos, y apunta los que
-  aprendes, porque no van al libro de hechizos.
-  En R.entrenamiento, hab = { habilidad, nivel } es el nivel de una
-  habilidad que pide el hechizo (los venenos del pícaro piden Venenos, la
-  habilidad 40; 1 = basta con tenerla), y R.habilidades da el nombre de
-  cada habilidad tal como sale en el juego.
-  En R.equipo.pesos, DPS es lo que pesa el daño del arma cuerpo a cuerpo,
-  VARITA el de la varita y DISTANCIA el de los arcos, las armas de fuego,
-  las ballestas y las arrojadizas; sin VARITA o DISTANCIA, ese daño cuenta
-  como DPS. R.equipo.dosManos = true es una ruta con arma de dos manos y
-  R.equipo.dobleArma = true, una con un arma en cada mano.
-  Una profesión de R.profesiones puede llevar corto, el nombre de su botón
-  cuando el entero no cabe (Cerraduras por Forzar cerraduras).
+  La guía trae dos rutas del nivel 1 al 60. Todas las clases siguen los
+  mismos pasos desde la misma zona de partida, con cualquier profesión
+  o sin profesiones. El editor sigue admitiendo tus rutas propias.
+
+  Alianza
+    Humanos en Elwynn. Enanos y gnomos en Dun Morogh. Los elfos de la
+    noche empiezan en Teldrassil, pasan a Costa Oscura y toman el barco
+    de Auberdine a Menethil. Todos confluyen en Crestagrana al nivel 20.
+
+  Horda
+    Orcos y trols en Durotar. Tauren en Mulgore. Los no-muertos empiezan
+    en Tirisfal y, tras Argénteos, toman el zepelín de Rémol a Orgrimmar.
+    Todos confluyen en Los Baldíos al nivel 14.
+
+  Los Skyborne de ambas facciones empiezan en Isla Zephras. La nave
+  celeste lleva a los de la Alianza a Dalaran, con portal a Ventormenta,
+  y a los de la Horda a Mulgore.
+
+  /ga rutas muestra las rutas. /ga nivel busca el paso pendiente para tu
+  nivel. «Solo ruta» omite las misiones extra. En los demás estilos,
+  las extra de la guía se ofrecen en la zona de recogida mientras
+  necesites experiencia. Puedes saltarlas y seguir con la flecha.
+
+  Al actualizar desde una ruta de clase, se archivan la posición y las
+  notas anteriores en progresoR09. Los números de paso han cambiado.
+  La nueva guía se sitúa por nivel y consulta tu registro de misiones.
+  Los objetivos ignorados y pospuestos por el personaje conservan sus marcas.
+
+  Los requisitos y los puntos de apoyo de experiencia se han contrastado
+  con QuestieDB 1.1.14 para Forever (github.com/Questie/QuestieDB, 1fe38c7).
+  La consulta funciona sin tener Questie instalado.
 
 
-MEJORAS DE USABILIDAD 9.7 (en desarrollo, no verificadas en cliente)
-  - Sin atajos de teclado: eliminado Bindings.xml y etiquetas asociadas.
-  - Tres perfiles opcionales por personaje: /ga perfil principiante, normal o veterano.
-    El perfil veterano habilita automatismos solo por solicitud expresa y nunca
-    activa la venta de objetos grises por defecto.
-  - Botón «¿Atascado? Comprobar paso» en Guía clara, también /ga comprobar.
-    Presenta las misiones de ese paso y su estado sin alterar el diario.
-  - /ga compatibilidad detecta Questie cargado y avisa sobre posibles marcas
-    duplicadas. No cambia ajustes de Questie. /ga questie on|off controla
-    la convivencia: si está activa y Questie está cargado o su estado es
-    desconocido, se suspenden las marcas propias y automatismos de misión.
-  - Traducciones nuevas en inglés.
-  - Referencia histórica: pruebas simuladas de rutas y cadenas (los scripts
-    históricos no se incluyen en este paquete). No equivalen a pruebas en Forever.
+OTRAS AYUDAS
+  - Sin atajos de teclado.
+  - Perfiles de partida por personaje: /ga perfil principiante, normal o
+    veterano. El perfil veterano solo enciende automatismos si lo pides y
+    nunca activa la venta de objetos grises.
+  - Botón «¿Atascado? Comprobar paso» (también /ga comprobar): enseña las
+    misiones del paso y su estado sin tocar tu diario.
+  - Convivencia con Questie: /ga questie on|off. Con Questie cargado, la
+    guía puede quitar sus marcas y sus automatismos de misión para no
+    duplicarlos. No cambia los ajustes de Questie.
+  - /ga centro reúne las herramientas con su comando, y /ga rendimiento
+    dice la memoria aproximada (y la CPU si el cliente deja medirla).
 
-PENDIENTE
-  - Suministros para El Cruce, Sopa de fangorroca con tropezones y 10 misiones
-    de clase: Questie pide una misión antes y Wowhead dice que no; mirarlo en el juego.
-  - Verificar en cliente las recomendaciones de equipo, compras de materiales,
-    desplazamientos y progreso real de leveo. La fase 12 no modifica rutas ni PX.
-  - Validar fuentes de QuestieDB Forever, Wowhead y cambios exclusivos del servidor.
-
-
-9.7 - Herramientas adicionales (en pruebas): /ga materiales (recuento estimado de materiales), /ga preparar [mazmorra] (lista de preparación), /ga buscar [texto] (buscador rápido), /ga rendimiento (memoria Lua aproximada). No se añaden atajos de teclado. Estas herramientas no sustituyen la prueba de datos y misiones en WoW Forever.
-
-
-VERSIÓN 9.7.3 (prueba): /ga auditoriaruta consulta la coherencia básica de la ruta activa.
-Llegar al 60 es un cálculo con la experiencia de Questie Forever: falta comprobarlo en el juego.
-
-
-REVISIÓN 9.7.5 (herramientas de comprobación, sin atajos)
-  /ga viajes                Diagnóstico no destructivo de cambios de mapa
-  /ga revisarprofesiones    Cobertura 1-300 y datos de materiales por profesión
-  /ga marcaspropias ocultar Oculta las marcas del addon (útil con Questie)
-  /ga marcaspropias mostrar Recupera las marcas propias
-  /ga rendimiento           Memoria y CPU, solo si el cliente permite perfilarla
-Las auditorías no garantizan disponibilidad de misiones ni recetas ni botín.
-Consulta NOVEDADES.txt (informe histórico no incluido).
-
-VALIDACIÓN LOCAL DE LA FASE 12 / PHASE 12 LOCAL VALIDATION
-- Regresión local: 144 archivos Lua compilados con Lua 5.4 y 14 scripts de pruebas funcionales simuladas ejecutados sobre el paquete acumulado.
-- Local regression: 144 Lua files compiled with Lua 5.4 and 14 simulated functional test scripts run against the cumulative package.
-- Pendiente en WoW Forever: instalación limpia y actualización, recarga y persistencia, interfaz ES/EN, instancias y jefes reales, botín y equipo, profesiones, mapas y transportes, grupo, convivencia con Questie y medición de CPU/memoria.
-- Pending in WoW Forever: clean install and upgrade, reload and persistence, ES/EN UI, actual instances and bosses, loot and equipment, professions, maps and transport, group, Questie coexistence and CPU/memory measurement.
-- Las pruebas simuladas no certifican el funcionamiento real del cliente. / Simulated tests do not certify actual client behavior.
+LIMITACIONES CONOCIDAS
+  - Falta comprobar en el cliente los tamaños de fuente del 80 al 150 %,
+    los títulos con y sin Questie y el consumo durante una sesión real.
+  - Los inicios, la secuencia de niveles y las traducciones se han revisado
+    en simulación. Sigue pendiente recorrer ambas rutas en WoW Forever.
+  - La XP de las entregas puede ser insuficiente. La experiencia obtenida
+    al combatir y explorar varía con tu personaje y tu forma de jugar.
+  - Algunas misiones (por ejemplo Suministros para El Cruce, Sopa de
+    fangorroca con tropezones y 10 misiones de clase) tienen requisitos
+    distintos según la fuente (Questie o Wowhead).
+  - Contenido exclusivo de Forever, botín, tasas de botín, consejos de jefes,
+    mapas de mazmorra y algunas posiciones salen de Wowhead (Forever) y de
+    referencias de Classic: la guía marca en cada ficha lo que no está
+    confirmado. Los mapas de mazmorra son orientativos.
+  - Profesiones: las cantidades de materiales son estimadas y la
+    disponibilidad de todas las recetas no está garantizada.
+  - Recomendaciones de equipo, compras y desplazamientos son orientativas.
+  - Rendimiento: no hay mediciones de CPU o memoria hechas en el juego;
+    /ga memoria y /ga rendimiento dan las cifras de tu partida. Las de la
+    10.0.1 son del entorno de pruebas: menos CPU y mucha menos memoria
+    temporal, pero la memoria fija tras cargar es unos 90 KB mayor (sobre
+    todo el código de la compacta nueva).

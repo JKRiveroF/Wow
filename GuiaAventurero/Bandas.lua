@@ -20,8 +20,16 @@ local function Lado()
   if f == "Horde" then return "H" elseif f == "Alliance" then return "A" end
 end
 local function Clase() local _, c = Seguro(UnitClass, "player"); return type(c) == "string" and c or nil end
-local function Hecha(q) return Seguro(GL.MisionCompletada, q) == true end
-local function Llevo(q) return Seguro(GL.MisionEnDiario, q) == true end
+local function ConsultaPaso(fn, q)
+  if Seguro(fn, q) == true then return true, q end
+  local a = GL.N60 and GL.N60.Accesos
+  for _, alt in ipairs(a and a.ALTERNATIVAS[q] or {}) do
+    if Seguro(fn, alt) == true then return true, alt end
+  end
+  return false, q
+end
+local function Hecha(q) return ConsultaPaso(GL.MisionCompletada, q) end
+local function Llevo(q) return ConsultaPaso(GL.MisionEnDiario, q) end
 local function Tengo(id)
   local n = Seguro(GL.InventarioProfesion975, id)
   if type(n) ~= "number" or n ~= n or n < 0 or n == math.huge or n % 1 ~= 0 then return nil end
@@ -40,10 +48,32 @@ local function EnlaceEquipo(id, nombre)
   return type(enlace) == "string" and enlace ~= "" and enlace or nombre
 end
 
-local function DestinoPaso(p)
-  local quiero = Llevo(p.q) and "T" or "A"
+local function DestinoPaso(p, enDiario)
+  local quiero = enDiario and "T" or "A"
+  local a = GL.N60 and GL.N60.Accesos
+  if a and a.Destino then
+    local _, q = Llevo(p.q)
+    local d = a.Destino(q, quiero)
+    if d then return d end
+  end
   for _, w in ipairs(p.wp or {}) do if w.a == quiero then return w end end
-  return p.wp and p.wp[1]
+end
+-- El amuleto tiene que estar con el personaje; el banco no acredita el acceso.
+local function AmuletoOnyxia()
+  local n = Seguro(GL.BolsasProfesion975, 16309)
+  if type(n) == "number" and n == n and n > 0 and n < math.huge and n % 1 == 0 then return true end
+  local equipado = Seguro(GetInventoryItemID, "player", 2)
+  if equipado == 16309 then return true end
+  if n == 0 then return false end
+end
+local function NotaAcceso(b)
+  if b.anuncioForever977 then return L"Disponible desde el 9 de diciembre de 2026; datos de la guía pendientes de validar." .. " " .. L(b.nota or "") end
+  if (b.clave or b.n) == "Guarida de Onyxia" or b.ing == "Onyxia's Lair" then
+    local a = AmuletoOnyxia()
+    return L"Onyxia: disponible desde el 9 de diciembre de 2026. Ambas facciones necesitan llevar el Amuleto de Pirodraco." .. " " ..
+      (a == true and L"Amuleto detectado." or (a == false and L"Amuleto no detectado en el inventario." or L"Inventario sin confirmar."))
+  end
+  return L"Referencia de Classic; disponibilidad y acceso en Forever sin confirmar." .. " " .. (b.nota or "")
 end
 
 local verEquipo = false
@@ -58,6 +88,14 @@ function GL.AbrirBanda976(nombre)
   end
   return false
 end
+-- 9.8.3 (Quini): bandas desplegables como las misiones de Clase; abiertas las que llevas empezadas (o la buscada)
+local RefrescarBandas983, bandaAbrir983
+local function Abiertas983()
+  local db = GuiaAventureroDB
+  if type(db) ~= "table" then return {} end
+  if type(db.bandasAbiertas983) ~= "table" then db.bandasAbiertas983 = {} end
+  return db.bandasAbiertas983
+end
 local function Filas()
   local filas = {}
   if verEquipo then
@@ -66,9 +104,19 @@ local function Filas()
     for _, o in ipairs(lista) do
       local si = Tengo(o.id)
       if si then tengo = tengo + 1 elseif si == nil then desconocidos = desconocidos + 1 end
+      local consejo = ""
+      if GL.BotinUtil then
+        local ok, util, mejor, _, pendiente, aviso = pcall(GL.BotinUtil, o.id)
+        if ok then
+          if mejor then consejo = " · " .. L"posible mejora"
+          elseif util then consejo = " · " .. L"utilizable" end
+          if aviso and GL.AvisoBotin977 then consejo = consejo .. " · " .. GL.AvisoBotin977(aviso) end
+          if pendiente then consejo = consejo .. " · " .. L"Datos de botín pendientes de cargar." end
+        end
+      end
       -- 9.4.2: con el icono de la pieza y su tooltip del juego al pasar el ratón
       local icono = IconoEquipo(o.id)
-      table.insert(filas, { hecha = si == true, texto = EnlaceEquipo(o.id, o.n), detalle = o.fuente,
+      table.insert(filas, { hecha = si == true, texto = EnlaceEquipo(o.id, o.n), detalle = (o.fuente or "") .. consejo,
         ayudaTitulo = o.n, ayudaTexto = o.fuente, icono = icono, objeto = o.id })
     end
     return filas, L"Equipo antes de banda para tu clase: lo que conviene tener antes del Núcleo de Magma. Lista orientativa de Classic (en Forever puede cambiar). Tienes " .. tengo .. L" de " .. #lista .. "." .. (desconocidos > 0 and (" " .. L"Existencias sin confirmar: " .. desconocidos .. ".") or "") .. "\n" .. L"El contenido de nivel alto aún sin confirmar se añadirá en próximas versiones."
@@ -76,33 +124,54 @@ local function Filas()
   local lado = Lado()
   for _, b in ipairs((GL.D94 and GL.D94.bandas) or {}) do
     local pasos
-    for _, a in ipairs(b.acceso or {}) do if not a.lado or a.lado == lado then pasos = a.pasos end end
+    local comun, especifica
+    for _, a in ipairs(b.acceso or {}) do
+      if a.lado == nil then comun = a.pasos elseif a.lado == lado then especifica = a.pasos end
+    end
+    pasos = especifica or comun
+    local a = GL.N60 and GL.N60.Accesos
+    if pasos and a and a.Pasos then pasos = a.Pasos(b.clave or b.n, lado, pasos) end
     local accesoDesconocido = pasos == nil and #(b.acceso or {}) > 0
     local hechas = 0
     for _, p in ipairs(pasos or {}) do if Hecha(p.q) then hechas = hechas + 1 end end
     local abierta = pasos == nil or hechas == #pasos
+    local clave983 = tostring(b.clave or b.n)
+    local desplegada = Abiertas983()[clave983]
+    if bandaAbrir983 == clave983 then desplegada = true end
+    if desplegada == nil then
+      local empezada = hechas > 0
+      for _, p in ipairs(pasos or {}) do if Llevo(p.q) then empezada = true; break end end
+      desplegada = empezada and not abierta
+    end
+    local tienePasos = pasos ~= nil and #pasos > 0
+    -- 9.8.3: el título solo con el nombre (no se corta con Mapa y Entrada); jugadores, nivel y pasos en la segunda
+    -- línea; la nota de acceso, entera, al pasar el ratón
     table.insert(filas, { titulo = true, hecha = pasos ~= nil and abierta,
-      bandaClave = b.clave or b.n, texto = b.n .. C.GRIS .. "  · " .. b.jugadores .. L" jugadores · nivel " .. b.nivel .. C.FIN,
-      detalle = (pasos and ((abierta and (C.VERDE .. L"Cadena de acceso completada" .. C.FIN) or (hechas .. "/" .. #pasos .. L" pasos para entrar")) .. " · ") or (accesoDesconocido and (C.AMARILLO .. L"Requisitos por confirmar para tu facción" .. C.FIN .. " · ") or (C.GRIS .. L"Sin cadena de acceso registrada" .. C.FIN .. " · "))) .. (b.nota or ""),
+      bandaClave = b.clave or b.n, abierta983 = desplegada, clave983 = clave983,
+      texto = (tienePasos and (desplegada and "[-] " or "[+] ") or "") .. b.n,
+      alPulsar = tienePasos and function() Abiertas983()[clave983] = not desplegada; if RefrescarBandas983 then RefrescarBandas983() end end or nil,
+      detalle = b.jugadores .. L" jugadores · nivel " .. b.nivel .. " · " .. ((pasos and (abierta and (C.VERDE .. L"Cadena de acceso completada" .. C.FIN) or (hechas .. "/" .. #pasos .. L" pasos para entrar"))) or (accesoDesconocido and (C.AMARILLO .. L"Requisitos por confirmar para tu facción" .. C.FIN) or (C.GRIS .. L"Sin cadena de acceso registrada" .. C.FIN))),
       destino = b.e and { m = b.e.m, x = b.e.x, y = b.e.y, z = b.e.z, n = L"Entrada de " .. b.n }, boton = L"Entrada",
       -- 9.4.2: con los mapas apagados, el botón enseña el botín de todos sus jefes (lo que antes se veía en el mapa)
-      boton2 = (GL.AbrirMapaBanda and GL.MAPAS_MAZMORRAS) and L"Mapa" or (GL.VerBotin and L"Botín") or nil,
+      boton2 = not b.anuncioForever977 and ((GL.AbrirMapaBanda and GL.MAPAS_MAZMORRAS) and L"Mapa" or (GL.VerBotin and L"Botín") or nil) or nil,
       accion2 = function()
+        if b.anuncioForever977 then return end
         if GL.MAPAS_MAZMORRAS and GL.AbrirMapaBanda then GL.AbrirMapaBanda(b); return end
         if not GL.VerBotin then return end   -- mapa grande con los jefes
-        local todos = {}
-        for _, j in ipairs((GL.WH and GL.WH.jefes and GL.WH.jefes[b.clave or b.n]) or {}) do
-          for _, o in ipairs(j.botin or {}) do table.insert(todos, o) end
-        end
+        local clave = b.clave or b.n
+        local jefes = (GL.JefesVisibles976 and GL.JefesVisibles976(clave)) or (GL.WH and GL.WH.jefes and GL.WH.jefes[clave]) or {}
+        local todos = GL.BotinesDeJefes977(jefes)
         GL.VerBotin(b.n .. L" · todo el botín", todos)
       end,
-      ayudaTitulo = b.n, ayudaTexto = b.nota })
-    for i, p in ipairs(pasos or {}) do
-      local d = DestinoPaso(p)
-      table.insert(filas, { hecha = Hecha(p.q), texto = i .. ". " .. p.n .. C.GRIS .. " (" .. p.nivel .. ")" .. C.FIN,
-        detalle = Hecha(p.q) and (C.VERDE .. L"hecha" .. C.FIN) or (Llevo(p.q) and (C.AMARILLO .. L"en tu diario: entrégala" .. C.FIN)) or
+      ayudaTitulo = b.n, ayudaTexto = b.jugadores .. L" jugadores · nivel " .. b.nivel .. "\n\n" .. NotaAcceso(b) .. (tienePasos and ("\n\n" .. (desplegada and L"Pulsa para ocultar sus misiones." or L"Pulsa para ver sus misiones.")) or "") })
+    for i, p in ipairs(desplegada and pasos or {}) do
+      local hecha, diario = Hecha(p.q), Llevo(p.q)
+      local d = DestinoPaso(p, diario)
+      local nombre = p.q == 98325 and L(p.n) or p.n
+      table.insert(filas, { hecha = hecha, texto = i .. ". " .. nombre .. C.GRIS .. " (" .. p.nivel .. ")" .. C.FIN,
+        detalle = hecha and (C.VERDE .. L"hecha" .. C.FIN) or (d and d.patrulla and d.n) or (diario and (C.AMARILLO .. L"En tu diario: comprueba los objetivos antes de entregarla." .. C.FIN)) or
           (d and (L"recógela en " .. (d.z or "?")) or L"empieza con un objeto o dentro de una mazmorra"),
-        destino = (not Hecha(p.q)) and d or nil, ayudaTitulo = p.n, ayudaTexto = d and d.n or nil })
+        destino = (not hecha) and d or nil, ayudaTitulo = nombre, ayudaTexto = d and d.n or nil })
     end
   end
   return filas, L"Bandas de nivel 60: dónde están y qué necesitas para entrar. Llevarme te lleva a la siguiente misión." .. "\n" .. L"El contenido de nivel alto aún sin confirmar se añadirá en próximas versiones."
@@ -122,7 +191,11 @@ function GL.CrearVistaBandas(padre)
   v.lista = GL.CrearLista(cuerpo)
   v.Refrescar = function()
     v.sub.Marcar(verEquipo and "equipo" or "bandas")
+    RefrescarBandas983 = v.Refrescar
+    bandaAbrir983 = bandaBuscada and tostring(bandaBuscada) or nil
+    if bandaAbrir983 then Abiertas983()[bandaAbrir983] = true end
     local filas, cab = Filas()
+    bandaAbrir983 = nil
     local desde = v.lista.desde or 0
     if bandaBuscada then
       for i, fila in ipairs(filas) do if fila.bandaClave == bandaBuscada then desde = i - 1; break end end

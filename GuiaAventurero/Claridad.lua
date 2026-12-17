@@ -38,7 +38,7 @@ end
 local function TextoMetros(yd)
   if not yd then return "" end
   local m = Metros(yd)
-  local t = (m >= 1000) and string.format(L"%.1f km", m / 1000) or (m .. " m")
+  local t = (m >= 1000) and GL.FormatoDecimal(string.format(L"%.1f km", m / 1000)) or (m .. " m")
   return ColorDistancia(m) .. t .. "|r"
 end
 GL.TextoMetros = TextoMetros
@@ -74,7 +74,8 @@ end
 ------------------------------------------------------------------------
 -- 34. Línea «Ahora» encima del texto del paso: qué hacer y a cuántos metros
 ------------------------------------------------------------------------
-local VERBOS_DESTINO = { Recoger = L"Recoge", Entregar = L"Entrega", Objetivo = L"Completa" }
+local VERBOS_DESTINO = { Recoger = "Recoge", Accept = "Recoge", Entregar = "Entrega", ["Turn in"] = "Entrega",
+  Objetivo = "Completa", Objective = "Completa" }
 local ahora
 
 local function TextoAhora(d)
@@ -82,8 +83,8 @@ local function TextoAhora(d)
   local accion, resto = string.match(n, "^([^:]+):%s*(.+)$")
   local verbo, que, quien
   if accion and VERBOS_DESTINO[accion] then
-    verbo = VERBOS_DESTINO[accion]
-    que, quien = string.match(resto, "^(.-)%s*%(([^()]+)%)$")
+    verbo = (accion == "Objetivo" or accion == "Objective") and (GL.ingles and "Complete" or "Completa") or L(VERBOS_DESTINO[accion])
+    que, quien = string.match(resto, "^(.*) %(([^()]+)%)$")
     que = que or resto
   elseif string.find(n, "^Vuelo") then
     verbo, que = L"Activa el", string.lower(string.sub(n, 1, 1)) .. string.sub(n, 2)
@@ -133,6 +134,7 @@ end
 -- 40. Cabecera en etiquetas: Niveles, Sección, ritmo y descansada, cada uno en su chip
 ------------------------------------------------------------------------
 local chips = {}
+GL._chipsRC2 = function() return chips end   -- pruebas
 local function Chip(i, padre)
   local c = chips[i]
   if not c then
@@ -161,6 +163,11 @@ function GL.PintarChips(ui, s, db, ritmo)
   table.insert(lista, { L"Niveles " .. tostring(s.min) .. "-" .. tostring(s.max), colNivel })
   local total = (GL.RUTA and GL.RUTA.secciones and #GL.RUTA.secciones) or 0
   table.insert(lista, { L"Sección " .. tostring(db.seccion) .. "/" .. total, { 0.8, 0.8, 0.86 } })
+  -- rc2 (Q21): el paso es opcional según la propia ruta (campo extra). Los de la ruta principal no llevan etiqueta.
+  local paso = GL.RUTA and GL.RUTA.secciones and GL.RUTA.secciones[db.seccion] and GL.RUTA.secciones[db.seccion].pasos[db.paso]
+  if type(paso) == "table" and paso.extra == true then
+    table.insert(lista, { L"Paso opcional", { 0.55, 0.75, 1 }, L"Paso opcional de la ruta: puedes saltarlo. Los pasos sin esta etiqueta son los de la ruta principal." })
+  end
   if type(ritmo) == "string" then
     local a, b = string.match(ritmo, "^(.-)%s+·%s+(.+)$")
     table.insert(lista, { a or ritmo, { 0.25, 0.85, 0.35 } })
@@ -173,6 +180,8 @@ function GL.PintarChips(ui, s, db, ritmo)
   for i, e in ipairs(lista) do
     local c = Chip(i, panel)
     c.t:SetText(e[1])
+    if e[3] and GL.Ayuda then GL.Ayuda(c, e[1], e[3]) else c.ayudaTitulo, c.ayudaTexto = nil, nil end   -- rc2 (Q21)
+    if c.EnableMouse then c:EnableMouse(e[3] and true or false) end
     local w = math.floor((Num(c.t:GetStringWidth()) or 50) + 10)
     if x + w > disponible then break end
     c:SetWidth(w)
@@ -232,9 +241,9 @@ end
 local VERBOS = { "habla", "recoge", "entrega", "acepta", "coge", "mata", "matar", "cruza", "sigue", "activa", "vuela",
   "compra", "vende", "aprende", "entra", "sube", "baja", "busca", "usa", "lee", "abre", "lleva", "toma",
   "entrena", "equipa", "pon", "haz", "viaja", "vuelve", "regresa", "ve", "vete", "despega", "camina", "corre",
-  "rodea", "salta", "espera", "consigue", L"reúne", "recolecta", "despeja", "limpia", "explora",
+  "rodea", "salta", "espera", "consigue", "reúne", "recolecta", "despeja", "limpia", "explora",
   "descubre", "investiga", "examina", "elimina", "derrota", "acaba", "completa", "termina", "deja", "guarda",
-  "repara", L"vacía", "fija", "coloca", "ignora" }
+  "repara", "vacía", "fija", "coloca", "ignora" }
 -- 9.3.5: los mismos verbos para la guía en inglés
 local VERBOS_EN = { "talk", "accept", "turn in", "kill", "take", "pick up", "gather", "collect", "cross", "follow",
   "activate", "fly", "buy", "sell", "learn", "enter", "go", "climb", "look for", "find", "use", "read", "open",
@@ -298,9 +307,16 @@ end
 
 local function Mayuscula(v) return string.upper(string.sub(v, 1, 1)) .. string.sub(v, 2) end
 
-local cacheResaltado = {}
+-- La caché pertenece al paso y al idioma actuales; no retiene todos los pasos visitados.
+local cacheResaltado, nResaltado = {}, 0
+local pasoResaltado, rutaResaltado, idiomaResaltado, destinosResaltado
 function GL.Resaltar(texto, p)
   if not Si("resaltarPaso") or type(texto) ~= "string" then return texto end
+  local wp = type(p) == "table" and p.wp or nil
+  if pasoResaltado ~= p or rutaResaltado ~= GL.RUTA or idiomaResaltado ~= GL.ingles or destinosResaltado ~= wp then
+    cacheResaltado, nResaltado = {}, 0
+    pasoResaltado, rutaResaltado, idiomaResaltado, destinosResaltado = p, GL.RUTA, GL.ingles, wp
+  end
   local clave = texto
   if cacheResaltado[clave] then return cacheResaltado[clave] end
   local frases = {}
@@ -322,7 +338,9 @@ function GL.Resaltar(texto, p)
   for _, v in ipairs(GL.ingles and VERBOS_EN or VERBOS) do
     r = FueraDeColor(r, function(t) return Pintar(Pintar(t, v, DORADO_ACCION), Mayuscula(v), DORADO_ACCION) end)
   end
-  cacheResaltado[clave] = r
+  -- También limita variantes dinámicas del texto del mismo paso.
+  if nResaltado >= 8 then cacheResaltado, nResaltado = {}, 0 end
+  cacheResaltado[clave], nResaltado = r, nResaltado + 1
   return r
 end
 

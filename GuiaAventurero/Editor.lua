@@ -5,8 +5,8 @@
 --    tu posición, con la misión y la acción si las pones: así el paso avanza solo como los de la guía).
 --  · Subir, Bajar y Borrar ordenan los pasos.
 --  · Compartir da un código (GLR1:...) para pegarlo en el chat o a un amigo; Importar lee uno.
---  · «Usar esta ruta» la pone en lugar de la de tu clase (con /reload); «Volver a la guía» te devuelve a tu
---    sitio de la ruta normal. La ruta propia usa los talentos, hechizos y profesiones de la de tu clase.
+--  · «Usar esta ruta» la pone en lugar de la de tu facción (con /reload); «Volver a la guía» te devuelve a tu
+--    sitio de la ruta normal. La ruta propia usa los talentos, hechizos y profesiones de tu personaje.
 -- Las rutas se guardan para toda la cuenta (GuiaAventureroCuenta.rutasPropias). El código no se ejecuta: se lee con el
 -- lector de Traspaso.lua, que solo entiende números, textos, sí/no y tablas.
 -- Creado por JKRiveroF.
@@ -91,32 +91,16 @@ end
 ------------------------------------------------------------------------
 -- Las rutas propias como rutas de la guía (se apuntan al cargar el addon, antes de elegir la ruta)
 ------------------------------------------------------------------------
-local function RutaDeLaClase()
-  local _, clase = UnitClass("player")
-  local raza = GL.Raza and GL.Raza()
-  local faccion = UnitFactionGroup and UnitFactionGroup("player")
-  local deLaClase
-  for _, r in ipairs(GuiaAventurero_Rutas or {}) do
-    if not r.propia and r.clase == clase and (not r.faccion or not faccion or r.faccion == faccion) then
-      for _, z in ipairs(r.razas or {}) do if z == raza then return r end end
-      deLaClase = deLaClase or r
-    end
-  end
-  return deLaClase
-end
-
 local function Registrar()
   GuiaAventurero_Rutas = GuiaAventurero_Rutas or {}
   for id, guardada in pairs(Cuenta()) do
     local r = Limpia(guardada)
     if r and #r.pasos > 0 then
       local R = { id = id, nombre = r.nombre .. L" (propia)", propia = true, clase = "-", instructor = L"instructor de clase" }
+      -- Los pasos propios ya están limpios; validar sin cargar los datos de clase.
+      R.secciones = { { titulo = r.nombre, min = 1, max = 61, pasos = r.pasos } }
       R.cargar = function(R)
-        local base = RutaDeLaClase()
-        if base and base.cargar then pcall(base.cargar, base) end
-        for k, v in pairs(base or {}) do if R[k] == nil and k ~= "cargar" and k ~= "secciones" then R[k] = v end end
-        R.talentos = R.talentos or {}
-        R.profesiones = R.profesiones or { { nombre = L"Primeros auxilios", skill = 129, icono = "Interface\\Icons\\Spell_Holy_SealOfSacrifice", intro = "", pasos = { { d = 1, h = 300, t = "" } } } }
+        GL.CargarPerfil(R)
         local pasos = {}
         for _, p in ipairs(r.pasos) do table.insert(pasos, { t = p.t, wp = p.wp }) end
         R.secciones = { { titulo = r.nombre, min = 1, max = 61, pasos = pasos } }
@@ -126,14 +110,8 @@ local function Registrar()
   end
 end
 
-local ev = CreateFrame("Frame")
-GL.Evento(ev, "ADDON_LOADED")
-ev:SetScript("OnEvent", function(self, _, nombre)
-  if nombre ~= nombreAddon and nombre ~= "GuiaAventurero" then return end
-  self:UnregisterEvent("ADDON_LOADED")
-  local ok, err = pcall(Registrar)
-  if not ok then table.insert(GL.erroresCarga, L"rutas propias: " .. tostring(err)) end
-end)
+-- Registrar después de recuperar los datos antiguos y preparar el idioma.
+GL.RegistrarRutasPropiasR13 = Registrar
 
 local function Usar(r)
   local db = DB()
@@ -146,9 +124,9 @@ local function VolverALaGuia()
   local db = DB()
   db.rutaElegida = nil
   local p = db.posNormal
-  if type(p) == "table" and p.ruta then db.ruta, db.seccion, db.paso, db.destino = p.ruta, p.seccion, p.paso, 1 end
+  if type(p) == "table" and p.ruta then db.ruta, db.seccion, db.paso, db.destino = p.ruta, p.seccion, p.paso, 1; db.destinoR36=nil end
   db.posNormal = nil
-  Msg(L"vuelves a la ruta de tu clase donde la dejaste. Escribe /reload para cargarla.")
+  Msg(L"vuelves a la ruta de tu facción donde la dejaste. Escribe /reload para cargarla.")
 end
 
 ------------------------------------------------------------------------
@@ -231,7 +209,7 @@ local function VentanaCodigo(modo)
     end, nil, 22, "accion")
     f.aceptar:SetWidth(100)
     f.aceptar:SetPoint("RIGHT", f.cerrar, "LEFT", -6, 0)
-    if UISpecialFrames then table.insert(UISpecialFrames, "GuiaAventureroCodigoRuta") end
+    if UISpecialFrames then GL.RegistrarCierreEscapeR13("GuiaAventureroCodigoRuta") end
     ui.codigo = f
   end
   local f = ui.codigo
@@ -264,7 +242,7 @@ local function Crear()
   GL.Caja(ven, GL.COLOR.fondo, GL.COLOR.borde)
   if GL.Sombra then GL.Sombra(ven) end
   if GL.Acento then GL.Acento(ven, 2) end
-  if UISpecialFrames then table.insert(UISpecialFrames, "GuiaAventureroEditor") end
+  if UISpecialFrames then GL.RegistrarCierreEscapeR13("GuiaAventureroEditor") end
   ui.titulo = GL.Texto(ven, "GameFontNormalLarge")
   ui.titulo:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -12)
   ui.titulo:SetText(C.BLANCO .. L"Editor de rutas" .. C.FIN)

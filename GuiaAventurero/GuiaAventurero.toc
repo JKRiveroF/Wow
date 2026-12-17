@@ -2,11 +2,11 @@
 ## Title: Adventurer's Guide |cff69ccf0(1-60)|r
 ## Title-esES: Guía del Aventurero |cff69ccf0(1-60)|r
 ## Title-esMX: Guía del Aventurero |cff69ccf0(1-60)|r
-## Notes: Adventurer's Guide for WoW Forever, in English and Spanish: leveling routes 1-60 for 47 class and race routes with an arrow and map marks, talents that place themselves, dungeons and raids with bosses and loot, gold (savings, farming and professions, also Cooking and Fishing), fishing mode, flight paths and group help. Created by JKRiveroF. /ga
-## Notes-esES: Guía del Aventurero para WoW Forever, en español e inglés: rutas de leveo 1-60 para 47 combinaciones de clase y raza con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), modo pesca, vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
-## Notes-esMX: Guía del Aventurero para WoW Forever, en español e inglés: rutas de leveo 1-60 para 47 combinaciones de clase y raza con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), modo pesca, vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
+## Notes: Adventurer's Guide for WoW Forever, in English and Spanish: two faction leveling routes from 1 to 60 with an arrow and map marks, talents that place themselves, dungeons and raids with bosses and loot, gold (savings, farming and professions, also Cooking and Fishing), flight paths and group help. Created by JKRiveroF. /ga
+## Notes-esES: Guía del Aventurero para WoW Forever, en español e inglés: dos rutas de leveo 1-60 por facción con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
+## Notes-esMX: Guía del Aventurero para WoW Forever, en español e inglés: dos rutas de leveo 1-60 por facción con flecha y marcas en el mapa, talentos que se ponen solos, mazmorras y bandas con jefes y botín, oro (ahorro, farmeo y profesiones, también Cocina y Pesca), vuelos y ayuda en grupo. Creado por JKRiveroF. /ga
 ## Author: JKRiveroF
-## Version: 9.7.9
+## Version: 10.1.0
 ## Category: Quests
 ## X-License: GPL-3.0
 ## IconTexture: Interface\Icons\INV_Misc_Map_01
@@ -28,61 +28,39 @@ Idioma\enUS_975_profesiones.lua
 Idioma\enUS_976.lua
 Idioma\enUS_976_mapa.lua
 Idioma\enUS_9771.lua
-Rutas\GnomoMago.lua
-Rutas\EnanoChaman.lua
-Rutas\EnanoGnomoGuerrero.lua
-Rutas\EnanoPaladin.lua
-Rutas\EnanoGnomoSacerdote.lua
-Rutas\EnanoCazador.lua
-Rutas\EnanoGnomoPicaro.lua
-Rutas\GnomoBrujo.lua
-Rutas\HumanoGuerrero.lua
-Rutas\HumanoPaladin.lua
-Rutas\HumanoPicaro.lua
-Rutas\HumanoBrujo.lua
-Rutas\HumanoMago.lua
-Rutas\HumanoSacerdote.lua
-Rutas\HumanoCazador.lua
-Rutas\ElfoCazador.lua
-Rutas\ElfoDruida.lua
-Rutas\ElfoGuerrero.lua
-Rutas\ElfoPicaro.lua
-Rutas\ElfoSacerdote.lua
-Rutas\OrcoTrolGuerrero.lua
-Rutas\OrcoTrolCazador.lua
-Rutas\OrcoTrolPicaro.lua
-Rutas\OrcoTrolChaman.lua
-Rutas\OrcoTrolBrujo.lua
-Rutas\OrcoTrolMago.lua
-Rutas\TrolSacerdote.lua
-Rutas\TaurenGuerrero.lua
-Rutas\TaurenCazador.lua
-Rutas\TaurenChaman.lua
-Rutas\TaurenDruida.lua
-Rutas\NoMuertoGuerrero.lua
-Rutas\NoMuertoPicaro.lua
-Rutas\NoMuertoMago.lua
-Rutas\NoMuertoSacerdote.lua
-Rutas\NoMuertoBrujo.lua
-Rutas\NoMuertoPaladin.lua
-Rutas\SkyborneGuerrero.lua
-Rutas\SkyborneCazador.lua
-Rutas\SkybornePicaro.lua
-Rutas\SkyborneChaman.lua
-Rutas\SkyborneDruida.lua
-Rutas\SkyborneAGuerrero.lua
-Rutas\SkyborneACazador.lua
-Rutas\SkyborneAPicaro.lua
-Rutas\SkyborneAMago.lua
-Rutas\SkyborneADruida.lua
+Idioma\enUS_9794.lua
+Idioma\enUS_9797.lua
+Idioma\enUS_9798.lua
+Idioma\enUS_982.lua
+Idioma\enUS_983.lua
+Idioma\enUS_985.lua
+Idioma\enUS_1001.lua
+Personaje\DRUID.lua
+Personaje\HUNTER.lua
+Personaje\MAGE.lua
+Personaje\PALADIN.lua
+Personaje\PRIEST.lua
+Personaje\ROGUE.lua
+Personaje\SHAMAN.lua
+Personaje\WARLOCK.lua
+Personaje\WARRIOR.lua
+RequisitosRuta.lua
+ApoyoXP.lua
+IndiceAnterior.lua
+RutasFaccion.lua
+Rutas\Alianza.lua
+Rutas\Horda.lua
 Encadenadas.lua
 GuiaAventurero.lua
+CalidadVida1010.lua
+PlanLeveo.lua
 Opciones.lua
 Exploracion.lua
 Equipo.lua
 RecompensasRuta.lua
 DatosWowhead.lua
 PlanProfesiones975.lua
+MaterialesRutaR3.lua
 Botin.lua
 Reputacion.lua
 Mazmorras.lua
@@ -138,6 +116,10 @@ Reserva.lua
 Vista.lua
 ObjetoMision.lua
 AyudaComandos.lua
+Incidencias\Idioma_enUS.lua
+Incidencias\Nucleo.lua
+Incidencias\Proveedores.lua
+Incidencias\Formulario.lua
 Tiempos.lua
 Objetivo.lua
 Resumen.lua
@@ -159,3 +141,40 @@ Revision976.lua
 
 Revision976B.lua
 Revision976C.lua
+
+# 10.1.0: contenido de nivel 60 (módulos aislados)
+Nivel60\Idioma_enUS.lua
+Nivel60\Estado.lua
+Nivel60\Objetivos.lua
+Nivel60\Ventanas.lua
+Nivel60\Personaje.lua
+Nivel60\DatosEquipo60.lua
+Nivel60\Comparador60.lua
+Nivel60\Bloqueos60.lua
+Nivel60\Visitas60.lua
+Nivel60\Mazmorras60.lua
+Nivel60\Accesos60.lua
+Nivel60\Profesiones60.lua
+Nivel60\PlanProfesiones60.lua
+Nivel60\Reputacion60.lua
+Nivel60\PlanReputacion60.lua
+Nivel60\Oro60.lua
+Nivel60\Exploracion60.lua
+Nivel60\Proteccion60.lua
+Nivel60\EquipoModalidad.lua
+
+# Cierre funcional equipo 10.1.0; proveedor v1, sin cambios de interfaz
+Nivel60\MotorEquipo\Elegibilidad60.lua
+Nivel60\MotorEquipo\AdaptadorEquipo60.lua
+Nivel60\MotorEquipo\Valoracion60.lua
+Nivel60\MotorEquipo\Conjuntos60.lua
+Nivel60\MotorEquipo\Efectos60.lua
+Nivel60\MotorEquipo\ContextoLimites60.lua
+Nivel60\MotorEquipo\ObtencionEquipo60.lua
+Nivel60\MotorEquipo\CoberturaEfectos60.lua
+Nivel60\MotorEquipo\ProveedorEvidencias60.lua
+Nivel60\MotorEquipo\NombreEquipo60.lua
+Nivel60\MotorEquipo\IndiceInvestigacion60.lua
+Nivel60\MotorEquipo\CatalogoAcreditado60.lua
+Nivel60\MotorEquipo\CoordinadorEquipo60.lua
+Nivel60\MotorEquipo\MotorEquipo60.lua

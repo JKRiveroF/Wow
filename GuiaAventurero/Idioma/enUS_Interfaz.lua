@@ -2,6 +2,23 @@
 local _, GL = ...
 if type(GL) ~= "table" or not GL.AnadirIngles then return end
 GL.AnadirIngles({
+  ["LIBRANZA"] = "WRIT",
+  ["Producto solicitado"] = "Requested item",
+  ["Documento"] = "Document",
+  ["Sangre y truenos"] = "Blood and Thunder",
+  ["Patrulla de Rexxar entre Feralas, Desolace y Sierra Espolón. El punto es orientativo."] = "Rexxar patrols between Feralas, Desolace and Stonetalon Mountains. The waypoint is approximate.",
+  ["un escudo elemental"] = "an elemental shield",
+  ["Mano principal"] = "Main hand",
+  ["Mano secundaria"] = "Off hand",
+  ["Veneno"] = "Poison",
+  ["Imbuición de arma"] = "Weapon imbue",
+  ["Sin confirmar"] = "Unconfirmed",
+  ["Sugerencia de grupo"] = "Group suggestion",
+  ["Tótem de fuego"] = "Fire Totem",
+  ["Tótem de tierra"] = "Earth Totem",
+  ["Tótem de agua"] = "Water Totem",
+  ["Tótem de aire"] = "Air Totem",
+
   ["AJUSTES"] = "SETTINGS",
   ["MISIONES"] = "QUESTS",
   ["Tienes x/y: existencias (bolsas y banco) y materiales estimados para el tramo restante. Compra en tandas; no todas las fabricaciones dan habilidad."] = "Have x/y: stock (bags and bank) and estimated materials for the remaining skill range. Buy in batches; not every craft grants a skill point.",
@@ -39,6 +56,7 @@ GL.AnadirIngles({
   ["  siguiente"] = "  next",
   ["  también: "] = "  also: ",
   ["  te falta"] = "  still needed",
+  ["  sin confirmar"] = "  unconfirmed",
   ["  ¡NO COINCIDEN: puede haber archivos de versiones distintas!"] = "  THEY DON'T MATCH: there may be files from different versions!",
   ["  ·  Descansada "] = "  ·  Rested ",
   ["  ·  Fiable: "] = "  ·  Reliable: ",
@@ -251,6 +269,7 @@ GL.AnadirIngles({
   [" zonas para tu tramo)"] = " zones for your stretch)",
   [" |cff69ccf0GRUPO"] = " |cff69ccf0GROUP",
   [" |cffa335eeMAZMORRA|r"] = " |cffa335eeDUNGEON|r",
+  [" |cffa335eeBANDA|r"] = " |cffa335eeRAID|r",
   [" |cffc7c7c7p|r"] = " |cffc7c7c7s|r",
   [" |cffeda55fc|r"] = " |cffeda55fc|r",
   [" |cffff8040ÉLITE|r"] = " |cffff8040ELITE|r",
@@ -410,6 +429,7 @@ GL.AnadirIngles({
   ["Acechapolvo"] = "Duskstalker",
   ["Acechar: sigilo; el primer golpe hace más daño"] = "Prowl: stealth; the first hit does extra damage",
   ["Aceptar"] = "Accept",
+  ["En las rutas de facción del 1 al 59, recoge y entrega siempre a mano. En el resto, Mayús permite hacerlo a mano."] = "Always accept and turn in quests manually on faction routes at levels 1 through 59. Elsewhere, hold Shift for manual interaction.",
   ["Aceptar y entregar las misiones de la guía"] = "Accept and turn in the guide's quests",
   ["Activa el"] = "Activate the",
   ["Activa: "] = "Active: ",
@@ -475,6 +495,7 @@ GL.AnadirIngles({
   ["Antiguo Shen'dralar, dentro (Oeste)"] = "Shen'dralar Ancient, inside (West)",
   ["Antiguos secretos Gurubashi"] = "Ancient Gurubashi Secrets",
   ["Apaga todos los automatismos de este personaje. Luego enciendes los que quieras."] = "Turns off all automations for this character. Then you turn on the ones you want.",
+  ["Apaga los automatismos de esta lista. Los de Ajustes se configuran por separado."] = "Turns off the automations in this list. Those in Settings are configured separately.",
   ["Apagado"] = "Off",
   ["Apagar todos"] = "Turn all off",
   ["Aparejez, en Tierras Inhóspitas"] = "Rigglefuzz, in the Badlands",
@@ -1088,7 +1109,7 @@ GL.AnadirIngles({
   ["El encantamiento del provocador"] = "The Instigator's Enchantment",
   ["El escrito del Crepúsculo"] = "The Twilight Writing",
   ["El fragmento brillante"] = "The Glowing Shard",
-  ["El gran Ezra Grimm"] = "The Great Fras Siabi",
+  ["El gran Ezra Grimm"] = "The Great Ezra Grimm",
   ["El juego aún no muestra ninguna reputación."] = "The game does not show any reputation yet.",
   ["El juego no da la posición de los jefes en esta planta."] = "The game does not give the bosses' position on this floor.",
   ["El legado de los Hierro Negro"] = "Dark Iron Legacy",
@@ -1192,6 +1213,7 @@ GL.AnadirIngles({
   ["Entrenadores"] = "Trainers",
   ["Entrenadores de armas, vendedores, raros, misiones de bolsa y posadas, del más cercano al más lejano. Clic en uno: Seguir."] = "Weapon masters, vendors, rares, bag quests and inns, from nearest to farthest. Click one: Follow.",
   ["Enviar mi paso ahora"] = "Send my step now",
+  ["Buscando mejoras de equipo…"] = "Looking for gear upgrades…",
   ["Equipo"] = "Gear",
   ["Equipo a punto de romperse"] = "Gear about to break",
   ["Equipo con muñeco"] = "Gear with paper doll",
@@ -1387,7 +1409,7 @@ GL.AnadirIngles({
   ["Gnolls Zarpaleña"] = "Woodpaw gnolls",
   ["Gnomo"] = "Gnome",
   ["Golpes cuerpo a cuerpo muy fuertes"] = "Very strong melee hits",
-  ["Gopleamasa 9-60"] = "Smasher 9-60",
+  ["Gopleamasa 9-60"] = "Crowd Pummeler 9-60",
   ["Gorila"] = "Gorilla",
   ["Gorila Cieloleno"] = "Skymane Gorilla",
   ["Gorila Velo de Bruma"] = "Mistvale Gorilla",
@@ -1919,6 +1941,11 @@ GL.AnadirIngles({
   ["Mebok Mizzyrix, en Trinquete"] = "Mebok Mizzyrix, in Ratchet",
   ["Meilosh, en el Bastión Fauces de Madera (Frondavil 65.7, 2.8)"] = "Meilosh, at Timbermaw Hold (Felwood 65.7, 2.8)",
   ["Mejor a tu nivel "] = "Best at your level ",
+  ["Anillos"] = "Rings", ["Abalorios"] = "Trinkets", ["Cargando datos…"] = "Loading data…", ["Sin mejora encontrada"] = "No upgrade found", ["Sin objetivo disponible"] = "No target available",   -- 10.1.0 plan60
+  ["Revisando botín y recompensas…"] = "Checking loot and rewards…", ["Nada mejor en mazmorras ni misiones"] = "Nothing better in dungeons or quests", ["Nada a tu alcance ahora mismo"] = "Nothing within reach right now",   -- 10.1.0 plan60
+  ["La guía aún está revisando el botín y las recompensas a tu alcance."] = "The guide is still checking the loot and rewards within your reach.",
+  ["Hay anillos o abalorios a tu alcance en mazmorras o misiones, pero ninguno mejora lo que llevas según la guía."] = "There are rings or trinkets within your reach in dungeons or quests, but none improves what you wear according to the guide.",
+  ["No hay anillos ni abalorios a tu alcance en el botín de mazmorras ni en las recompensas de tu ruta."] = "There are no rings or trinkets within your reach in dungeon loot or your route's quest rewards.",
   ["Mejor ir en grupo. "] = "Better go in a group. ",
   ["Mejora cerca: "] = "Upgrade nearby: ",
   ["Mekigeniero Termochufe"] = "Mekgineer Thermaplugg",
@@ -2084,7 +2111,7 @@ GL.AnadirIngles({
   ["No te llega para todo: se aprende en orden lo que puedas pagar."] = "You can't afford everything: it learns in order what you can pay for.",
   ["No te llega para todo: se compra en orden hasta donde llegue."] = "You can't afford everything: it buys in order as far as it can.",
   ["No te queda "] = "You have no ",
-  ["No tienes esta profesión."] = "You don't have this profession.",
+  ["No tienes esta profesión."] = "You do not have this profession.",
   ["No tienes ninguna mascota fuera."] = "You have no pet out.",
   ["No tienes ningún demonio fuera."] = "You have no demon out.",
   ["No volver a mostrar"] = "Don't show again",
@@ -2788,6 +2815,8 @@ GL.AnadirIngles({
   ["Trepazoso"] = "Creepthess",
   ["Tres alas: Este, Oeste y Norte."] = "Three wings: East, West and North.",
   ["Trinquete"] = "Ratchet",
+  ["Puerto Bonvapor"] = "Steamwheedle Port",
+  ["Puerto Polvofusil"] = "Powderfuse Port",
   ["Troggs Cripta Pétrea y coyotes"] = "Stonevault troggs and coyotes",
   ["Troggs Rompepiedras"] = "Rockjaw troggs",
   ["Troggs de la cantera de Gol'Bolar"] = "Troggs of the Gol'Bolar Quarry",
@@ -3049,6 +3078,8 @@ GL.AnadirIngles({
   ["aprender solo lo recomendado en el instructor: desactivado (usa el botón del panel)."] = "learn only the recommended at the trainer: off (use the panel button).",
   ["aprendo en el instructor de profesión: "] = "learning at the profession trainer: ",
   ["aprendo en el instructor: "] = "learning at the trainer: ",
+  ["solicito aprender en el instructor: "] = "requesting training at the trainer: ",
+  ["solicito aprender en el instructor de profesión: "] = "requesting training at the profession trainer: ",
   ["apunta el paso que no avanza"] = "notes the step that does not advance",
   ["atascado [nota | ver | borrar]"] = "atascado [nota | ver | borrar]",
   ["automático (el del juego)"] = "automatic (the game's)",
@@ -3452,6 +3483,7 @@ GL.AnadirIngles({
   ["versión "] = "version ",
   [". /ga novedades para ver lo nuevo de cada versión."] = ". /ga novedades to see what's new in each version.",
   -- 9.5: modo pesca
+  ["Modo pesca: armas pendientes de restaurar. Se reintentará al salir de combate o al volver a entrar."] = "Fishing mode: weapon restoration pending. Will retry when combat ends or on next login.",
   ["Modo pesca: el juego no deja cambiar de arma ahora. Te las pongo al salir de combate."] = "Fishing mode: the game won't let you change weapons now. I'll put them back on when you leave combat.",
   ["Clic cuando pique"] = "Click when it bites",
   ["Lanzar otra vez"] = "Cast again",
@@ -3534,6 +3566,8 @@ GL.AnadirIngles({
   ["Luego: "] = "Then: ",
   ["Misión"] = "Quest",
   ["Nada que hacer: se entrega al momento"] = "Nothing to do: turn it in right away",
+  ["Objetivos listos para entregar"] = "Objectives ready for turn-in",
+  ["Consulta y completa los objetivos en el diario de misiones"] = "Check and complete the objectives in your quest log",
   ["Objetivos"] = "Objectives",
   ["Pasa al paso siguiente aunque este no esté hecho."] = "Moves on to the next step even if this one is not done.",
   ["Recoger la misión"] = "Pick up the quest",
@@ -3604,6 +3638,7 @@ GL.AnadirIngles({
   ["Dónde estás"] = "Where you are",
   ["Ver misiones"] = "See quests",
   ["Vuelos que te faltan"] = "Flight paths you are missing",
+  ["Vuelos sin confirmar"] = "Unconfirmed flight paths",
   ["El más cercano: "] = "The closest: ",
   ["Vuelo en tu zona: "] = "Flight point in your zone: ",
   ["Tienes los puntos de vuelo cercanos de tu ruta."] = "You have the nearby flight paths of your route.",
@@ -3658,7 +3693,7 @@ GL.AnadirIngles({
   ["Profesión"] = "Profession",
   ["Mazmorra"] = "Dungeon",
   ["Misión"] = "Quest",
-  ["Destino"] = "Waypoint",
+  ["Destino"] = "Destination",
   ["No hay coincidencias en la ruta, profesiones y mazmorras cargadas."] = "No matches in the active route, professions, or loaded dungeons.",
   ["DIAGNÓSTICO BÁSICO"] = "BASIC DIAGNOSTICS",
   ["Memoria Lua aproximada (KB): "] = "Approximate Lua memory (KB): ",
@@ -3810,3 +3845,44 @@ GL.AnadirIngles({
 GL.AnadirIngles({ ["estado de misión sin confirmar"] = "quest status unconfirmed" })
 
 GL.AnadirIngles({ ["Uso: /ga idioma es|en|auto"] = "Usage: /ga idioma es|en|auto" })
+
+GL.AnadirIngles({ ["un sello"] = "a seal", ["Forma de combate sugerida"] = "Suggested combat form" })
+
+GL.AnadirIngles({ ["Atenuar o amplificar magia (según encuentro)"] = "Dampen or amplify magic (encounter dependent)", ["Resguardo de miedo (elige el objetivo adecuado)"] = "Fear Ward (choose an appropriate target)", ["Uso situacional, no obligatorio"] = "Situational use, not required", ["Actitud de combate sugerida"] = "Suggested combat stance" })
+
+GL.AnadirIngles({ ["Cobertura observada (depende del alcance)"] = "Observed coverage (range dependent)", ["Efecto de tu demonio (comprueba alcance y autocast)"] = "Your demon effect (check range and autocast)", ["Sacrificio demoníaco (según demonio y estrategia)"] = "Demonic Sacrifice (depending on demon and strategy)" })
+
+GL.AnadirIngles({ ["Última lectura válida; estado actual sin confirmar"]="Last valid reading; current state unconfirmed", ["Segundos restantes"]="Seconds remaining", ["Aplicaciones"]="Applications", ["Otros avisos"]="Other reminders" })
+
+GL.AnadirIngles({ ["Encantamiento temporal sin identificar"]="Unidentified temporary enchant", ["Segundos en la última lectura"]="Seconds at last reading", ["Cargas"]="Charges" })
+
+-- A12: bienvenida y preferencias por personaje.
+GL.AnadirIngles({
+  ["Activa o desactiva cada automatismo por separado. Los cambios se guardan en este personaje. La compra de hechizos y recetas y la venta de objetos requieren tu elección. Mayús permite hacerlo a mano al hablar con un PNJ. Puedes cambiarlo en Ajustes › Automatismos."] = "Turn each automation on or off separately. Changes are saved for this character. Buying spells and recipes and selling items require your choice. Hold Shift when talking to an NPC to do it manually. You can change this under Settings › Automation.",
+  ["No volver a mostrarlo en este personaje"] = "Do not show again for this character",
+  ["Mostrar el tutorial al conectar (este personaje)"] = "Show the tutorial at login (this character)",
+  ["Quita la marca para no verlo más con este personaje. Con /ga tutorial se puede ver igual."] = "Uncheck to hide it for this character. You can still open it with /ga tutorial.",
+})
+
+-- QA-10 a QA-13
+GL.AnadirIngles({
+  ["Solo paso"] = "Current step",
+  ["Vista normal"] = "Normal view",
+  ["Solo paso actual"] = "Current step only",
+  ["Muestra únicamente el paso actual y su progreso. Pulsa de nuevo para volver a la vista normal."] = "Shows only the current step and its progress. Click again to return to the normal view.",
+  ["Paso sin destinos"] = "Step without destinations",
+  ["Destinos resueltos del paso"] = "Resolved destinations in this step",
+  ["Sin comprobar: "] = "Unverified: ",
+  ["No equivale a misiones entregadas."] = "Not equivalent to quests turned in.",
+  ["Tu cadáver"] = "Your corpse",
+  ["Navegación en pausa: posición del cadáver no disponible."] = "Navigation paused: corpse position unavailable.",
+  ["No se puede calcular el camino al cadáver."] = "Cannot calculate the way to your corpse.",
+  ["Cerca de tu cadáver"] = "Near your corpse",
+  [" muertes en 10 min en este paso: ¿dejarlo para luego y continuar con el siguiente?"] = " deaths in 10 min on this step: postpone it and continue to the next?",
+  [": ¿volver a la de tu nivel ("] = ": return to the section for your level (",
+  ["¿Cambiar de paso tras morir?"] = "Change step after dying?",
+  ["Cambiar de paso"] = "Change step",
+  ["Seguir aquí"] = "Stay here",
+  ["La guía esperará a que elijas."] = "The guide will wait for your decision.",
+  ["Si mueres 3 veces en menos de 10 min en el mismo paso, siempre se pregunta antes de cambiar. Para los demás recálculos: Sola, Preguntar o No. No desactiva todos los recálculos."] = "If you die 3 times in under 10 minutes on the same step, the guide always asks before changing. For other recalculations: Auto, Ask or No. No disables all recalculations.",
+})

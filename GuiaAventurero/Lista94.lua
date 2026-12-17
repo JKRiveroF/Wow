@@ -50,13 +50,13 @@ function GL.CrearLista(padre, arriba)
       local d = self:GetParent().dato
       if d and d.accion then d.accion(d) elseif d then Seguir(d.destino) end
     end, nil, 18, "accion")
-    f.boton:SetWidth(76)
+    f.boton:SetWidth(66)   -- 10.0.1: 76 -> 66 (Llevarme, Entrada, Siguiente y Take me caben)
     f.boton:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
     f.boton2 = GL.CrearBoton(f, L"Mapa", function(self)   -- segundo botón opcional (boton2, accion2)
       local d = self:GetParent().dato
       if d and d.accion2 then d.accion2(d) end
     end, nil, 18)
-    f.boton2:SetWidth(56)
+    f.boton2:SetWidth(46)   -- 10.0.1: 56 -> 46 (Mapa, Botín, Map, Loot)
     f.boton2.texto:SetJustifyH("CENTER")
     f.boton2:SetPoint("RIGHT", f.boton, "LEFT", -4, 0)
     f.texto = GL.Texto(f, "GameFontHighlightSmall")
@@ -125,8 +125,14 @@ function GL.CrearLista(padre, arriba)
       if etiqueta then f.boton.texto:SetText(etiqueta); f.boton:Show() else f.boton:Hide() end
       if d.boton2 then f.boton2.texto:SetText(d.boton2); f.boton2:Show() else f.boton2:Hide() end
       local ancla = d.boton2 and f.boton2 or f.boton
-      f.texto:SetPoint("RIGHT", ancla, "LEFT", -4, 0)
-      f.detalle:SetPoint("RIGHT", ancla, "LEFT", -4, 0)
+      -- 10.0.1 (C3): sin botones, el texto usa todo el ancho de la fila (antes se cortaba ante un botón oculto)
+      if etiqueta or d.boton2 then
+        f.texto:SetPoint("RIGHT", ancla, "LEFT", -4, 0)
+        f.detalle:SetPoint("RIGHT", ancla, "LEFT", -4, 0)
+      else
+        f.texto:SetPoint("RIGHT", f, "RIGHT", -2, 0)
+        f.detalle:SetPoint("RIGHT", f, "RIGHT", -2, 0)
+      end
       f.ayudaTitulo, f.ayudaTexto = d.ayudaTitulo, d.ayudaTexto
       f:Show()
     end
@@ -140,8 +146,13 @@ function GL.CrearLista(padre, arriba)
     end
   end
 
-  function lista:Poner(datos, cabecera, vacio)
-    if datos ~= self.datos then self.desde = 0 end
+  -- 9.8.3 (Quini: la lista de Clase volvía arriba cada poco): el refresco periódico arma una tabla nueva cada vez y
+  -- eso ponía el desplazamiento a 0. Ahora solo se vuelve arriba si cambia la lista de verdad: otra clave (si quien
+  -- llama la da) o otra cabecera (sin contar los números, que cambian solos). Pintar ya recorta lo que no cabe.
+  function lista:Poner(datos, cabecera, vacio, clave)
+    local firma = clave ~= nil and ("c:" .. tostring(clave)) or ("t:" .. string.gsub(tostring(cabecera or ""), "%d", ""))
+    if firma ~= self.firma then self.desde = 0 end
+    self.firma = firma
     self.datos, self.cabecera, self.vacio = datos or {}, cabecera, vacio
     self:Pintar()
   end
@@ -240,7 +251,7 @@ function GL.VentanaLista(clave, titulo, ancho, alto)
     self.cuerpo:SetPoint("TOPLEFT", self, "TOPLEFT", 12, si and -60 or -34)
     self.cuerpo:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -12, 10)
   end
-  if UISpecialFrames then table.insert(UISpecialFrames, v:GetName()) end
+  if UISpecialFrames then GL.RegistrarCierreEscapeR13(v:GetName()) end
   v:Hide()
   ventanas[clave] = v
   return v

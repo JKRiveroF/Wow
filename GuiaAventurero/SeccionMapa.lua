@@ -94,7 +94,7 @@ local function Dibujar()
   local escala = (lienzo.GetScale and lienzo:GetScale()) or 1
   if not escala or escala <= 0 then escala = 1 end
   local ac = GL.COLOR.acento
-  local cuenta = type(GuiaAventureroCuenta) == "table" and type(GuiaAventureroCuenta.pasos9) == "table" and GuiaAventureroCuenta.pasos9[GL.RUTA.id] or {}
+  local cuenta = GL.TiemposCuentaRuta and GL.TiemposCuentaRuta() or {}
   -- un punto por paso: su primer destino en este mapa
   local lista = {}
   for i, p in ipairs(sec.pasos) do

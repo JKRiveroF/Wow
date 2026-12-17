@@ -21,7 +21,10 @@ local function PonerPerfil(tipo)
   -- Mantener todas las acciones potencialmente destructivas desactivadas incluso en Veterano.
   db.guiaClara = m.guiaClara
   db.estiloRuta = m.estiloRuta
-  for _, k in ipairs(AUTO) do db[k] = m.automaticos end
+  for _, k in ipairs(AUTO) do
+    db[k] = m.automaticos and k ~= "autoVender"
+    if GL.NotificarAutomatismo then GL.NotificarAutomatismo(k, db[k]) end
+  end
   db.autoVender = false
   db.perfil97 = tipo
   if GL.Refrescar then GL.Refrescar() end
@@ -86,20 +89,36 @@ local function TextoComprobacion()
 end
 GL.TextoComprobacion97 = TextoComprobacion
 -- nil significa que ninguna API pudo determinar el estado; no equivale a descargado.
-local function QuestieEstado()
-  local function consultar(fn)
-    if type(fn) ~= "function" then return nil end
-    local ok, activo = pcall(fn, "Questie")
-    if not ok then return nil end
-    if issecretvalue then
-      local comprobado, secreto = pcall(issecretvalue, activo)
-      if not comprobado or secreto then return nil end
-    end
-    if activo == true or activo == 1 then return true end
-    if activo == false or activo == 0 then return false end
-    return nil
+-- L35: el evento ADDON_LOADED confirma la carga para esta sesión de interfaz.
+local questieCargadoL35 = false
+function GL.NotificarCargaQuestieL35(nombre)
+  if nombre == "Questie" then questieCargadoL35 = true end
+end
+-- Alpha 20 (A191-023): «leer» y «consultar» a nivel de archivo; mismas lecturas en cada llamada, sin cierres nuevos.
+local function leer(v)
+  if issecretvalue then
+    local comprobado, secreto = pcall(issecretvalue, v)
+    if not comprobado or secreto then return nil, false end
   end
-  local activo = consultar(C_AddOns and C_AddOns.IsAddOnLoaded)
+  if v == true or v == 1 then return true, true end
+  if v == false or v == 0 then return false, true end
+  return nil, v == nil
+end
+local function consultar(fn)
+  if type(fn) ~= "function" then return nil end
+  local ok, activo, terminado = pcall(fn, "Questie")
+  if not ok then return nil end
+  local a, validoA = leer(activo)
+  local b, validoB = leer(terminado)
+  -- El primer retorno incluye la carga en curso; cualquiera de los
+  -- positivos es suficiente para suspender nuestras automatizaciones.
+  if a == true or b == true then return true end
+  if validoA and validoB and a == false then return false end
+  return nil
+end
+local function QuestieEstado()
+  if questieCargadoL35 then return true end
+  local activo = consultar(type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded)
   if activo ~= nil then return activo end
   return consultar(IsAddOnLoaded)
 end

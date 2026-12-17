@@ -66,7 +66,7 @@ local function DondeEntregar()
   local R, db = GL.RUTA, DB()
   local sig = GL.PasoDespues and R and select(2, pcall(function()
     local s2, p2 = GL.PasoDespues(db.seccion, db.paso)
-    return s2 and R.secciones[s2].pasos[p2]
+    return s2 and GL.PasoDisponible(R.secciones[s2].pasos[p2])
   end))
   if type(sig) == "table" then
     for _, d in ipairs(sig.wp or {}) do if d.a == "T" then return d.n or d.z end end

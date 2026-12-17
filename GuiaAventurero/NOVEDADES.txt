@@ -1,10 +1,437 @@
-Versión 9.7.9 — Fase 12: auditoría y arreglos de la 9.7.7 (de prueba: falta probarla en el juego)
+Versión 10.1.0
+  Versión pública: equipo y objetivos de nivel 60, planificación desde cualquier nivel, rutas revisadas y mejoras de calidad de vida en toda la guía.
+  Nivel 60
+  Nueva guía de nivel 60: equipo, visitas, accesos a bandas, reputaciones, profesiones, oro y colecciones. En Personaje › Equipo puedes planificar el equipo de nivel 60 desde cualquier nivel y para cualquier especialización de tu clase, en Pre-banda, Banda y JcJ, sin cambiar tu nivel ni tu especialización. Los objetivos (piezas de conjunto, botín directo de banda y candidatos de Pre-banda) son provisionales: nunca se presentan como BiS.
+  Equipo
+  La planificación se muestra sola, a toda altura, con filas legibles y un aviso general de que son objetivos provisionales. Selector desplegable de ranura, «Solo pendientes» y ranuras sin objetivo; la guía recuerda la modalidad y los filtros. Cada objetivo dice si ya lo llevas, si está en bolsas o banco o si te falta; Mayús + clic lo enlaza en el chat. Tooltips más cortos que solo comparan con lo equipado si pulsas Mayús. En el leveo, anillos y abalorios sin repetir objetos únicos.
+  Leveo y guía
+  Una ruta por facción con inicio por zona y nivel real de misión. «< Atrás» justo después de «Siguiente >» deshace el avance. Progreso de la sección en la barra, etiqueta «Paso opcional», aviso de diario lleno o casi lleno y materiales separados en lo que tienes, lo que falta y lo que no se puede confirmar.
+  Oro y ahorro
+  Metas de ahorro propias: añadir, editar, quitar con confirmación, ordenar y ocultar las completadas, con porcentaje, oro que falta y tiempo estimado. Oro total, reservado y disponible. El precio de serie de la doble especialización pasa a 50 oros (se conserva el tuyo si lo cambiaste).
+  Cuenta
+  XP que falta y tiempo estimado para subir. Oro neto por sesión frente a la anterior, en tres filas. Hoy por personaje y personajes ordenables por nivel, oro o tiempo jugado, con la antigüedad de bolsas y banco.
+  Ajustes e interfaz
+  «Restablecer esta pestaña» y «Restablecer posición y tamaño de la ventana», con confirmación. Más ayudas en botones, filtros recordados y bloques plegables.
+  Guardados y rendimiento
+  Se conserva tu progreso: copias de seguridad y migración automática de rutas y estadísticas. Inicio y búsquedas más rápidos y consultas de objetos limitadas por fotograma.
+  Public release: level 60 gear and goals, planning from any level, revised routes and quality-of-life improvements across the guide.
+  Level 60
+  New level 60 guide: gear, visits, raid access, reputations, professions, gold and collections. In Character › Gear you can plan your level 60 gear from any level and for any specialization of your class, for Pre-Raid, Raid and PvP, without changing your level or specialization. Targets (set pieces, direct raid drops and pre-raid candidates) are provisional: they are never presented as BiS.
+  Gear
+  The plan is shown on its own, using the full height, with readable rows and a general notice that targets are provisional. Slot dropdown, “Missing only” and slots without a target; the guide remembers the mode and filters. Each target says whether you wear it, have it in your bags or bank, or still need it; Shift-click links it in chat. Shorter tooltips that only compare with your equipped item when you hold Shift. While leveling, rings and trinkets do not repeat unique items.
+  Leveling and guide
+  One route per faction with regional starts and actual quest levels. “< Back” right after “Next >” undoes the advance. Section progress on the bar, “Optional step” tag, quest log full or almost full notice, and materials split into what you have, what is missing and what cannot be confirmed.
+  Gold and savings
+  Custom savings goals: add, edit, remove with confirmation, reorder and hide completed ones, with percentage, gold left and estimated time. Total, reserved and available gold. The default dual spec price is now 50 gold (yours is kept if you changed it).
+  Account
+  XP left and estimated time to level. Net gold per session against the previous one, in three rows. Today by character, and characters sortable by level, gold or time played, with how old their bag and bank data is.
+  Settings and interface
+  “Reset this tab” and “Reset window position and size”, with confirmation. More button tooltips, remembered filters and collapsible blocks.
+  Saved data and performance
+  Your progress is kept: backups and automatic migration of routes and statistics. Faster startup and searches, and item lookups capped per frame.
+
+Versión 10.1.0-rc3
+  Tercera candidata para pruebas en Forever: correcciones de las pruebas reales de RC2 en Equipo y Cuenta.
+  Equipo
+  Con «Planificar nivel 60» la pestaña solo muestra la planificación: sin el muñeco, lo que llevas ni las mejoras de tu nivel, y la lista aprovecha todo el alto. Filas más legibles (nombre con su calidad, tipo de objetivo Tier, Banda, Pre-banda o JcJ y una segunda línea si no cabe) y una sola advertencia general de que son objetivos provisionales. El tooltip de cada objetivo es más corto y ordenado, se abre hacia el lado con más sitio y solo compara con lo equipado si pulsas Mayús. El filtro de ranura es ahora un desplegable para elegir la ranura directamente.
+  Cuenta
+  La comparación de oro neto entre sesiones sale en tres filas (sesión actual, anterior y diferencia) que se ajustan al ancho de la ventana.
+
+Versión 10.1.0-rc2
+  Segunda candidata para pruebas en Forever: planificar el nivel 60 y mejoras de calidad de vida en Equipo, Oro, Guía, Cuenta y Ajustes.
+  Nivel 60
+  En Personaje › Equipo puedes planificar el equipo de nivel 60 desde cualquier nivel y para cualquier especialización de tu clase, sin cambiar tu nivel ni tu especialización. Se ven todos los objetivos a la vez. Los candidatos de Pre-banda siguen siendo provisionales, nunca BiS.
+  Equipo
+  Mayús + clic enlaza el objeto en el chat. Cada objetivo dice si ya lo llevas puesto, si está en tus bolsas o en el banco (según la última vez que lo abriste), si te falta o si no se sabe. Puedes filtrar por ranura y ver solo lo que falta; la guía recuerda la modalidad y los filtros. El nivel requerido se marca en rojo y la ayuda distingue mejoras inmediatas de objetivos futuros. En el leveo, los anillos y abalorios no repiten un objeto único.
+  Oro
+  En Ahorro: restablecer las metas de serie, confirmar antes de quitar una meta, ocultar las completadas, subir y bajar tus metas, porcentaje y oro que falta, tiempo estimado con el ritmo de la sesión (N/D si no hay datos) y oro total, reservado y disponible.
+  Guía
+  «< Atrás» justo después de «Siguiente >» te devuelve exactamente al paso donde estabas, sin tocar misiones ni marcas. La barra muestra también el progreso de la sección. Los avisos y el bloque de materiales recuerdan si los dejaste abiertos o cerrados (los urgentes vuelven a salir abiertos). Etiqueta «Paso opcional» en los pasos que la ruta marca como opcionales. Aviso visible cuando el diario está lleno o casi lleno (límite 40). Los materiales separan lo que tienes, lo que falta y lo que no se puede confirmar.
+  Cuenta
+  XP que falta y tiempo estimado para subir con el ritmo de la sesión (N/D si hay pocos datos). Comparativa de oro con la sesión anterior. Hoy puede verse por personaje. Personajes ordenables por nivel, oro o tiempo jugado, con la antigüedad de sus bolsas y banco.
+  Ajustes
+  Cada pestaña de Ajustes tiene «Restablecer esta pestaña», con confirmación, que no toca el idioma, tus guardados ni otras pestañas. En General, «Restablecer posición y tamaño de la ventana». Más ayudas en botones poco claros, Exploración recuerda su vista, el gráfico de Hoy se puede plegar y los mensajes de confirmación no se repiten.
+  Second release candidate for testing in Forever: level 60 planning and quality-of-life improvements in Gear, Gold, Guide, Account and Settings.
+  Level 60
+  In Character › Gear you can plan your level 60 gear from any level and for any specialization of your class, without changing your level or specialization. All targets are shown at once. Pre-raid candidates stay provisional, never BiS.
+  Gear
+  Shift-click links the item in chat. Each target says whether you are wearing it, have it in your bags or in your bank (as of the last time you opened it), still need it, or whether that is unknown. You can filter by slot and show only what is missing; the guide remembers the mode and the filters. Required level is shown in red and the tooltip tells immediate upgrades from future targets. While levelling, rings and trinkets never repeat a unique item.
+  Gold
+  In Savings: restore default goals, confirm before removing a goal, hide completed goals, move your goals up and down, percentage and gold left, estimated time at the session rate (N/A without data) and total, reserved and available gold.
+  Guide
+  “< Back” right after “Next >” takes you back to exactly the step you were on, without touching quests or marks. The bar also shows section progress. Notices and the materials block remember whether you left them open or closed (urgent ones open again). “Optional step” tag on steps the route marks as optional. Visible notice when the quest log is full or almost full (40 limit). Materials separate what you have, what is missing and what cannot be confirmed.
+  Account
+  XP left and estimated time to level at the session rate (N/A with too little data). Gold comparison with the previous session. Today can be filtered by character. Characters can be sorted by level, gold or time played, with how old their bag and bank data is.
+  Settings
+  Each Settings tab has “Reset this tab”, with confirmation, which leaves the language, your saved data and other tabs alone. In General, “Reset window position and size”. More tooltips on unclear buttons, Exploration remembers its view, the Today chart can be collapsed and confirmation messages do not repeat.
+
+Versión 10.1.0-rc1
+  Candidata para pruebas en Forever: precio de la doble especialización y objetivos de botín de banda en Equipo.
+  Oro
+  El precio de serie de la doble especialización pasa de 10 a 50 oros. Si lo habías cambiado en Ajustes › Datos, se conserva tu precio.
+  Nivel 60
+  Equipo añade objetivos provisionales de botín directo de banda, también armas, joyas, capas y escudos, junto a las piezas de conjunto. Se marcan como «Provisional · banda» y no son BiS ni mejoras confirmadas.
+  Release candidate for testing in Forever: dual spec price and raid drop targets in Gear.
+  Gold
+  The default dual spec price goes from 10 to 50 gold. If you changed it in Settings › Data, your price is kept.
+  Level 60
+  Gear adds provisional direct raid drop targets, including weapons, jewellery, cloaks and shields, alongside set pieces. They are marked “Provisional · raid” and are not BiS or confirmed upgrades.
+
+Versión 10.1.0-beta2
+  Segunda beta para pruebas en Forever: guía, Cuenta, ahorro y datos de equipo.
+  Guía
+  Los materiales y paradas de la ruta aparecen después de la misión actual, en un bloque plegable, y se leen con más separación.
+  Cuenta
+  Hoy y Semana ya no desbordan los importes de oro ni los textos de sesiones.
+  Oro
+  En Ahorro puedes quitar tus metas y editar el nombre y el importe de cualquier meta, también las de serie.
+  Nivel 60
+  Equipo amplía los objetivos provisionales. Siguen sin presentarse como BiS.
+  Second beta for testing in Forever: guide, Account, savings and gear data.
+  Guide
+  Route materials and town stops now appear after the current quest, in a collapsible block, with more spacing.
+  Account
+  Today and Week no longer overflow gold amounts or session text.
+  Gold
+  In Savings you can remove your goals and edit the name and amount of any goal, including the default ones.
+  Level 60
+  Gear has more provisional targets. They are still not presented as BiS.
+
+Versión 10.1.0-beta1
+  Primera beta para pruebas en Forever.
+  Guardados
+  Las estadísticas compartidas se separan por revisión de ruta. Se conservan los registros anteriores sin asignarlos a otras misiones. También se actualizan las posiciones de las rutas generales de 10.0.1.
+  First beta for testing in Forever.
+  Saved progress
+  Shared statistics are kept separately for each route revision. Older records are retained without assigning them to different quests. Saved positions on the 10.0.1 faction routes are also updated.
+
+Versión 10.1.0-alpha20.1
+  Versión candidata de prueba: ruta de Alianza y guardados.
+  Leveo
+  Ruta de la Alianza: [Yuka Llavenrosca] se recoge en Tanaris y se entrega antes de [Ribbly Llavenrosca], que ya no queda bloqueada. Ambas son opcionales.
+  Progreso
+  Si la ruta solo añade pasos, la guía traslada tu posición, notas y tiempos a la nueva estructura tras hacer una copia. Si encuentra otro cambio, no carga la guía y te indica cómo avisar.
+  Test candidate: Alliance route and saved progress.
+  Leveling
+  Alliance route: [Yuka Screwspigot] is picked up in Tanaris and turned in before [Ribbly Screwspigot], which is no longer blocked. Both are optional.
+  Progress
+  If the route only adds steps, the guide moves your position, notes and times to the new layout after making a backup. If it finds any other change, it does not load the guide and tells you how to report it.
+
+Versión 10.1.0-alpha20
+  Versión candidata de prueba: equipo de nivel 60, informes de incidencias y arranque.
+  Nivel 60
+  En Equipo, «Ver los restantes» despliega todos los objetivos. Los objetivos de banda y JcJ son provisionales y no se presentan como BiS. Si faltan datos, la guía muestra la recomendación general e indica el motivo. Las restricciones de facción, reputación y clase aparecen como sin comprobar.
+  Incidencias
+  El informe oculta nombres, reinos, direcciones IP y datos de la cuenta. Puedes desactivar el filtro y borrar el borrador con /ga incidencia borrar. La copia de seguridad ya no guarda borradores.
+  Rendimiento
+  La comprobación de la ruta guardada al iniciar sesión y la búsqueda de misiones opcionales cercanas tardan menos.
+  Test candidate: level 60 gear, issue reports and startup.
+  Level 60
+  In Gear, “Show the remaining” expands every target. Raid and PvP targets are provisional and are not presented as BiS. If data is missing, the guide shows the general recommendation and explains why. Faction, reputation and class restrictions are shown as unchecked.
+  Issue reports
+  Reports hide names, realms, IP addresses and account details. You can turn the filter off and delete the draft with /ga incidencia borrar. Backups no longer store drafts.
+  Performance
+  Checking the saved route at login and finding nearby optional quests take less time.
+
+Versión 10.1.0-alpha18
+  Rutas y metas de ahorro.
+  Leveo
+  La guía filtra las misiones de cada paso y da prioridad a las entregas con tiempo limitado. Si una misión falla, comprueba dónde retomarla. En las rutas de nivel 1 a 59 tú aceptas y entregas las misiones. La guía comprueba los huecos del diario y avisa de recogidas cercanas y materiales para más adelante.
+  Oro
+  Crea metas de ahorro para este personaje. La guía detecta nombres repetidos aunque cambies las tildes. Las metas propias no afectan a la reserva automática.
+  Ventana
+  La separación entre los botones de la barra lateral se ajusta al alto disponible.
+  Routes and savings goals.
+  Leveling
+  The guide filters quests in each step and prioritizes timed deliveries. If a quest fails, check where to pick it up again. On level 1–59 routes you accept and turn in quests yourself. The guide checks quest log space and highlights nearby pickups and materials to save for later.
+  Gold
+  Create savings goals for this character. The guide detects duplicate names even if you change the accents. Custom goals do not affect automatic reserves.
+  Window
+  The spacing between sidebar buttons adjusts to the available height.
+
+Versión 10.1.0-alpha16
+  Guía de nivel 60 y navegación revisada.
+  Leveo
+  Una ruta por facción con inicio por zona y nivel mínimo real de misión. Puedes usar Solo paso y volver al cadáver con la flecha.
+  Tras tres muertes en el mismo paso, la guía pide confirmación antes de recalcular.
+  Personaje
+  Avisos de beneficios para las nueve clases. Al nivel 60 puedes elegir objetivos o continuar la ruta. Se conserva tu progreso.
+  Nivel 60
+  Consulta equipo, visitas, accesos a bandas, reputaciones, profesiones, oro y colecciones. Consulta las libranzas del diario y la patrulla de Rexxar. La guía protege los materiales del broche en tus bolsas. Versión de prueba para Forever.
+  Level 60 guide and updated navigation.
+  Leveling
+  One route per faction with regional starts and actual quest requirements. Use Step Only or follow the arrow back to your corpse.
+  After three deaths on the same step, the guide asks before recalculating.
+  Character
+  Buff reminders for all nine classes. At level 60 you can choose goals or continue your route. Your progress is saved.
+  Level 60
+  Review gear, visits, raid access, reputations, professions, gold and collections. Check active writs and Rexxar’s patrol. The guide protects brooch materials in your bags. Test build for Forever.
+
+Versión 10.0.1
+  Dos rutas de facción del 1 al 60 y mejoras de instructores y equipo.
+
+  - Una ruta para la Alianza y otra para la Horda. Cada personaje parte
+    de su zona inicial, incluida Isla Zephras, con indicaciones de viaje.
+  - La guía y la aceptación automática usan el mínimo exigido para
+    coger cada misión. Si te falta nivel, primero verás las misiones
+    disponibles del paso y luego dónde ganar experiencia.
+  - Las cadenas de clase y las profesiones quedan en sus propios paneles.
+    Se archivan el progreso y las notas de las rutas anteriores.
+
+  - La guía vuelve a leer los rangos y la disponibilidad de hechizos y recetas.
+  - Reconoce los nombres Costura, Botánica y Desollar. Si falta información
+    de la lista, la guía bloquea el aprendizaje.
+  - La pestaña Equipo busca mejoras en segundo plano mientras puedes
+    seguir jugando.
+  - La ventana principal mide 400×490, la compacta tiene 300 de ancho
+    y la franja mide 300×38. Las tres vistas admiten texto ajustable.
+  - La guía aprovecha los títulos del juego y de Questie, mejora las
+    listas y evita cálculos repetidos al navegar.
+  - Se comprueban los talentos, las recetas, la reserva de oro y los
+    requisitos de las recompensas antes de recomendar una mejora.
+  - Se guarda una copia antes de migrar y se comprueba la zona inicial
+    al importar un código de progreso.
+
+  English
+  - One level 1–60 route per faction, with travel from each starting area,
+    including Zephras Isle. Class quests and professions are separate.
+  - The guide and automatic pickup use the minimum level required to
+    accept each quest. If you need more XP, the guide shows available
+    quests in the step first, then points you to a place to earn XP.
+    Previous notes and progress are archived.
+  - Trainer lists show ranks and availability again. Gear upgrades are
+    checked in the background.
+  - The main window measures 400×490, the compact view is 300 wide and
+    the strip measures 300×38. All three support adjustable text.
+  - The guide uses game and Questie titles, improves lists and avoids
+    repeated calculations. It checks talents, recipes, gold reserves
+    and reward requirements.
+  - The guide backs up progress before migration and checks the
+    starting area when importing progress codes.
+
+Versión 10.0.0
+  Reúne las 13 fases y las revisiones R01–R15 sobre la 9.8.6 definitiva.
+  Conserva las 47 rutas de leveo, las 12 profesiones, las traducciones
+  ES/EN y los guardados. Consulta «Limitaciones conocidas» en LEEME.txt.
+
+  - Rutas, facciones y viajes: selección por personaje, flecha, mapas,
+    vuelos y continuación desde el paso pendiente con «Mi nivel».
+  - Personaje: talentos y especializaciones, hechizos y rangos,
+    recomendaciones del instructor, equipo y asistente del personaje.
+  - Mundo: profesiones, reputaciones, jefes y botín de mazmorras y bandas.
+  - Interfaz y estabilidad: buscador, convivencia con Questie, revisiones
+    de traducción y ajustes acumulados de rendimiento y memoria.
+
+Versión 9.8.6 (publicación)
+  Versión de publicación: reúne todas las mejoras y arreglos hasta la
+  9.8.6. Lo que aún no está confirmado en WoW Forever está en LEEME.txt,
+  «Limitaciones conocidas».
+
+  - Publicación: 47 rutas de leveo del 1 al 60 en español y en inglés,
+    con todo lo hecho hasta la 9.8.6.
+
+  - Pesca: fuera el botón, su brillo con los bancos de peces (daba un
+    error con el minimapa) y la opción «Modo pesca» de Ajustes. Si te
+    dejó la caña puesta o la música bajada, al entrar vuelve todo.
+
+Versión 9.8.5
+  Pesca a la primera, el clic recoge el pez y tus armas vuelven;
+  botín de mazmorras sin cortar.
+
+  - Pesca: la caña se pone al pasar el ratón por el botón y el clic
+    lanza; el clic cuando pica recoge el pez (alcance de 30 m mientras
+    pescas); tus armas vuelven siempre (5 s tras el pez o 20 s si no
+    lanzas). /ga informe › PESCA cuenta recogidas y devoluciones.
+  - Mazmorras: el botín de cada jefe en dos líneas, con lo que mejora.
+
+Versión 9.8.4
+  El botón de pesca vuelve a lanzar al pulsarlo.
+
+  - Pesca: al pulsar el botón no lanzaba (solo cambiaba el sonido); ahora
+    actúa al bajar o al soltar el clic, según tenga el juego, y guarda
+    tus armas una sola vez. /ga informe › PESCA cuenta los clics.
+
+Versión 9.8.3
+  Talentos a tu manera, lista de Clase desplegable, Hoy cuenta la sesión,
+  juguetes que no tienes y botón de pesca.
+
+  - Talentos fuera del plan: la guía avisa, los cuenta para las filas y
+    no los toca. Si sustituyen a un talento del plan sin puntos (p. ej.
+    Canalización mejorada), ese sale del plan; lo que no quepa en 51
+    puntos se quita de lo último. «Poner talentos» no toca lo tuyo.
+  - Clase: lista desplegable (abiertas las que llevas en curso) y ya no
+    vuelve arriba sola al bajar con la rueda.
+  - Hechizos: «Más adelante» y «Aprendidos» por separado.
+  - Equipo: «Mejor a tu nivel» dice qué estadísticas ganas y de dónde.
+  - Bandas: desplegables como Clase y sin títulos cortados.
+  - Hoy: las cajas vuelven a contar (Forever no da el reino).
+  - Colección: los juguetes que no tienes salen como no aprendidos.
+  - Pesca: reconoce la caña con el cliente 1.60.1; /ga informe › PESCA.
+
+Versión 9.8.2
+  Talentos reales, Mi nivel al paso pendiente, el instructor vuelve a
+  recomendar, Profesiones más cortas y sin el aviso TRADE_SKILL_UPDATE.
+
+  - El cliente 1.60.1 ya no tiene ese evento; los oficios se siguen
+    actualizando con los demás avisos del juego.
+  - Talentos: vuelven a leerse los de verdad (salía «? / 33» en todas
+    las clases) y «Poner talentos» no se para sin motivo.
+  - Ramas de talentos: vuelven tus puntos (salía «? / 33» en 7 de las 9
+    clases por un fallo interno); /ga informe dice por qué si vuelve.
+  - Mi nivel: al siguiente paso pendiente de tu sección, no al primero.
+  - Instructor: vuelve a recomendar qué aprender aunque alguna fila no
+    se lea (entonces no compra solo) y reconoce los rangos por número.
+  - Rangos contados desde el rango 1 aunque sea talento, de inicio o de
+    misión: Lanza de hielo 2-6 vuelve a ser Compra con el talento (nunca
+    sin él). Revisado en las 47 rutas.
+  - Ruta de recolección en versión corta: tramo, zona, nivel de
+    criatura o consejo de tu nivel, lo que te falta y el instructor
+    solo cuando ya puedes subir de rango. Lo demás, al pasar el ratón.
+  - El aviso de especialización de la profesión, solo desde 200.
+
+Versión 9.8.1
+  Las misiones extra ya no te mandan a las capitales de la otra facción.
+
+  - Las que tienen PNJ en tu facción usan ahora ese PNJ y sus coordenadas.
+  - Las variantes que solo son de la otra facción se pasan solas.
+
+Versión 9.8.0
+  Integra la auditoría de las 47 rutas con las mejoras de la 9.7.9.9.
+
+  - Revisadas cadenas, requisitos, coordenadas e instrucciones ES/EN.
+  - Separados del itinerario principal los canjes opcionales sin experiencia.
+  - Corregidos destinos de vuelo, nodos guardados en otro idioma, arranques
+    y desbloqueos de clase.
+  - La instalación, guardados, Questie, rutas y viajes se validarán en el cliente.
+
+Notas de las versiones de desarrollo (9.7.x y anteriores)
+  Se conservan como historial. Lo que entonces quedaba por probar en el
+  juego y sigue sin confirmar está resumido en LEEME.txt, «Limitaciones
+  conocidas».
+
+Versión 9.7.9.9
+  Revisión de estabilidad R11–R15 sobre lo de la 9.7.9.8.
+
+  - Más textos en inglés (interfaz, tutorial, buscador, primera ayuda);
+    se traducen al enseñarlos. Zonas de destino en el idioma de la guía.
+  - Combate, muerte y valores secretos revisados antes de equipar,
+    vender, comprar o poner talentos; si no se puede leer, espera.
+  - Datos guardados, cuenta, mazmorras, equipo, profesiones, mascotas
+    y mapa más robustos frente a otros addons.
+  - Pesca: los volúmenes solo vuelven si nadie los cambió; al morir o
+    resucitar, armas y sonido vuelven cuando se puede.
+
+Versión 9.7.9.8
+  El tutorial te enseña dónde está cada botón y la compacta lleva los
+  iconos de la barra.
+
+  - Cada pantalla marca en amarillo, con su nombre, el botón del que
+    habla: pestaña Guía, Atrás, Mi nivel, Siguiente, ?, la flecha,
+    la barra de la izquierda entera, Ajustes y Tamaño.
+  - La ventana del tutorial va al lado de la guía, sin taparla.
+  - Donde decía «Saltar paso» ahora dice «Siguiente».
+  - Ventana compacta: fila de iconos debajo; cada uno abre la ventana
+    grande en su pestaña y «‹ Volver a compacta» te devuelve.
+  - El panel de «¡Nivel N!» es de un solo color.
+
+Versión 9.7.9.7
+  Botones arriba y misiones plegadas en la pestaña Guía.
+
+  - Atrás, Mi nivel, Siguiente y ? (¿Atascado?) debajo de la barra de
+    la ruta, siempre a la vista.
+  - Con varias misiones en el paso, todas plegadas: una línea con lo
+    que toca (Coger, Hacer con contador, Entregar, Entregada) y
+    Llévame; al pulsarla se abre entera.
+  - Sin números en Coger, Hacer y Entregar.
+
+Versión 9.7.9.6
+  Revisión de estabilidad de toda la guía.
+
+  - Paneles, ventanas y datos guardados más robustos; copias dañadas
+    o de otro personaje no se usan.
+  - Personajes reconocidos por su GUID; sin reino se siguen guardando.
+  - Mazmorras, profesiones y equipo revisados.
+  - Vender lo gris solo si lo activas en Ajustes; compras al
+    instructor y modo pesca más seguros.
+
+Versión 9.7.9.5
+  La ruta ya no cambia de paso sola a cada rato.
+
+  Recalcular la ruta
+  - Un paso de después solo cuenta como hecho si sus misiones están
+    entregadas (no basta con tenerlas cogidas); las misiones extra no
+    cuentan; si ya has empezado el paso de ahora, hacen falta 5.
+
+Versión 9.7.9.4
+  Planes de talentos nuevos por rol y rangos de las barras más seguros.
+
+  Talentos
+  - Planes nuevos de 51 puntos para las nueve clases, por rol; el
+    druida con Feral (gato) y Feral (oso) por separado.
+  - Cada talento enseña el nombre y la descripción de tu árbol y un
+    resumen de la guía.
+  - Más nombres de Forever reconocidos; /ga informe › TALENTOS da los
+    identificadores de cada nodo.
+
+  Hechizos, instructor y misiones de clase
+  - Habilidades de talentos en Hechizos; consejos del instructor según
+    tu especialización; misiones de clase revisadas; habilidades de
+    los demonios y rangos de bestias revisados.
+
+  Rangos en las barras
+  - Solo cambia al rango exacto de tu libro; si no puede, dice cuántos
+    quedan y por qué.
+
+Versión 9.7.9.3
+  Rangos en las barras y nombres de talentos de Forever.
+
+  Rangos en las barras
+  - Al cambiar un rango, comprueba que el botón ha cambiado. Si el
+    juego no la deja, lo dice en el chat y queda en /ga informe.
+
+  Talentos
+  - Último recurso se reconoce como Última posición, su nombre en
+    Forever.
+  - /ga informe › TALENTOS lista también los talentos sin puntos.
+
+Versión 9.7.9.2
+  Talentos según tu árbol y el número de Profesiones.
+
+  Talentos según tu árbol
+  - Cada talento del plan lleva el icono de tu árbol.
+  - Si uno del plan no está en tu árbol con ese nombre, lo avisa y lo
+    salta; /ga informe dice cuáles son y qué tienes puesto.
+
+  Profesiones
+  - El número del botón Profesiones se quita al abrirla.
+
+Versión 9.7.9.1
+  Profesiones con menos texto y /ga memoria más clara.
+
+  Profesiones
+  - Arriba solo sale el aviso de aprender el rango siguiente cuando ya
+    puedes; la explicación completa, al pasar el ratón por el icono.
+  - En los tramos, solo qué fabricar y con qué; en el tuyo, además, de
+    dónde sale la receta y el instructor del rango si aún te falta.
+
+  Talentos y botones
+  - Las ramas de Talentos usan todo el ancho; si el nombre no cabe,
+    salen los puntos y el nombre va en la ayuda.
+  - Las profesiones secundarias vuelven a tener su icono.
+
+  Memoria
+  - /ga memoria dice dos cifras: la que da el juego y la que la guía
+    usa de verdad después de limpiar la basura de Lua, sin tener que
+    escribir un /run.
+
+  Inglés
+  - /ga memoria y /ga informe dicen los datos cargados en inglés.
+
+Versión 9.7.9 — Fase 12: auditoría y arreglos de la 9.7.7
   ES: Reconocimiento de instancias y jefes, requisitos de bandas, botín y equipo revisados. Inventario desconocido diferenciado de cero, reservas y compras de profesiones reforzadas. Navegación, minimapa, vuelos y transportes revisados. Buscador, perfiles, talentos, traducciones y convivencia con Questie reforzados. Actualizaciones selectivas y consultas redundantes reducidas.
   EN: Reviewed instance and boss recognition, raid requirements, loot and gear. Unknown inventory distinguished from zero, improved profession reserves and shopping. Reviewed navigation, minimap, flights and transport. Improved search, profiles, talents, translations and Questie coexistence. Selective updates and fewer redundant queries.
-  ES: Pendiente validación en Forever, incluidos rendimiento real y datos exclusivos no confirmados. No publicar como estable todavía.
-  EN: Forever validation remains pending, including actual performance and unconfirmed exclusive data. Do not publish as stable yet.
 
-Versión 9.7.7.6 (de prueba: falta probarla en el juego)
+Versión 9.7.7.6
   Asistente del personaje, buscador, convivencia con Questie,
   rendimiento, traducciones y estabilidad.
 
@@ -44,14 +471,7 @@ Versión 9.7.7.6 (de prueba: falta probarla en el juego)
   - Antes de salir: pociones utilizables y recomendaciones de mazmorras.
   - Pendiente validar en Forever.
 
-  Falta probar en el juego
-  - Hechizos, talentos, equipo inmediato y futuro, bolsas, reserva de
-    oro, pociones y mazmorras recomendadas.
-  - El buscador con tildes, filtros y tamaños; Questie cargado y sin
-    cargar; memoria, CPU y FPS; los textos en inglés; el arranque y
-    los cambios de personaje.
-
-Versión 9.7.7.5 (de prueba: falta probarla en el juego)
+Versión 9.7.7.5
   Viajes: vuelos, posada, piedra de hogar, transportes y Cerca de ti
   más fiables.
 
@@ -74,14 +494,7 @@ Versión 9.7.7.5 (de prueba: falta probarla en el juego)
   - Si hay varias cosas en el mismo sitio, delante sale el número entre
     corchetes.
 
-  Falta probar en el juego
-  - Que los vuelos descubiertos y la posada recomendada son los de
-    verdad, que la piedra de hogar dice bien su estado y que el aviso
-    de transporte sale con el barco o zepelín correcto en cada facción.
-  - Que Cerca de ti enseña el instructor de clase y los objetivos de la
-    zona, sin repetidos.
-
-Versión 9.7.7.4 (de prueba: falta probarla en el juego)
+Versión 9.7.7.4
   Mapas de mazmorras: dos mapas nuevos, más jefes marcados y dónde está
   cada uno.
 
@@ -93,11 +506,7 @@ Versión 9.7.7.4 (de prueba: falta probarla en el juego)
     el mapa. King Op, Bastión Faucenegra y Prisión de Alcaz quedan para
     más adelante.
 
-  Falta probar en el juego
-  - Los mapas de Sima Ígnea y Bancal del Creador, las plantas, el
-    resaltado de jefes y que con Questie no desaparecen marcas.
-
-Versión 9.7.7.3 (de prueba: falta probarla en el juego)
+Versión 9.7.7.3
   Arreglos de la ventana compacta y de los personajes de Cuenta.
 
   Ventana compacta
@@ -114,12 +523,7 @@ Versión 9.7.7.3 (de prueba: falta probarla en el juego)
   - /ga informe dice también el reino, la clave del personaje y
     cuántos hay guardados.
 
-  Falta probar en el juego
-  - Que en la ventana compacta ninguna misión sale dos veces.
-  - Que en Cuenta › Personajes sale el personaje conectado y, al
-    entrar con otro, los dos.
-
-Versión 9.7.7.2 (de prueba: falta probarla en el juego)
+Versión 9.7.7.2
   La guía reconoce la rama en la que tienes tus talentos y revisión de
   las profesiones.
 
@@ -143,14 +547,7 @@ Versión 9.7.7.2 (de prueba: falta probarla en el juego)
   - Pesca: cañas, comida, campamentos, el concurso de Tuercespina y los
     peces que te faltan para Cocina y Alquimia.
 
-  Falta probar en el juego
-  - Que las ramas de arriba enseñan los mismos puntos que la ventana de
-    talentos del juego y que la guía pasa a Furia con un guerrero que
-    tiene los puntos en Furia.
-  - Los planes de profesiones revisados y los consejos de
-    Herboristería, Desuello y Pesca.
-
-Versión 9.7.7.1 (de prueba: falta probarla en el juego)
+Versión 9.7.7.1
   Revisión de jefes y botín de las mazmorras, equipo según tu
   especialización y planes de Sastrería revisados.
 
@@ -183,21 +580,11 @@ Versión 9.7.7.1 (de prueba: falta probarla en el juego)
   - Rangos de recetas, instructores por facción, vendedores de patrones
     y requisitos contrastados. Las cantidades siguen siendo estimaciones.
 
-  Falta probar en el juego
-  - Lo que quedó de la 9.7.6: que el mapa del panel se ve bien y se
-    mueve con él, que el resaltado de los jefes se ve claro y que el
-    modo banda reconoce el nombre de cada banda.
-  - Que los iconos de la ventana compacta salen bien alineados con el
-    texto de cada misión y cambian a interrogante al completar los
-    objetivos.
-  - El buscador y la convivencia con Questie, en WoW Forever.
-  - El botín y los consejos nuevos de las mazmorras, el aviso de
-    requisitos especiales del equipo y los planes de Sastrería.
-9.7.7 — FASE 5 / PHASE 5 — candidato para pruebas
+9.7.7 — FASE 5 / PHASE 5
 ES: registro de vuelos, recomendaciones de maestros de vuelo y posadas, piedra de hogar, transportes por facción, actividades e instructores cercanos. Distancias orientativas, rutas intactas. Pendiente validación en Forever.
 EN: flight discovery, flight master and inn suggestions, hearthstone, faction transport, nearby activities and class trainers. Approximate distances, routes unchanged. In-game validation pending.
 
-9.7.7 — FASE 4 / PHASE 4 — candidato para pruebas
+9.7.7 — FASE 4 / PHASE 4
 ES: 26 mazmorras, 61 plantas, 196/264 encuentros con marcador. 67 tienen referencia de ubicación; King Op queda aplazado; posiciones sin confirmar en próximas versiones. Bastión Faucenegra y Prisión de Alcaz aplazadas. Pendiente validación en Forever.
 EN: 26 dungeons, 61 floors, 196/264 encounters with markers. 67 have location references; King Op is deferred; unverified locations for future releases. Blackmaw Hold and Alcaz Prison deferred. In-game validation pending.
 
@@ -241,11 +628,11 @@ EN: Review of 17 bosses in Ragefire Chasm, Hall of Thanes and Wailing Caverns. I
 ES: Paginación de resultados, pestañas en dos filas en ventanas estrechas, búsqueda sin tildes y por ID de misión/PNJ cuando el dato existe, invalidación del catálogo al cargar continentes, filtro de facción para misiones opcionales. Acceso a ficha de mazmorra aunque se estuviera en Bandas; selección de profesión aprendida y consulta informativa de misiones opcionales. No se certifica disponibilidad de misiones. Catálogo limitado a 100 coincidencias por búsqueda; incluye datos cargados. Pruebas con API simulada, pendientes geometría visual y comportamiento real en WoW Forever. Sin cambios de rutas, PX, mapas ni atajos. Véase DOCUMENTACION-PUBLICACION-P6/INFORME.md.
 EN: Paginated results, two tab rows for narrow windows, accent-insensitive and quest/NPC ID search where available, catalog invalidation on continent load, faction-filtered optional quests. Dungeon details open even from Raids; learned profession selection and optional quest reference. Quest availability is not certified. Catalog limited to 100 matches per search, using loaded data. Simulated API tests; actual layout and live Forever behavior pending. Routes, XP and maps unchanged; no key bindings. See DOCUMENTACION-PUBLICACION-P6/INFORME.md.
 
-9.7.6 — REVISIÓN DE DATOS Y USABILIDAD (24/11/2026) — PRUEBA
+9.7.6 — REVISIÓN DE DATOS Y USABILIDAD (24/11/2026)
 ES: 16 fichas de Ciudad Sumergida y Ruinas de Lordaeron, 58 asociaciones de botín con tasas observadas; se añaden dos raros y se filtra el Capitán de Lordaeron por Horda. Primeros auxilios: cantidades revisadas según Wowhead Forever y recordatorio de Artesano antes de superar 225. Buscar integra Catálogo (jefes, objetos, recetas, materiales, profesiones, misiones disponibles en las tablas), con índice bajo demanda y pausa breve al escribir; nombres de objetos sujetos a caché del cliente. Contexto: avisos de rango, reparación y equipo. Questie: solo se libera una marca propia identificable; no se alteran sus opciones. Pendiente: contraste integral de todos los jefes, botines y 16 planes; rediseño completo, rendimiento medido y pruebas con Questie en Forever. Las 47 rutas permanecen intactas, sin recalcular PX ni añadir atajos. DOCUMENTACION-976-CIERRE/INFORME.md.
 EN: 16 Sunken City and Lordaeron Ruins boss entries, 58 loot associations with observed rates; two rare encounters added, Lordaeron Captain filtered for Horde. First Aid quantities revised against Wowhead Forever and Artisan reminder before exceeding 225. Search includes a shared Catalog with an on-demand index and typing debounce; item names depend on the client cache. Context adds profession rank, repair and gear suggestions. Questie: release only an identifiable own waypoint; no changes to Questie settings. Pending: full external validation of all bosses, loot and 16 plans; full UI redesign, measured performance and live Questie/Forever testing. All 47 routes unchanged; no XP recalculation or keyboard bindings. See DOCUMENTACION-976-CIERRE/INFORME.md.
 
-9.7.6 — REVISIÓN ADICIONAL DE PRUEBA (24/11/2026)
+9.7.6 — REVISIÓN ADICIONAL (24/11/2026)
 ES: Ciudad de Dalaran: acceso por facción y nivel orientativo 28–35; 8 jefes con identificadores, consejos y porcentajes observados de botín principal. Nuevas consultas de compra conjunta, comparación de planes, recetas confirmadas, precios visibles de subasta (solo lectura si el cliente admite la API antigua), contexto y agrupación de visitas consecutivas. Convivencia opcional con Questie: se suspende también la creación del punto de ruta y el texto de distancia. Refresco del texto limitado a 5 consultas por segundo. Sin atajos ni cambios de experiencia o rutas. Los 59 dibujos originales NO se sustituyen: geometría, plantas faltantes, conexiones y posiciones exactas todavía no verificadas. Las profesiones y el botín restante tampoco están certificados. No se ha probado en el cliente Forever ni medido su rendimiento real. Véase DOCUMENTACION-REVISION-FINAL/INFORME.md.
 EN: City of Dalaran: faction access and suggested 28–35 range; 8 bosses with NPC IDs, tactics and observed main-loot rates. Combined shopping, plan comparison, confirmed recipes, visible auction prices (read-only legacy API when available), context and consecutive visit grouping. Optional Questie coexistence also suspends waypoint creation and distance text updates. Distance updates capped at five per second. No key bindings, XP or leveling-route changes. All 59 original drawings are unchanged: geometry, missing floors, connections and exact positions remain unverified. Professions and remaining loot are not certified. No in-client Forever testing or actual performance measurements. See DOCUMENTACION-REVISION-FINAL/INFORME.md.
 
@@ -253,7 +640,7 @@ REVISIÓN CARTOGRÁFICA 9.7.6 / CARTOGRAPHY REVIEW
 ES: selector Cliente/Dibujo cuando hay texturas disponibles; los 59 dibujos se conservan intactos. Corregida la zona interactiva de Kalendris para que coincida con la calavera dibujada. Los mapas siguen siendo orientativos, no certificados. Atal'Hakkar no representa todas las plantas clásicas. Véase DOCUMENTACION-CARTOGRAFIA/INFORME.md.
 EN: Client/Artwork selector when map textures are available; all 59 drawings are unchanged. Fixed Kalendris clickable area to match the painted skull. Artwork is illustrative, not certified. Sunken Temple lacks Classic floors. See DOCUMENTACION-CARTOGRAFIA/INFORME.md.
 
-VERSIÓN 9.7.6 — PRUEBA / TEST BUILD
+VERSIÓN 9.7.6
 
 ES: mapa en el modo mazmorra (jefes resaltados en mapa y lista), modo banda y un icono por misión en la ventana compacta; planes alternativos de profesiones, compra estimada y precios manuales; lista de herramientas /ga centro, buscador, consulta de jefes y viajes locales, convivencia opcional con Questie. Corregido botín y nivel recomendado de Excavación. Circuitos de torio: pequeño 245, rico 275.
 PENDIENTE: no se han reordenado las 47 rutas ni recalculado PX. No está certificado el 1–60, ni la disponibilidad de todas las recetas, ni el coste óptimo, ni todas las estrategias, accesos y porcentajes de botín de Forever. Las pruebas aisladas no sustituyen el cliente; no hay medición real de CPU/RAM. Sin atajos. Véase DOCUMENTACION-976/INFORME.md.
@@ -267,7 +654,7 @@ Creado por JKRiveroF
 De la versión más nueva a la más antigua. En el juego también lo ves con
 /ga novedades o con el botón Novedades de las opciones.
 
-Versión 9.7.6 (de prueba: falta probarla en el juego)
+Versión 9.7.6
   Mapa en el modo mazmorra, modo banda, un icono por misión en la
   ventana compacta y revisión de profesiones, botín, buscador y
   convivencia opcional con Questie.
@@ -323,13 +710,6 @@ Versión 9.7.6 (de prueba: falta probarla en el juego)
     cuando lo tiene y vuelve al dibujo de la guía. Magister Kalendris
     ya se puede pulsar sobre su calavera.
 
-  Falta probar en el juego
-  - Que el mapa del panel se ve bien y se mueve con él, que el
-    resaltado de los jefes se ve claro y que el modo banda reconoce el
-    nombre de cada banda.
-  - Que los iconos salen bien alineados con el texto de cada misión y
-    cambian a interrogante al completar los objetivos.
-
 Versión 9.7.5 — revisión técnica de viajes, profesiones y Questie (prueba)
   - Nuevo /ga viajes: cuenta cambios de mapa y regresos de la ruta activa para
     localizar recorridos mejorables. No reordena cadenas ni misiones.
@@ -344,7 +724,7 @@ Versión 9.7.5 — revisión técnica de viajes, profesiones y Questie (prueba)
     de recetas, viajes realmente ahorrables, botín y porcentajes de Forever,
     compatibilidad Questie y rendimiento real en el juego.
 
-Versión 9.7.5 (de prueba: falta probarla en el juego)
+Versión 9.7.5
   Ventana compacta con las misiones del paso, recetas que comprar y que no,
   pestañas que caben y muchos arreglos pequeños.
 
@@ -409,7 +789,7 @@ Versión 9.7.5 (de prueba: falta probarla en el juego)
     solo «Mazmorras por nivel».
 
 
-Versión 9.7.4 (de prueba: falta probarla en el juego)
+Versión 9.7.4
   Talentos según lo que tienes puesto, rangos nuevos en las barras y
   total de cada objeto en su información.
 
@@ -442,7 +822,7 @@ Versión 9.7.4 (de prueba: falta probarla en el juego)
   - Si tus otros personajes también lo tienen, sale cuántos tiene cada
     uno (lo último que vio la guía).
 
-Versión 9.7.3 (de prueba: falta probarla en el juego)
+Versión 9.7.3
   Menos viajes en las misiones extra y nuevo /ga auditoriaruta.
 
   Rutas
@@ -475,7 +855,7 @@ Versión 9.7.3 (de prueba: falta probarla en el juego)
   - Profesiones 1-300 y botín de jefes: falta contrastarlos con Forever.
   - Sin atajos de teclado.
 
-Versión 9.7.2 (de prueba: falta probarla en el juego)
+Versión 9.7.2
   Las 47 rutas llegan al nivel 60 solo con misiones.
 
   Rutas
@@ -502,7 +882,7 @@ Versión 9.7.2 (de prueba: falta probarla en el juego)
     un poco del juego (por ejemplo, «La limpieza del campamento kóbold»).
   - Hay que comprobar en el juego que se llega al 60 con la ruta.
 
-Versión 9.7 (de prueba: falta probarla en el juego)
+Versión 9.7
   Los arreglos de los informes de jugador novato y veterano de la 9.6.
 
   Guía
@@ -629,7 +1009,7 @@ Versión 9.5
     quita en Ajustes › Básico o en Avanzado › Flecha.
   - La distancia del rombo sale en metros: «450 m», «1.8 km».
 
-  Pesca
+  Pesca (botón retirado en la 9.8.6)
   - Modo pesca: si llevas caña, sale un botón en pantalla. Un clic te
     pone la caña, guarda tus armas, baja la música, el ambiente y los
     diálogos, sube los efectos y lanza. Otro clic cuando pica saca el pez.

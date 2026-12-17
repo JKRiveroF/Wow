@@ -11,27 +11,43 @@ local L = GL.L
 local function DB() return GuiaAventureroDB or {} end
 
 -- Cobre que se guarda: lo que cuesta lo del ahorro que aún no tienes
-local function Reserva()
-  if DB().reservaOro ~= true or not GL.MetasAhorro then return 0 end
-  local ok, metas = pcall(GL.MetasAhorro)
-  if not ok or type(metas) ~= "table" then return 0 end
-  local oro = 0
-  for _, m in ipairs(metas) do if not m.hecho and type(m.o) == "number" then oro = oro + m.o end end
-  return math.floor(oro * 10000)
+local function Reserva(estricta)
+  if DB().reservaOro ~= true then return 0 end
+  -- En reparaciones no confundir ocultar el panel de ahorro con desactivar la reserva.
+  local function desconocida() if not estricta then return 0 end end
+  if not GL.MetasAhorro then return desconocida() end
+  local ok, metas = pcall(GL.MetasAhorro, estricta == true)
+  if not ok or type(metas) ~= "table" then return desconocida() end
+  local oro = 0.0
+  for _, m in ipairs(metas) do
+    if type(m) ~= "table" then return desconocida() end
+    if not m.hecho then
+      if type(m.o) == "number" and m.o >= 0 and m.o < math.huge then oro = oro + m.o
+      elseif estricta then return nil end
+    end
+  end
+  -- R4: convertir en coma flotante (también en Lua con enteros) y rechazar
+  -- importes fuera del rango de cobre entero representable con precisión.
+  local cobre = oro * 10000.0
+  if cobre ~= cobre or cobre < 0 or cobre > 9007199254740991 then return desconocida() end
+  return math.floor(cobre)
 end
 GL.ReservaOro = Reserva
 
 -- Dinero que pueden gastar las compras: todo si es a mano; si es automática, lo que sobra de la reserva
 GL.DineroParaComprar = function(manual)
-  local dinero = (GetMoney and GetMoney()) or 0
+  local ok, dinero = pcall(GetMoney or function() end)
+  if not ok or type(dinero) ~= "number" or dinero ~= dinero or dinero < 0 or dinero > 9007199254740991 then return nil end
   if manual then return dinero end
-  return math.max(0, dinero - Reserva())
+  local reserva = Reserva(true)
+  if reserva == nil then return nil end
+  return math.max(0, dinero - reserva)
 end
 
 local avisado = 0
 GL.AvisoReserva = function(precio)
-  local r = Reserva()
-  if r <= 0 or not GL.Mensaje then return end
+  local r = Reserva(true)
+  if r == nil or r <= 0 or not GL.Mensaje then return end
   local dinero = (GetMoney and GetMoney()) or 0
   if dinero < (precio or 0) then return end   -- no llegaba de todas formas
   local ahora = (GetTime and GetTime()) or 0
@@ -43,5 +59,5 @@ end
 
 GL.ajustesInterfaz = GL.ajustesInterfaz or {}
 table.insert(GL.ajustesInterfaz, { "reservaOro", "Reservar oro para el 40",
-  "Las compras automáticas en los instructores no tocan el oro del ahorro (equitación, montura y doble especialización). Con el botón «Aprender» del panel compras igual.",
+  "Las compras automáticas en los instructores y las reparaciones automáticas no tocan el oro del ahorro (equitación, montura y doble especialización). Puedes comprar o reparar manualmente.",
   function() return DB().reservaOro == true end, function(v) DB().reservaOro = v end, pestana = "avisos" })

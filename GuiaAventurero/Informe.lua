@@ -64,8 +64,12 @@ local function TextoInforme()
     if type(GuiaAventureroCuenta) == "table" and type(GuiaAventureroCuenta.personajes) == "table" then
       for _ in pairs(GuiaAventureroCuenta.personajes) do n = n + 1 end
     end
-    Linea(L"Cuenta: reino «" .. tostring(GetRealmName and GetRealmName()) .. L"», clave «" ..
-      tostring(GL.ClavePersonajeCuenta and GL.ClavePersonajeCuenta()) .. L"», personajes guardados: " .. n)
+    -- Alpha 20 (A191-010): sin reino ni clave Nombre-Reino; basta saber si hay clave y si está en Cuenta.
+    local clave = GL.ClavePersonajeCuenta and GL.ClavePersonajeCuenta()
+    local guardado = type(clave) == "string" and type(GuiaAventureroCuenta) == "table" and
+      type(GuiaAventureroCuenta.personajes) == "table" and GuiaAventureroCuenta.personajes[clave] ~= nil
+    Linea(L"Cuenta: clave del personaje " .. (type(clave) == "string" and L"sí" or L"no") ..
+      L", este personaje guardado " .. (guardado and L"sí" or L"no") .. L", personajes guardados: " .. n)
   end)
   Bloque(L"Dónde", function()
     local zona = (GetZoneText and GetZoneText()) or "?"
@@ -112,13 +116,55 @@ local function TextoInforme()
     for i = math.max(1, #hist - 9), #hist do Linea("  " .. tostring(hist[i])) end
   end
 
+  -- 9.7.9.1: talentos del plan que no están en tu árbol y lo que tienes puesto (para ver si cambian los nombres en Forever)
+  local okT, dt = pcall(function() return GL.DiagnosticoTalentos979 and GL.DiagnosticoTalentos979() end)
+  if okT and type(dt) == "table" then
+    Linea("")
+    Linea(L"TALENTOS")
+    Linea(L"  Del plan que no están en tu árbol con ese nombre (" .. #dt.fuera .. "): " .. (#dt.fuera > 0 and table.concat(dt.fuera, ", ") or L"ninguno"))
+    Linea(L"  Puestos en tu árbol (" .. #dt.puestos .. "): " .. (#dt.puestos > 0 and table.concat(dt.puestos, ", ") or L"ninguno"))
+    if dt.resto then Linea(L"  Sin puntos en tu árbol (" .. #dt.resto .. "): " .. (#dt.resto > 0 and table.concat(dt.resto, ", ") or L"ninguno")) end
+  end
+  -- 9.8.2: por qué las ramas salen «?» (lectura de puntos por rama)
+  pcall(function()
+    local r = GL.PuntosRealesPorRama and GL.PuntosRealesPorRama()
+    local d = GL.lecturaTalentos982 or {}
+    local ramas = {}
+    if r then for k, v in pairs(r.ramas or {}) do ramas[#ramas + 1] = tostring(k) .. "=" .. tostring(v) end end
+    table.sort(ramas)
+    Linea("  ramas: " .. tostring(d.paso) .. "; arboles=" .. tostring(d.arboles) .. "; nodos=" .. tostring(d.nodos) ..
+      "; sin leer=" .. tostring(d.nodosSinLeer) .. "; sin rango=" .. tostring(d.sinRango) ..
+      (d.ejemplos and #d.ejemplos > 0 and (" (" .. table.concat(d.ejemplos, ", ") .. ")") or "") ..
+      (r and ("; total=" .. tostring(r.total) .. "; sin rama=" .. tostring(r.sinClasificar) .. "; " .. table.concat(ramas, ", ")) or ""))
+  end)
+  -- 9.8.3: botón de pesca
+  if GL.DiagnosticoPesca983 then
+    local okP, tp = pcall(GL.DiagnosticoPesca983)
+    Linea("")
+    Linea("PESCA: " .. tostring(okP and tp or ("error " .. tostring(tp))))
+  end
   Linea("")
   Linea(L"--- DIAGNÓSTICO COMPLETO ---")
   if GL.InformeDiagnostico then
     local ok, t = pcall(GL.InformeDiagnostico)
     Linea(ok and t or (L"no se pudo preparar: " .. tostring(t)))
   end
-  return table.concat(lineas, "\n")
+  -- Alpha 20 (A191-010): el informe se anonimiza entero (nombre, reino y hermandad del personaje, correos,
+  -- BattleTag e IP), también lo que llega de errores y diagnósticos. Sin el módulo de incidencias, al menos
+  -- se tapan el nombre y el reino.
+  local texto = table.concat(lineas, "\n")
+  local I = GL.Incidencias
+  if I and I.Anonimizar then
+    local ok, t = pcall(I.Anonimizar, texto)
+    if ok and type(t) == "string" then return t end
+  end
+  for _, f in ipairs({ UnitName and function() return UnitName("player") end, GetRealmName }) do
+    local ok, v = pcall(f)
+    if ok and type(v) == "string" and #v >= 2 then
+      texto = texto:gsub("%f[%w\128-\255]" .. v:gsub("[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%1") .. "%f[^%w\128-\255]", "[personaje]")
+    end
+  end
+  return texto
 end
 GL.TextoInforme = TextoInforme
 
