@@ -34,7 +34,7 @@ La 10.1.0 reúne la guía de nivel 60, la planificación de equipo y 42 mejoras 
 - **Uso diario.** Más ayudas, bloques plegables y confirmación para restablecer una pestaña o la posición y tamaño de la ventana. El formulario de incidencias prepara texto que puedes revisar y enviar tú mismo.
 - **Guardados y rendimiento.** Copias previas a la migración automática de rutas y estadísticas, mejoras de inicio y búsqueda y un límite de consultas de objetos por fotograma.
 
-Los [cuatro pendientes de interfaz](PENDIENTES_10.1.1.md) siguen abiertos. La investigación de equipo para la 10.1.5 tiene un alcance independiente.
+[Incidencias de interfaz registradas en la 10.1.0](https://github.com/JKRiveroF/Wow/blob/v10.1.0/PENDIENTES_10.1.1.md)
 
 ## English
 
@@ -68,10 +68,10 @@ Version 10.1.0 brings together the level 60 guide, gear planning and 42 quality-
 - **Everyday use.** More tooltips, collapsible sections and confirmation before resetting one tab or the window size and position. The issue form prepares a report for you to review and submit yourself.
 - **Saved data and performance.** The guide backs up data before migrating routes and statistics, improves startup and search and caps item lookups per frame.
 
-[Four interface issues](PENDIENTES_10.1.1.md#english) remain open. Gear research for 10.1.5 is tracked separately.
+[Interface issues recorded in 10.1.0](https://github.com/JKRiveroF/Wow/blob/v10.1.0/PENDIENTES_10.1.1.md#english)
 
 ## Historial · History
 
 - [10.1.0](https://github.com/JKRiveroF/Wow/tree/v10.1.0) · [CurseForge 10.1.0](https://www.curseforge.com/wow/addons/guia-del-aventurero/files/10389504)
 - [Historial completo / Full history](GuiaAventurero/NOVEDADES.txt)
-- 10.0.0 · [Notas en español](https://github.com/JKRiveroF/Wow/blob/6b09cb3d6c893461f7d025498ecb7cb3ec02fb10/CHANGELOG_10.0.0_ES.md) · [English notes](https://github.com/JKRiveroF/Wow/blob/6b09cb3d6c893461f7d025498ecb7cb3ec02fb10/CHANGELOG_10.0.0_EN.md) · [CurseForge 10.0.0](https://www.curseforge.com/wow/addons/guia-del-aventurero/files/10136111)
+- [10.0.0 · CurseForge](https://www.curseforge.com/wow/addons/guia-del-aventurero/files/10136111)
