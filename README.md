@@ -7,14 +7,14 @@
     <a href="https://github.com/JKRiveroF/Wow/issues/new/choose">Incidencias / Issues</a>
   </p>
   <p>
-    <a href="https://github.com/JKRiveroF/Wow/tree/v11.0.0"><img src="https://img.shields.io/badge/version-11.0.0-3159a0" alt="11.0.0"></a>
+    <a href="https://github.com/JKRiveroF/Wow/tree/version-11.0.0"><img src="https://img.shields.io/badge/version-11.0.0-3159a0" alt="11.0.0"></a>
     <img src="https://img.shields.io/badge/WoW%20Forever-1.60.1%20%2F%2016001-9b5b28" alt="WoW Forever 1.60.1 · Interface 16001">
     <img src="https://img.shields.io/badge/languages-ES%20%2F%20EN-77529b" alt="Español / English">
     <a href="GuiaAventurero/LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-347748" alt="GPL-3.0"></a>
     <a href="https://www.curseforge.com/wow/addons/guia-del-aventurero"><img src="https://img.shields.io/curseforge/dt/1861114?label=CurseForge%20downloads&amp;logo=curseforge&amp;logoColor=white" alt="Descargas totales del proyecto / Total project downloads"></a>
   </p>
   <p>
-    <a href="https://raw.githubusercontent.com/JKRiveroF/Wow/v11.0.0/GuiaAventurero-ultima.zip"><strong>Descargar / Download 11.0.0 (.zip)</strong></a> ·
+    <a href="https://raw.githubusercontent.com/JKRiveroF/Wow/version-11.0.0/GuiaAventurero-ultima.zip"><strong>Descargar / Download 11.0.0 (.zip)</strong></a> ·
     <a href="https://github.com/JKRiveroF/Wow">GitHub</a> ·
     <a href="https://www.curseforge.com/wow/addons/guia-del-aventurero">CurseForge</a> ·
     <a href="https://www.paypal.me/JKRiveroF">PayPal</a>
@@ -48,7 +48,7 @@ Las recomendaciones de equipo son orientativas. Puede haber ranuras sin objetivo
 ### Instalación y actualización
 
 1. Cierra el juego. Si actualizas, guarda la carpeta anterior fuera de `AddOns` y copia los archivos `GuiaAventurero*.lua` y sus `.bak` de `WTF/**/SavedVariables`, tanto de cuenta como de personaje.
-2. [Descarga el ZIP 11.0.0 de GitHub](https://raw.githubusercontent.com/JKRiveroF/Wow/v11.0.0/GuiaAventurero-ultima.zip). Extrae la carpeta completa en `Interface/AddOns` sin mezclar versiones. Comprueba que existe `Interface/AddOns/GuiaAventurero/GuiaAventurero.toc`.
+2. [Descarga el ZIP 11.0.0 de GitHub](https://raw.githubusercontent.com/JKRiveroF/Wow/version-11.0.0/GuiaAventurero-ultima.zip). Extrae la carpeta completa en `Interface/AddOns` sin mezclar versiones. Comprueba que existe `Interface/AddOns/GuiaAventurero/GuiaAventurero.toc`.
 3. Activa el addon en la selección de personajes y abre `/ga`. Conserva los archivos de `SavedVariables` para que la guía migre el progreso y las estadísticas. Usa `/ga restaurar` para acceder al respaldo de la migración. Para volver a la versión anterior, cierra el juego y recupera juntos la carpeta y los guardados anteriores.
 
 ### Compatibilidad y límites
@@ -93,7 +93,7 @@ Gear recommendations are starting points for your search. Some slots may have no
 ### Installation and updates
 
 1. Close the game. If updating, move the old folder outside `AddOns` and back up the account and character `GuiaAventurero*.lua` files and their `.bak` copies under `WTF/**/SavedVariables`.
-2. [Download the 11.0.0 ZIP from GitHub](https://raw.githubusercontent.com/JKRiveroF/Wow/v11.0.0/GuiaAventurero-ultima.zip). Extract the complete folder into `Interface/AddOns` without mixing versions. Check for `Interface/AddOns/GuiaAventurero/GuiaAventurero.toc`.
+2. [Download the 11.0.0 ZIP from GitHub](https://raw.githubusercontent.com/JKRiveroF/Wow/version-11.0.0/GuiaAventurero-ultima.zip). Extract the complete folder into `Interface/AddOns` without mixing versions. Check for `Interface/AddOns/GuiaAventurero/GuiaAventurero.toc`.
 3. Enable the addon at character selection and open `/ga`. Keep your `SavedVariables` files so the guide can migrate progress and statistics. Use `/ga restaurar` to access the migration backup. To roll back, close the game and restore the old folder and its matching saved data together.
 
 ### Compatibility and limits
@@ -113,7 +113,7 @@ Read the [changes since 10.1.0](CHANGELOG.md#english) and see [files on CurseFor
 
 ## Integridad · Integrity
 
-**GuiaAventurero-ultima.zip · v11.0.0 · SHA-256**
+**GuiaAventurero-ultima.zip · 11.0.0 · SHA-256**
 
 ```text
 1986d9389f02d8ec8d8450c495a3fea27d4795fa65efe258e42645bf5717d096
