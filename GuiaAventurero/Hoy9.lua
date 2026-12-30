@@ -207,6 +207,77 @@ local function RitmoPropio()
 end
 
 ------------------------------------------------------------------------
+-- 10.1.1 (C17 P-04, Alpha 8): tiempo por sección de la ruta, activo e inactivo por separado
+------------------------------------------------------------------------
+-- GuiaAventureroDB.seccionesP04[ruta][sección] = { a = segundos activos, i = segundos inactivos }, por personaje y
+-- solo de la ruta en curso (la misma clave de ruta que tiempos9). Se suma con el mismo reloj de un segundo de Hoy
+-- (sin otro OnUpdate). Inactivo: con la marca de ausente o tras TOPE_INACTIVO segundos sin actividad (moverse,
+-- combatir, lanzar, recoger botín, misiones, experiencia, oro); un vuelo cuenta como activo. Solo mientras se sube
+-- de nivel (< 60). No cambia la ruta, los pasos ni la experiencia: solo lee la sección actual.
+-- Migración: la clave no existía; un valor que no sea una tabla se guarda en reparacionesP04 y se empieza de cero.
+-- Las versiones anteriores no leen esta clave (vuelta atrás sin errores).
+local TOPE_INACTIVO = 300
+local P04 = { ultimaActividad = nil }
+local function AhoraP04() local t = Consulta(GetTime); return type(t) == "number" and t == t and t or nil end
+local function ClaveRutaP04()
+  local R = GL.RUTA; local id = R and (R.claveTiempos or R.id)
+  return (type(id) == "string" and id ~= "" and id ~= "?") and id or nil
+end
+local function DatosP04(escribir)
+  local db = GuiaAventureroDB
+  if type(db) ~= "table" then return nil end
+  local t = db.seccionesP04
+  if type(t) == "table" then return t end
+  if not escribir then return nil end
+  if t ~= nil then
+    if type(db.reparacionesP04) ~= "table" then db.reparacionesP04 = {} end
+    if db.reparacionesP04.seccionesP04 == nil then db.reparacionesP04.seccionesP04 = t end
+  end
+  db.seccionesP04 = {}; return db.seccionesP04
+end
+function GL.ActividadP04() P04.ultimaActividad = AhoraP04() end
+-- Suma seg segundos a la sección actual. Devuelve "a", "i" o nil (no se ha contado).
+function GL.SumarSeccionP04(seg)
+  seg = Num(seg); if not seg or seg <= 0 or seg > 60 then return nil end
+  local R, db = GL.RUTA, GuiaAventureroDB
+  local s = type(db) == "table" and Contador(R and db.seccion and select(2, GL.TramoActual()))
+  local nv = Contador(Consulta(UnitLevel, "player"))
+  local ruta = ClaveRutaP04()
+  if not ruta or not s or not (R and R.secciones and R.secciones[s]) or not nv or nv >= 60 then return nil end
+  local ahora = AhoraP04()
+  if P04.ultimaActividad == nil or (ahora and ahora < P04.ultimaActividad) then P04.ultimaActividad = ahora end
+  local tipo
+  if Consulta(UnitIsAFK, "player") then tipo = "i"
+  elseif Consulta(UnitOnTaxi, "player") then tipo = "a"; P04.ultimaActividad = ahora
+  elseif ahora and P04.ultimaActividad and ahora - P04.ultimaActividad <= TOPE_INACTIVO then tipo = "a"
+  elseif ahora then tipo = "i"
+  else return nil end
+  local datos = DatosP04(true); if not datos then return nil end
+  local porRuta = datos[ruta]
+  if type(porRuta) ~= "table" then porRuta = {}; datos[ruta] = porRuta end
+  local e = porRuta[s]
+  if type(e) ~= "table" then e = { a = 0, i = 0 }; porRuta[s] = e end
+  e.a, e.i = Contador(e.a) or 0, Contador(e.i) or 0
+  e[tipo] = e[tipo] + seg
+  return tipo
+end
+-- Las max secciones con más tiempo activo de la ruta en curso: { {s, titulo, a, i}, ... }.
+function GL.SeccionesLentasP04(max)
+  local datos, ruta, R = DatosP04(false), ClaveRutaP04(), GL.RUTA
+  local porRuta = datos and ruta and datos[ruta]
+  local l = {}
+  if type(porRuta) ~= "table" or not (R and R.secciones) then return l end
+  for s, e in pairs(porRuta) do
+    local sec = type(s) == "number" and R.secciones[s]
+    local a, i = type(e) == "table" and Contador(e.a), type(e) == "table" and Contador(e.i)
+    if sec and a and a >= 60 then l[#l + 1] = { s = s, titulo = Texto(GL.TituloTramo(sec)) or (L"Sección" .. " " .. s), a = a, i = i or 0 } end
+  end
+  table.sort(l, function(x, y) if x.a ~= y.a then return x.a > y.a end; return x.s < y.s end)
+  while #l > (max or 5) do table.remove(l) end
+  return l
+end
+
+------------------------------------------------------------------------
 -- Pantalla
 ------------------------------------------------------------------------
 local ui
@@ -285,10 +356,9 @@ local function ColorClase(clase)
   return C.BLANCO
 end
 
-function GL.PintarHoy(f)
-  if not ui then Crear(f) end
-  local W = f:GetWidth() or 360
-  if W < 100 then W = 360 end
+-- 10.1.1 (C18, Alpha 7, refactorización): partes de GL.PintarHoy con nombre propio. Los bloques no cambian.
+-- Título, alto de la cabecera y botones de modo; devuelve el modo, si es la semana y el alto de la cabecera.
+local function PintarCabeceraHoy(f, W)
   local modoHoy = DB().hoyModo or "hoy"
   local semana = modoHoy == "semana"
   ui.titulo:SetText(modoHoy == "nivel" and L"Por nivel" or (semana and L"Esta semana" or L"Hoy"))
@@ -304,24 +374,11 @@ function GL.PintarHoy(f)
     sf:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 0)
   end
   for _, b in ipairs(ui.modo) do b:SetActivo(b.modo == modoHoy) end
-  -- 9.0: Por nivel es lo que era Personaje › Estadísticas (el resumen y la tabla de cada nivel)
-  local est = GL.modos and GL.modos.estadisticas
-  if modoHoy == "nivel" and est and est.panel then
-    ui.c:Hide()
-    ui.titulo:SetText(L"Por nivel")
-    if est.panel:GetParent() ~= f then est.panel:SetParent(f) end
-    est.panel:ClearAllPoints()
-    est.panel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -cabecera - 2)
-    est.panel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-    est.panel:Show()
-    if est.refrescar then pcall(est.refrescar) end
-    return
-  end
-  if est and est.panel and est.panel:GetParent() == f then est.panel:Hide() end
-  ui.c:Show()
-  local c = ui.c
-  W = math.max(1, W - 8)
-  c:SetWidth(W)
+  return modoHoy, semana, cabecera
+end
+
+-- Días del periodo (hoy, o los 7 de la semana) y sus etiquetas.
+local function LeerPeriodoHoy(semana)
   local dias = Dias()
   local lista, etiquetas = {}, {}
   local ahora=Num(Consulta(time))
@@ -334,7 +391,11 @@ function GL.PintarHoy(f)
   else
     table.insert(lista, dias[Hoy()] or {})
   end
-  local r = Sumar(lista)
+  return lista, etiquetas
+end
+
+-- Filtro de personaje (rc2, Q27): devuelve los totales del periodo ya filtrados.
+local function PintarFiltroHoy(f, c, W, lista, r)
   -- rc2 (Q27): consultar un personaje concreto o todos (preferencia guardada; si ya no está, todos)
   local QoL = GL.QoL
   local filtro = QoL and QoL.Pref("filtroPjHoy", nil, "string")
@@ -358,10 +419,11 @@ function GL.PintarHoy(f)
   ui.filtroPj.texto:SetText(L"Personaje" .. ": " .. (nombreF or L"todos"))
   ui.filtroPj:SetWidth(math.min(W, math.max(120, math.ceil(ui.filtroPj.texto:GetStringWidth() or 0) + 16)))
   if ui.filtroPj.SetActivo then ui.filtroPj:SetActivo(filtro ~= nil) end
-  local se = Vista(Consulta(GL.SesionActual))
-  ui.sub:SetText(C.GRIS .. (se and (L"Sesión de " .. Duracion(se.t)) or "") .. (r.t > 0 and (L"  ·  jugado " .. (semana and L"en la semana " or L"hoy ") .. Duracion(r.t)) or "") .. C.FIN)
-  ui.filtroPj:ClearAllPoints(); ui.filtroPj:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0); ui.filtroPj:Show()
-  local y = FilaTexto(ui.sub, c, 0, 22, W, 12) + 22 + 8
+  return r, QoL
+end
+
+-- Teselas de cifras del periodo; devuelve la altura siguiente.
+local function PintarTeselasHoy(c, W, r, y)
   -- Teselas: 3 columnas si caben; 2 (o 1) en ventanas muy estrechas.
   local columnas = W >= 288 and 3 or (W >= 190 and 2 or 1)
   local tw = math.floor((W - (columnas - 1) * 6) / columnas)
@@ -383,7 +445,7 @@ function GL.PintarHoy(f)
       local altoK = Medir(t.k, tw - 16, 10)
       t.v:ClearAllPoints()
       t.v:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -(6 + altoK + 4))
-      t.v:SetText((i == 1 and "|cffa48cff" or C.BLANCO) .. valores[i] .. C.FIN)
+      t.v:SetText((i == 1 and GL.TonoTexto103() or C.BLANCO) .. valores[i] .. C.FIN)
       local altoV = Medir(t.v, tw - 16, 14)
       alto = math.max(alto, 6 + altoK + 4 + altoV + 6)
     end
@@ -391,6 +453,11 @@ function GL.PintarHoy(f)
     y = y + alto + 6
   end
   y = y + 6
+  return y
+end
+
+-- Gráfico de XP (plegable, rc2 Q36); devuelve la altura siguiente.
+local function PintarGraficoHoy(f, c, W, semana, lista, etiquetas, r, QoL, y)
   -- gráfico
   ui.cabGrafico:ClearAllPoints()
   ui.cabGrafico:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -y)
@@ -405,6 +472,8 @@ function GL.PintarHoy(f)
       GL.PintarHoy(f)
     end, nil, 14)
     ui.plegarGrafico:SetWidth(20)
+    -- 10.1.1 (C16 U-05): zona de clic de 20 × 20 con el mismo dibujo de 20 × 14 (3 px más arriba y abajo)
+    if ui.plegarGrafico.SetHitRectInsets then pcall(ui.plegarGrafico.SetHitRectInsets, ui.plegarGrafico, 0, 0, -3, -3) end
     if GL.Ayuda then GL.Ayuda(ui.plegarGrafico, L"Plegar o desplegar", L"Oculta o muestra el gráfico. Las cifras de arriba siguen a la vista. Se recuerda.") end
   end
   ui.plegarGrafico.texto:SetText(plegado and "+" or "–")
@@ -462,6 +531,11 @@ function GL.PintarHoy(f)
   end
   y = y + 18
   end   -- rc2 (Q36): fin del gráfico desplegado
+  return y
+end
+
+-- Personajes del periodo; devuelve la altura siguiente.
+local function PintarPersonajesHoy(c, W, r, semana, y)
   -- personajes
   local pjs = {}
   for _, p in pairs(r.pj) do if (p.xp or 0) > 0 or (p.q or 0) > 0 or (p.t or 0) > 0 then table.insert(pjs, p) end end
@@ -479,7 +553,7 @@ function GL.PintarHoy(f)
     t:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -y)
     local niv = (p.n0 and p.n1 and p.n1 > p.n0) and (p.n0 .. " " .. GL.Icono("→") .. " " .. p.n1) or tostring(p.n1 or "?")
     t:SetText(ColorClase(p.clase) .. (p.nombre or "?") .. (p.reino and (" - "..p.reino) or "") .. C.FIN .. C.GRIS .. L"  nivel " .. niv .. "  ·  " .. C.FIN ..
-      "|cffa48cff" .. Miles(p.xp) .. " XP" .. C.FIN .. C.GRIS .. "  ·  " .. (p.q or 0) .. L" misiones  ·  " .. Duracion(p.t or 0) .. C.FIN)
+      GL.TonoTexto103() .. Miles(p.xp) .. " XP" .. C.FIN .. C.GRIS .. "  ·  " .. (p.q or 0) .. L" misiones  ·  " .. Duracion(p.t or 0) .. C.FIN)
     t:Show()
     y = y + Medir(t, W - 8, 12) + 4
   end
@@ -490,6 +564,11 @@ function GL.PintarHoy(f)
     y = y + Medir(t, W - 8, 12) + 4
   end
   y = y + 8
+  return y
+end
+
+-- Esta sesión, experiencia que falta y sesión anterior; devuelve la sesión anterior y la altura siguiente.
+local function PintarSesionHoy(c, W, se, y)
   -- sesión (antes en Estadísticas)
   ui.cabSesion:ClearAllPoints()
   ui.cabSesion:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -y)
@@ -518,6 +597,11 @@ function GL.PintarHoy(f)
   ui.anterior:SetText(an and (C.GRIS .. L"Sesión anterior" .. (an.fin and (" (" .. (Texto(Consulta(date,"%d/%m",an.fin)) or "—") .. ")") or "") .. ": " ..
     Duracion(an.t) .. ", " .. Miles(an.xp) .. L" XP, " .. ((GL.DineroConSigno and GL.DineroConSigno(an.oro or 0)) or "") .. ", " .. (an.q or 0) .. L" misiones" .. C.FIN) or "")
   if an then y = y + Medir(ui.anterior, W - 8, 12) + 4 end
+  return an, y
+end
+
+-- Oro neto de esta sesión frente a la anterior (rc2 Q26, rc3 RC2-REAL-002); devuelve la altura siguiente.
+local function PintarComparacionHoy(c, W, se, an, y)
   -- rc2 (Q26): oro neto de esta sesión frente a la anterior, con sus duraciones
   if not ui.comparar then ui.comparar = GL.Texto(c, "GameFontHighlightSmall") end
   ui.comparar:ClearAllPoints(); ui.comparar:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -y)
@@ -557,6 +641,69 @@ function GL.PintarHoy(f)
     for _, par in ipairs(ui.cmp) do par.k:Hide(); par.v:Hide() end
     if an then y = y + 4 end
   end
+  return y
+end
+
+-- 10.1.1 (C17 P-04): las 5 secciones más lentas de la ruta (tiempo activo, con el inactivo aparte). Sin datos, nada.
+local function PintarSeccionesHoy(c, W, y)
+  if not ui.cabSecciones then ui.cabSecciones = GL.Texto(c, "GameFontHighlightSmall"); ui.secciones = GL.Texto(c, "GameFontHighlightSmall") end
+  local l = GL.SeccionesLentasP04(5)
+  if #l == 0 then ui.cabSecciones:Hide(); ui.secciones:Hide(); return y end
+  ui.cabSecciones:ClearAllPoints(); ui.cabSecciones:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -y)
+  ui.cabSecciones:SetText(C.GRIS .. L"SECCIONES MÁS LENTAS (TIEMPO ACTIVO)" .. C.FIN); ui.cabSecciones:Show()
+  y = y + Medir(ui.cabSecciones, W, 12) + 4
+  local t = {}
+  for k, e in ipairs(l) do
+    t[k] = e.titulo .. C.GRIS .. "  ·  " .. C.FIN .. Duracion(e.a) .. (e.i >= 60 and (C.GRIS .. L"  ·  inactivo " .. Duracion(e.i) .. C.FIN) or "")
+  end
+  ui.secciones:ClearAllPoints(); ui.secciones:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -y)
+  ui.secciones:SetText(table.concat(t, "\n")); ui.secciones:Show()
+  return y + Medir(ui.secciones, W - 8, 12) + 6
+end
+
+-- 10.2.4: lo que usa la vista nueva (VistaCuenta103.lua). Totales de hoy o de la semana, por personaje si se pide
+GL.Hoy103 = { Duracion = Duracion, Miles = Miles,
+  Leer = function(semana, filtro) local lista = LeerPeriodoHoy(semana); return Sumar(lista, filtro), Sumar(lista) end,
+  Dias = function() return LeerPeriodoHoy(true) end, Sumar = function(d) return Sumar({ d }) end, Sesion = function() return Vista(Consulta(GL.SesionActual)) end, Franja = Franja }
+
+function GL.PintarHoy(f)
+  if not ui then Crear(f) end
+  local W = f:GetWidth() or 360
+  if W < 100 then W = 360 end
+  local modoHoy, semana, cabecera = PintarCabeceraHoy(f, W)
+  -- 9.0: Por nivel es lo que era Personaje › Estadísticas (el resumen y la tabla de cada nivel)
+  local est = GL.modos and GL.modos.estadisticas
+  if modoHoy == "nivel" and est and est.panel then
+    ui.c:Hide()
+    ui.titulo:SetText(L"Por nivel")
+    if est.panel:GetParent() ~= f then est.panel:SetParent(f) end
+    est.panel:ClearAllPoints()
+    est.panel:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -cabecera - 2)
+    est.panel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+    est.panel:Show()
+    if est.refrescar then pcall(est.refrescar) end
+    return
+  end
+  if est and est.panel and est.panel:GetParent() == f then est.panel:Hide() end
+  ui.c:Show()
+  local c = ui.c
+  W = math.max(1, W - 8)
+  c:SetWidth(W)
+  local lista, etiquetas = LeerPeriodoHoy(semana)
+  local r = Sumar(lista)
+  local QoL
+  r, QoL = PintarFiltroHoy(f, c, W, lista, r)
+  local se = Vista(Consulta(GL.SesionActual))
+  ui.sub:SetText(C.GRIS .. (se and (L"Sesión de " .. Duracion(se.t)) or "") .. (r.t > 0 and (L"  ·  jugado " .. (semana and L"en la semana " or L"hoy ") .. Duracion(r.t)) or "") .. C.FIN)
+  ui.filtroPj:ClearAllPoints(); ui.filtroPj:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0); ui.filtroPj:Show()
+  local y = FilaTexto(ui.sub, c, 0, 22, W, 12) + 22 + 8
+  y = PintarTeselasHoy(c, W, r, y)
+  y = PintarGraficoHoy(f, c, W, semana, lista, etiquetas, r, QoL, y)
+  y = PintarPersonajesHoy(c, W, r, semana, y)
+  local an
+  an, y = PintarSesionHoy(c, W, se, y)
+  y = PintarComparacionHoy(c, W, se, an, y)
+  y = PintarSeccionesHoy(c, W, y)
   ui.compartir:ClearAllPoints()
   ui.compartir:SetPoint("TOPLEFT", c, "TOPLEFT", 0, -y)
   ui.compartir:SetPoint("TOPRIGHT", c, "TOPRIGHT", 0, -y)
@@ -575,6 +722,11 @@ table.insert(GL.alIniciar, function()
     if registro and acumulado>0 then registro.t=(Contador(registro.t) or 0)+acumulado end
     acumulado=0
   end
+  -- 10.1.1 (C17 P-04): actividad del jugador (solo apunta la hora; no calcula nada)
+  local act=CreateFrame("Frame")
+  for _,e in ipairs({"PLAYER_STARTED_MOVING","PLAYER_REGEN_DISABLED","UNIT_SPELLCAST_SUCCEEDED","LOOT_OPENED","QUEST_ACCEPTED","QUEST_TURNED_IN","PLAYER_XP_UPDATE","PLAYER_MONEY","PLAYER_ENTERING_WORLD"}) do pcall(act.RegisterEvent,act,e) end
+  act:SetScript("OnEvent",function(_,evento,unidad) if evento~="UNIT_SPELLCAST_SUCCEEDED" or unidad=="player" then GL.ActividadP04() end end)
+  GL.ActividadP04()
   f:SetScript("OnEvent",function(_,evento)
     if evento=="PLAYER_LOGOUT" then Volcar();return end
     if evento=="PLAYER_ENTERING_WORLD" then
@@ -589,6 +741,7 @@ table.insert(GL.alIniciar, function()
   f:SetScript("OnUpdate",function(_,dt)
     dt=Contador(dt);if not dt or dt>60 then return end
     reloj=reloj+dt;if reloj<1 then return end
+    pcall(GL.SumarSeccionP04,reloj)   -- 10.1.1 (C17 P-04)
     local h,k=Hoy(),Identidad()
     if h~=dia or k~=ident then
       Volcar();registro,dia,ident=nil,h,k
@@ -629,5 +782,6 @@ if GL.AnadirIngles then GL.AnadirIngles({
   ["Plegar o desplegar"] = "Collapse or expand",
   ["Oculta o muestra el gráfico. Las cifras de arriba siguen a la vista. Se recuerda."] = "Hides or shows the chart. The figures above stay visible. It is remembered.",
   ["Oro neto: esta sesión "] = "Net gold: this session ", ["Oro neto por sesión"] = "Net gold per session",
+  ["SECCIONES MÁS LENTAS (TIEMPO ACTIVO)"] = "SLOWEST SECTIONS (ACTIVE TIME)", ["  ·  inactivo "] = "  ·  idle ", ["Sección"] = "Section",
   ["Sesión actual"] = "Current session", ["Diferencia"] = "Difference", [" · anterior "] = " · previous ", [" · diferencia "] = " · difference ",
 }) end

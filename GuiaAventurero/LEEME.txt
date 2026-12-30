@@ -1,9 +1,39 @@
-GUÍA DEL AVENTURERO 1-60 — versión 10.1.0
+GUÍA DEL AVENTURERO 1-60 — versión 11.0.0
 WoW Forever, en español o en inglés · Creado por JKRiveroF
 Licencia GPL-3.0 (archivo LICENSE).
 
-Al llegar al 60 puedes elegir objetivos o seguir la ruta. Alpha en pruebas.
-At 60 you can choose goals or keep following the route. Alpha test build.
+La leyenda se ajusta al ancho del mapa y deja libre la lista de jefes.
+«Objetivo» indica el reparto previsto de talentos tras cada paso del plan.
+Los nombres de zona conservan sus tildes al compartir progreso en grupo.
+
+The legend fits the map width and stays clear of the boss list.
+“Target” shows the planned talent distribution after each step.
+Group updates preserve accents in zone names.
+
+Botín y mecánicas
+  En la ficha de una mazmorra o banda y durante una visita, pulsa el nombre
+  del jefe para ver su botín. Si hay consejos, pulsa «Mecánicas» debajo para
+  leerlos. Se mantienen abiertos al actualizar el botín y se pliegan al
+  cerrar la fila o elegir otro jefe.
+
+Mapas de mazmorras y bandas
+  Pulsa «Recorrido» junto a las plantas para mostrar u ocultar la línea.
+  Si no hay espacio, el botón pasa a otra fila y deja libre la leyenda.
+  Click Route next to the floors to show or hide the line. On narrow maps
+  the button moves to its own row so the legend stays clear.
+
+Campos de batalla y jefes raros
+  En los cuatro campos de batalla, la flecha muestra tu posición y orientación
+  cuando el cliente lo permite. Los aros señalan tu posición al abrir el mapa.
+  Desde fuera puedes abrir /ga campo para consultar los mapas sin la flecha.
+  En las mazmorras, una estrella azul identifica a los jefes raros. Solo suman
+  al contador cuando los marcas o los derrotas. Nunca son el siguiente jefe.
+
+Al llegar al 60 puedes elegir objetivos o seguir la ruta.
+At 60 you can choose goals or keep following the route.
+
+En Ajustes > Avanzado > Datos puedes activar la auditoría de 678 objetos. Se pausa en combate y guarda las lecturas aparte. Puedes reanudarla o borrar solo sus datos.
+In Settings > Advanced > Data you can start an optional audit of 678 items. It pauses in combat and stores readings separately. You can resume it or delete only its data.
 
 La guía reúne el leveo en una ruta para la Alianza y otra para la Horda.
 La ventana principal mide 400×490, la compacta tiene 300 de ancho y la
@@ -21,9 +51,10 @@ ACTUALIZAR DESDE UNA VERSIÓN ANTERIOR
   en Interface/AddOns, de forma que quede
   Interface/AddOns/GuiaAventurero/GuiaAventurero.toc.
   No mezcles archivos de versiones anteriores con los de esta.
-- Tu progreso y tus ajustes se conservan: al entrar, la guía los lee y los
-  pone al día sola. Si algo no sale bien, /ga restaurar devuelve lo
-  guardado antes de la versión nueva.
+- La guía actualiza tu progreso y tus ajustes al entrar. Si hay un problema
+  con la ruta, /ga restaurar muestra la copia aunque la ventana no se abra.
+  Comprueba su fecha antes de restaurar. Si los datos son de un esquema más
+  reciente, se desactiva la guía. Usa una versión compatible con esos datos.
 - Desde la 9.8.6 no hay botón de pesca. Si lo usabas y te dejó la caña
   puesta o la música bajada, al entrar recuperas tus armas y tus volúmenes.
 
@@ -41,8 +72,9 @@ Los primeros 5 minutos
      (y GuiaLeveo_Kalimdor y GuiaLeveo_Reinos si siguen ahí).
   2. La guía elige sola la ruta de tu facción y te pone en la sección
      de tu nivel. Si no, escribe /ga nivel.
-  3. Sigue la flecha: lleva al destino del paso. Al hacer las misiones el
-     paso avanza solo (si no, > o /ga sig).
+  3. Sigue la flecha. En las rutas de facción del 1 al 59 acepta y entrega
+     a mano. Pulsa Siguiente o escribe /ga sig. El avance automático se
+     activa en Ajustes › Automatismos y viene apagado en personajes nuevos.
   4. Lo más usado: /ga (ventana), nivel, vista (mirar otra sección
      sin moverte), informe (para avisar de un fallo) y opciones.
   5. ¿Te pierdes? /ga ayuda enseña los comandos por temas.
@@ -79,14 +111,17 @@ Venir de GuiaLeveo (versiones anteriores a la 9.5)
   Es para el cliente de WoW Forever (interfaz 16001). No funciona en la 1.12.
 
 Uso
-  Casi todo se hace con los botones de la ventana y con Ajustes. Desde la
-  9.7.6 los comandos que hacían lo mismo que un botón o una casilla ya no
-  existen; si escribes uno, la guía te dice dónde está ahora.
+  Casi todo se hace con los botones de la ventana y con Ajustes. Si escribes
+  un comando retirado, la guía indica dónde encontrar la opción.
+  /ga opciones          abrir Ajustes
+  /ga novedades         consultar los cambios (también /ga cambios)
+  /ga version           consultar la versión instalada (también /ga versión)
   /ga                   mostrar u ocultar la ventana
   /ga nivel             saltar a la sección de tu nivel
   /ga sig | ant         paso siguiente o anterior
   /ga vista [n]         vista previa de una sección sin mover tu progreso
   /ga preparar [mazmorra] qué te conviene hacer antes de dejar la zona
+  /ga campo             el mapa y los objetivos de cada campo de batalla
   /ga ignorados         vuelven a contar los objetivos ignorados
   /ga llegada           horas que te faltan para el 60 a tu ritmo
   /ga resumen [n]       resumen de la última sección acabada, o de la n
@@ -101,8 +136,11 @@ Uso
                         precio, preciosubasta, rendimiento y questie on|off
   /ga tutorial          volver a ver las pantallas del primer uso
   /ga reset             recolocar las ventanas y devolver el tamaño inicial
-  /ga restaurar [si | cuenta | copia] copia de seguridad de lo guardado
-                        antes de la última versión nueva
+  /ga restaurar         consultar la fecha y la versión de la copia
+  /ga restaurar si      restaurar el personaje y recargar fuera de combate
+  /ga restaurar cuenta  restaurar el personaje y la cuenta y recargar
+  /ga restaurar copia   sustituir la copia por el estado actual de la guía
+                        (solo si la guía ha arrancado)
   /ga perfil principiante | normal | veterano  ajustes de partida
   /ga ayuda [tema]      comandos por temas: ruta, personaje, profesiones,
                         ventana, datos y diagnóstico
@@ -119,7 +157,7 @@ Uso
 Ventana
   Arriba: el icono de la ruta, tu nivel, los botones de la flecha (muestra u
   oculta la flecha), del modo compacto (la nota) y de las opciones (la rueda
-  dentada), y las pestañas Guía, Personaje (Talentos, Hechizos y Equipo;
+  dentada), y las pestañas Guía, Personaje (Talentos, Hechizos y Clase;
   las estadísticas por nivel están en Cuenta › Hoy),
   Profesiones y Exploración (zona, coordenadas, misiones de la guía en la
   zona que llevas hechas y destino de la flecha). Las opciones se abren con
@@ -217,9 +255,9 @@ Ventana
                El texto largo del paso sale al pasar el ratón por la tarjeta.
                «Otras misiones cerca» despliega las opcionales cercanas. Abajo,
                la línea «Luego» y los botones Atrás, Mi nivel y Siguiente.
-               En el tutorial eliges «Automático» (la guía avanza y pone los
-               talentos sola) o «Lo hago yo» (tú avanzas y los pones); viene
-               «Lo hago yo» y se cambia en Ajustes › Automatismos.
+               En el tutorial puedes elegir cada automatismo por separado.
+               En Ajustes › Automatismos, «Automático» y «Lo hago yo»
+               cambian el avance, la flecha al llegar y los talentos.
                Con «Guía clara», Hechizos, Talentos, Exploración y Mazmorras
                también enseñan arriba lo que toca ahora (Para aprender ya,
                Ahora, Dónde estás, Para tu nivel ahora) y pliegan lo demás en
@@ -269,7 +307,22 @@ Tamaño
   filas según el alto. El tamaño se guarda por personaje y /ga reset
   lo devuelve al inicial.
 
+Reparación con oro
+  En Ajustes › Automatismos › Vendedor puedes activar la reparación con
+  tu oro. Solo se conserva activada si ya la tenías marcada expresamente.
+  Respeta tu reserva de oro. Para omitirla mantén pulsada Mayús al abrir
+  el vendedor. «Apagar todos» también desactiva la reparación.
+
+Grupo
+  «Compartir tu paso con el grupo» controla el envío de tu posición en la
+  ruta, tu zona y las misiones del diario. Con la misma versión, ruta, inicio
+  y paso identificable puedes ver por dónde va cada compañero. Si el paso
+  no se puede comparar, la ficha indica «Ruta distinta o desconocida».
+  Se leen las listas de misiones del formato antiguo. Para ver los pasos
+  entre dos jugadores, ambos deben usar la misma versión de la guía.
+
 Avance automático
+  Actívalo en Ajustes › Automatismos para que la guía avance sola.
   El addon mira en el juego qué misiones de la guía tienes aceptadas, con los
   objetivos listos o ya entregadas:
   - Si todas las misiones del paso están hechas, pasa solo al siguiente paso.
@@ -293,10 +346,13 @@ Flecha
   continente sigue apuntando y te dice la zona; si está en otro continente
   te dice a cuál ir. En cuevas y mazmorras el juego no da posición y la
   flecha se oculta. Al llegar a un PNJ del paso que no es de misión
-  (instructor, maestro de vuelo, vendedor), la flecha pasa sola al siguiente
-  destino del paso.
+  (instructor, maestro de vuelo, vendedor), la flecha cambia al siguiente
+  si tienes activado «Siguiente destino al llegar».
 
 Misiones automáticas
+  En las rutas de facción del 1 al 59 aceptas y entregas las misiones
+  manualmente, incluso con esta opción activada. En los demás casos,
+  para automatizarlo activa la opción en Ajustes › Automatismos.
   La guía usa el nivel mínimo de aceptación y comprueba las entregas
   previas conocidas. Al nivel 48 puedes coger una misión de nivel 50
   si su mínimo es 44. Si exige el 50, la guía espera hasta que lo alcances.
@@ -471,6 +527,10 @@ Talentos automáticos
     toca nada.
   Se quita en las opciones. El botón "Poner
   talentos" lo hace cuando quieras.
+  - En Especialización eliges también la modalidad: el plan de la guía, leveo
+    en solitario o leveo en mazmorras. Cambiarla no quita puntos.
+  - Si tus puntos se apartan del plan, la guía lo cuenta en «Ahora». No hace
+    falta reasignar por unas pocas diferencias.
 
 Mapa
   - El addon pone el punto de ruta del propio juego en el destino de la
@@ -569,7 +629,7 @@ OTRAS AYUDAS
   - Sin atajos de teclado.
   - Perfiles de partida por personaje: /ga perfil principiante, normal o
     veterano. El perfil veterano solo enciende automatismos si lo pides y
-    nunca activa la venta de objetos grises.
+    nunca activa la venta de objetos grises ni la reparación con tu oro.
   - Botón «¿Atascado? Comprobar paso» (también /ga comprobar): enseña las
     misiones del paso y su estado sin tocar tu diario.
   - Convivencia con Questie: /ga questie on|off. Con Questie cargado, la
@@ -577,6 +637,90 @@ OTRAS AYUDAS
     duplicarlos. No cambia los ajustes de Questie.
   - /ga centro reúne las herramientas con su comando, y /ga rendimiento
     dice la memoria aproximada (y la CPU si el cliente deja medirla).
+
+FUENTES Y ATRIBUCIÓN
+  - QuestieDB (github.com/Questie/QuestieDB), del equipo de Questie y sus
+    colaboradores: requisitos, cadenas, recompensas y reputación de las
+    misiones, misiones opcionales, vendedores e instructores, criaturas,
+    recolección, posiciones y nombres. Se usan datos, no el programa. Su
+    licencia: el equipo acepta la reutilización con la GPLv3, la misma de
+    esta guía, pero avisa de que no puede hablar por todos los
+    colaboradores históricos.
+    Questie no participa en esta guía ni la avala.
+  - cMaNGOS (base de datos de Classic 1.12): bestias domesticables y parte de
+    las misiones de mascotas, los hechizos, enemigos y rondas de las mazmorras, y
+    las posiciones con que se contrastan los recorridos. Tampoco participa en esta
+    guía ni la avala.
+  - Data from ForeverDB.net (https://foreverdb.net), versión 1.60.1.71542 del
+    juego: botín visto en Forever, encuentros, niveles, entradas y habilidades
+    de los jefes de mazmorras y bandas (DatosInstancias102.lua); y, de la
+    versión 1.60.1.71619, recompensas de misión (RecompensasRuta.lua), niveles
+    mínimos (RequisitosRuta.lua), lugares de las misiones de mazmorra
+    (MazmorrasLeveo.lua), árboles y repartos de talentos (DatosTalentos.lua) y
+    piezas de JcJ con su clase, reputación e intendente (DatosJcJ.lua).
+    Licencia
+    GPL-3.0 con atribución: esta línea debe conservarse. ForeverDB.net no
+    participa en esta guía ni la avala.
+  - Guías de Forever de Warcraft Tavern (https://www.warcrafttavern.com) y páginas
+    de https://warcraft.wiki.gg: consultadas para saber qué suelta cada jefe, qué
+    hace, qué pide cada misión y por dónde se pasa. También los avisos de cambios
+    de Blizzard que recoge, hasta el 18 de diciembre. Solo se toman los datos; los
+    textos de la guía están escritos con palabras propias.
+  - Warcraft DB (https://forever.warcraftdb.com): consultada para situar trece
+    jefes en el mapa y ver qué ha soltado cada uno en Forever. Solo se toman los datos; no
+    hay imágenes ni textos suyos. No participa en esta guía ni la avala.
+  - Classic WoW Forever (https://classicwowforever.com), CC BY 4.0: qué objetos
+    han caído de cada jefe en Cima Hyjal, Cavernas del Túmulo y Guarida de
+    Onyxia, según sus recuentos del 23 de diciembre de 2026. Solo los nombres y
+    si se han visto caer; en la guía no se enseña ninguna probabilidad.
+  - Talents Forever (https://talentsforever.com), Icy Veins y forg.gg: qué hacen
+    algunos jefes de las mazmorras nuevas y de Hyjal, contado con palabras
+    propias.
+  - OpenMap (https://github.com/openmap-world/openmap), licencia MIT: posiciones
+    del diario del juego, consultadas para contrastar las marcas de los jefes.
+    No se incluye nada suyo.
+  - Forever Dungeon Routes 1.7.3, de Checkov23 (GPL-3.0 o posterior): recorridos
+    de 23 plantas (RecorridosMapas102.lua), modificados. Los de otras 62 son líneas
+    calculadas por la guía sobre sus dibujos; en 49 de ellas, las salas y su orden
+    salen de un recorrido publicado, y varios huecos se cierran con las rondas de
+    criaturas de CMaNGOS Classic.
+  - ProfessionsForever, de ThreeLightsInTheDark (GPL-3.0),
+    https://github.com/ThreeLightsInTheDark/ProfessionsForever: vendedores de
+    materiales de profesión y recetas de esos materiales
+    (MaterialesProfesion103.lua). Los vendedores que nadie ha visto aún en Forever
+    vienen de CMaNGOS Classic-DB (GPL-3.0). También todas las recetas, sus niveles
+    y quién las enseña (DatosRecetas103.lua y DatosRangos103.lua), que reúne de las tablas del cliente
+    1.60.1.71619, ForeverDB.net, forever-db (GPL-3.0), ForeverTDB (GPL-2.0 o
+    posterior), QuestieDB y CMaNGOS. No participa en esta guía ni la avala.
+  - Encantamientos (DatosEncantos103.lua): efectos, niveles y orden de JcE de
+    ForeverDB.net (https://foreverdb.net), versión 1.60.1.71619, GPL-3.0 con
+    atribución. Los de JcJ siguen las guías de JcJ de Forever de ConquestCapped
+    (https://conquestcapped.com). Ninguno participa en esta guía ni la avala.
+  - Números de los encuentros con jefes (DatosEncuentros103.lua): Warcraft Wiki
+    (https://warcraft.wiki.gg, CC BY-SA 4.0), DungeonPlanner de xdk78 (licencia MIT,
+    Copyright (c) 2026 xdk78) y AdventureGuideClassic de fooxytv (GPL-3.0). Solo se
+    toman los números. Ninguno participa en esta guía ni la avala.
+  - WoWSims Forever (https://github.com/wowsims/forever), licencia MIT,
+    Copyright (c) 2022 wowsims team: estadísticas, efectos y medidas del
+    simulador con que se eligen y ordenan las piezas de Pre-banda. Solo se
+    toman datos y medidas; no se incluye su código. No participa en esta guía
+    ni la avala.
+  - AllTheThings (https://github.com/ATTWoWAddon/AllTheThings), perfil Forever,
+    licencia MIT, Copyright (c) 2026 AllTheThings WoW Addon: procedencias,
+    sellos de canje, especializaciones de fabricación y recompensas de las
+    misiones de mazmorra, contrastadas con QuestieDB y ForeverDB. Solo se
+    toman datos. No participa en esta guía ni la avala.
+  - LibForeverProfessions (https://github.com/Danpiel/LibForeverProfessions),
+    licencia MIT, Copyright (c) 2026 Danpiel: precios de vendedor de 87
+    reactivos (Profesiones102/PreciosVendedor1023.lua) y contraste de recetas,
+    materiales, habilidad y nombres del cliente. Esos precios vienen de EG Link
+    (Efficient Games, https://efficient.games, CC BY 4.0), combinados y
+    redondeados por la librería. Solo se toman datos. No participa en esta guía
+    ni la avala.
+  - Son datos documentales: la guía los marca «sin comprobar en el juego»
+    y no equivalen a haberlos visto en WoW Forever.
+  - QuestieDB data by the Questie team and contributors, reused under the
+    GPLv3. Questie is not affiliated with this addon and does not endorse it.
 
 LIMITACIONES CONOCIDAS
   - Falta comprobar en el cliente los tamaños de fuente del 80 al 150 %,
@@ -592,6 +736,11 @@ LIMITACIONES CONOCIDAS
     mapas de mazmorra y algunas posiciones salen de Wowhead (Forever) y de
     referencias de Classic: la guía marca en cada ficha lo que no está
     confirmado. Los mapas de mazmorra son orientativos.
+  - Mapas de la 10.2.0: ningún mapa ni posición está certificado dentro del
+    juego. El exterior del Bastión Faucenegra es el menos preciso: la
+    referencia disponible tiene poca resolución. Los jefes sin marca
+    llevan su referencia de sala escrita. Los créditos de los mapas están en
+    CREDITOS-MAPAS.txt.
   - Profesiones: las cantidades de materiales son estimadas y la
     disponibilidad de todas las recetas no está garantizada.
   - Recomendaciones de equipo, compras y desplazamientos son orientativas.

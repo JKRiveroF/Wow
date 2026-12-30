@@ -189,13 +189,14 @@ local function Estimar(s, p)
 end
 GL.EstimarPaso = Estimar
 
--- Lo de una sección (desde el paso 'desde', incluido): segundos, pasos con tiempo de verdad, total de pasos
+-- Lo de una sección (desde el puesto 'desde' de su orden de visita, incluido): segundos, pasos con tiempo de verdad, total de pasos
 local function EstimarSeccion(s, desde, saltarHechos)
   local R = GL.RUTA
   local sec = R and R.secciones[s]
   if not sec then return 0, 0, 0 end
   local total, conocidos, n = 0, 0, 0
-  for i = desde or 1, #sec.pasos do
+  for k, i in ipairs(GL.PasosDeSeccion(s)) do
+    if k >= (desde or 1) then
     local hecho = false
     if saltarHechos and GL.EstadoPaso then
       local ok, e = pcall(GL.EstadoPaso, sec.pasos[i]); hecho = ok and e == "hecho"
@@ -204,6 +205,7 @@ local function EstimarSeccion(s, desde, saltarHechos)
       local t, f = Estimar(s, i)
       total, n = total + t, n + 1
       if f == "tuyo" or f == "cuenta" then conocidos = conocidos + 1 end
+    end
     end
   end
   return total, conocidos, n
@@ -215,8 +217,9 @@ function GL.EstimarRestoRuta()
   local R, db = GL.RUTA, DB()
   if not R or not db.seccion then return nil end
   local total, conocidos, n = 0, 0, 0
-  for s = db.seccion, #R.secciones do
-    local t, c, k = EstimarSeccion(s, s == db.seccion and (db.paso or 1) or 1, s == db.seccion)
+  local tramo, puesto = GL.PuestoTramo()
+  for s = tramo, #R.secciones do
+    local t, c, k = EstimarSeccion(s, s == tramo and puesto or 1, s == tramo)
     total, conocidos, n = total + t, conocidos + c, n + k
   end
   return total, n > 0 and conocidos / n or 0
@@ -275,7 +278,7 @@ function GL.EtiquetaPaso(s, p)
   local _, ti = Tipo(paso)
   local t, f = Estimar(s, p)
   local v = Cuenta()[s .. ":" .. p]
-  local partes = { GL.IconoTipo(paso, 12) .. " " .. C.GRIS .. string.upper(ti.n) .. C.FIN }
+  local partes = { GL.IconoTipo(paso, 12) .. " " .. C.GRIS .. GL.Mayusculas(ti.n) .. C.FIN }
   local tu = (f == "tuyo" and L"tú: " or L"tú: ~") .. math.max(1, math.floor(t / 60 + 0.5)) .. L" min"
   if f ~= "fijo" then
     if type(v) == "table" and Num(v.t) and f ~= "cuenta" then tu = tu .. L" · media " .. math.max(1, math.floor(v.t / 60 + 0.5))

@@ -44,9 +44,7 @@ local function evaluar(d,ctx,req)
  if type(can.datos)~='table' or type(can.datos.item)~='table' or can.datos.item.id~=req.id then return pending('identidad_candidato') end
  local ch=d.C.Cambios(c.datos,can.datos.final,p,d.build,d.membresia,d.reglas)
  if ch.estado~='umbrales' then return pending('conjuntos_'..tostring(ch.motivo)) end
- -- Evitar sumar bonificaciones a estadísticas con posibles solapamientos/caps.
- -- No ocultar la pérdida de un bonus aunque el score de atributos aumente.
- if #ch.ganadas>0 or #ch.perdidas>0 then return {estado='pendiente',motivo='interacciones_conjunto',cambios=ch} end
+ -- Revisar también los umbrales conservados. Una condición puede variar su efecto.
  -- E-R34: no puntuar, ni siquiera sin caps declarados, sin revisión contextual.
  local lc=req.contextoLimites
  if type(lc)~='table' or lc.build~=d.build or lc.nivel~=p.nivel then return pending('contexto_limite_build_nivel') end
@@ -54,9 +52,9 @@ local function evaluar(d,ctx,req)
  -- E-R47: every item/variant in both configurations needs explicit effect coverage.
  -- Never inject AP/SP, proc averages or aura values into the API stats.
  if type(d.F)~='table' or type(d.F.Validar)~='function' then return pending('motor_cobertura_efectos') end
- local fx=d.F.Validar(d.X,c.datos,can.datos.final,p,modo,d.build,req.contextoEfectos,lc,req.evidenciaEfectos)
+ local fx=d.F.Validar(d.X,c.datos,can.datos.final,p,modo,d.build,req.contextoEfectos,lc,req.evidenciaEfectos,ch)
  if type(fx)~='table' then return pending('motor_cobertura_efectos') end
- if fx.estado~='validado_estructural' then return fx end
+ if fx.estado~='validado_estructural' then fx.cambios=ch;return fx end
  local val=d.L.Comparar(d.V,c.datos,can.datos.final,p,modo,req.pesos,lc,req.evidenciaLimites)
  if val.estado~='teorico' then return val end
  -- Los efectos individuales/escenarios y la certificación histórica siguen abiertos.

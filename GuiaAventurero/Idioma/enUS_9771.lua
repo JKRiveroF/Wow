@@ -12,7 +12,6 @@ GL.AnadirIngles({
   ["golpe"] = "hit",
   ["defensa"] = "defense",
   ["esquivar"] = "dodge",
-  [" y "] = " and ",
   ["Pociones de tu nivel en bolsas: "] = "Level-appropriate potions in bags: ",
   [" · revisa las de salud y, si usas maná, las de maná."] = " · check health potions and, if you use mana, mana potions.",
   ["misiones conocidas completadas"] = "known quests completed",

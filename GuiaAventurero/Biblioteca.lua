@@ -96,12 +96,12 @@ end
 
 -- Mazmorras: los mismos datos de la guía de mazmorras (6.7).
 MODULOS.mazmorras = function()
-  local lista, datos = {}, GL.DatosMazmorras and GL.DatosMazmorras() or {}
+  local lista, datos = {}, GL.TodasMazmorras103 and GL.TodasMazmorras103() or {}
   for i = 1, #datos do
     local m = datos[i]
     local rel = { { t = "mazmorra", n = m.n, texto = L"Ver en Mazmorras" } }
-    if m.e then table.insert(rel, { t = "destino", n = L"Llevarme", d = { m = m.e.m, x = m.e.x, y = m.e.y, n = L"Entrada de " .. m.n } }) end
-    table.insert(lista, { n = m.n, min = m.min, max = m.max, desc = m.z, puntos = { #m.misiones .. ((UnitFactionGroup and UnitFactionGroup("player") == "Horde") and L" misiones de la Horda" or L" misiones de la Alianza") },
+    if m.e then table.insert(rel, { t = "destino", n = L"Llévame", d = { m = m.e.m, x = m.e.x, y = m.e.y, n = L"Entrada de " .. m.n } }) end
+    table.insert(lista, { n = m.n, min = m.min, max = m.max, desc = m.z, puntos = m.ajena and { (GL.ingles and "Horde territory: no Alliance quests" or "Territorio de la Horda: sin misiones para la Alianza") } or { #m.misiones .. ((UnitFactionGroup and UnitFactionGroup("player") == "Horde") and L" misiones de la Horda" or L" misiones de la Alianza") },
       rel = rel, fuente = m.nueva and L"Wowhead y Warcraft Tavern (nueva de Forever)" or L"guía de mazmorras y QuestieDB", comprobado = true })
   end
   table.sort(lista, function(a, b) return a.min < b.min end)
@@ -119,7 +119,7 @@ local function LadoActual()
 end
 local function Llevar(e, nombre)
   if not (e.m and e.x and e.y) then return nil end
-  return { t = "destino", n = L"Llevarme", d = { m = e.m, x = e.x, y = e.y, n = nombre or e.n } }
+  return { t = "destino", n = L"Llévame", d = { m = e.m, x = e.x, y = e.y, n = nombre or e.n } }
 end
 local function Zona() return (GetZoneText and GetZoneText()) or "" end
 
@@ -395,10 +395,21 @@ end
 -- Búsqueda literal tolerante a tildes, mayúsculas y espacios repetidos.
 local tildes = { ["á"]="a", ["é"]="e", ["í"]="i", ["ó"]="o", ["ú"]="u", ["ü"]="u", ["ñ"]="n",
   ["Á"]="a", ["É"]="e", ["Í"]="i", ["Ó"]="o", ["Ú"]="u", ["Ü"]="u", ["Ñ"]="n" }
+-- 10.1.1 (C14): una sola pasada para las tildes (las catorce son «\195» más un byte; el resultado es el mismo que
+-- catorce gsub seguidos, porque ninguna sustitución crea otra) y memoria de los textos ya normalizados. La búsqueda
+-- normaliza en cada tecla los mismos ~1 400 nombres unas 5 900 veces; la memoria se vacía al pasar de 4 096 textos.
+local PATRON_TILDES = "\195[\129\137\141\145\147\154\156\161\169\173\177\179\186\188]"
+local normalizados, nNormalizados = {}, 0
 local function NormalizarBusqueda(t)
-  t = tostring(t or ""):lower()
-  for a, b in pairs(tildes) do t = t:gsub(a, b) end
-  return (t:gsub("%s+", " "):match("^%s*(.-)%s*$"))
+  local memo = type(t) == "string" and normalizados[t]
+  if memo then return memo end
+  local r = tostring(t or ""):lower():gsub(PATRON_TILDES, tildes)
+  r = r:gsub("%s+", " "):match("^%s*(.-)%s*$")
+  if type(t) == "string" then
+    if nNormalizados >= 4096 then normalizados, nNormalizados = {}, 0 end
+    normalizados[t] = r; nNormalizados = nNormalizados + 1
+  end
+  return r
 end
 GL.NormalizarBusqueda97 = NormalizarBusqueda
 local function Puntuacion(nombre, b)
@@ -451,7 +462,7 @@ end
 ------------------------------------------------------------------------
 local function Ficha(e)
   if e.dinamico then pcall(e.dinamico, e) end   -- 7.6: profesiones
-  ui.fichaTitulo:SetText(string.upper(e.n))
+  ui.fichaTitulo:SetText(GL.Mayusculas(e.n))
   local cab = {}
   if e.min then table.insert(cab, (e.min == e.max) and (L"nivel " .. e.min) or (L"niveles " .. e.min .. "-" .. e.max)) end
   if e.lado then table.insert(cab, e.lado) end
@@ -508,7 +519,7 @@ local function Refrescar()
   if #lista == 0 then
     ui.mas:SetText(C.GRIS .. (busqueda ~= "" and L"No hay nada con ese nombre." or L"No hay nada en esta categoría.") .. C.FIN)
   elseif #lista > FILAS then
-    ui.mas:SetText(C.GRIS .. (desde + 1) .. "-" .. math.min(#lista, desde + FILAS) .. L" de " .. #lista .. L" (rueda del ratón)" .. C.FIN)
+    ui.mas:SetText(C.GRIS .. (desde + 1) .. "-" .. math.min(#lista, desde + FILAS) .. L" de " .. #lista .. C.FIN)
   else
     ui.mas:SetText("")
   end
@@ -589,7 +600,7 @@ local function CrearPanel()
     f:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -72 - BAJA - (i - 1) * ALTO_FILA)
     f.marca = f:CreateTexture(nil, "BACKGROUND")
     f.marca:SetAllPoints()
-    f.marca:SetColorTexture(1, 0.82, 0, 0.12)
+    GL.PorTema(function() local a = GL.COLOR.acento; f.marca:SetColorTexture(a[1], a[2], a[3], 0.18) end)
     f.marca:Hide()
     local brillo = f:CreateTexture(nil, "HIGHLIGHT")
     brillo:SetAllPoints()
@@ -671,6 +682,10 @@ end
 GL.perezosos = GL.perezosos or {}
 GL.perezosos.biblioteca = CrearPanel
 table.insert(GL.alIniciar, function() if type(GuiaAventureroDB) == "table" and GuiaAventureroDB.cargarAlAbrir == false then CrearPanel() end end)
+
+-- 10.2.4: lo que usa la vista nueva (VistaSaber103.lua)
+GL.Biblio103 = { Categorias = CATEGORIAS, Lista = Lista, Relacionado = AbrirRelacionado,
+  Estado = function(c, b, s) if c ~= nil then cat = c end; if b ~= nil then busqueda = b end; if s ~= nil then sel = s or nil end; return cat, busqueda, sel end }
 
 -- Para las pruebas
 GL._fichasBiblioteca977 = function(c)

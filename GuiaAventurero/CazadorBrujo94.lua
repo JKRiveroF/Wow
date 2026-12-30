@@ -183,6 +183,7 @@ table.insert(GL.avisosExtra, function()
         L": dale de comer (Alimentar mascota) para que haga más daño" .. (#come > 0 and (L". Come: " .. table.concat(come, ", ")) or "") .. "." })
     end
   end
+  local GetItemCount = GetItemCount or C_Item and C_Item.GetItemCount   -- A11-D22
   if clase == "WARLOCK" and Nivel() >= 10 and GetItemCount then
     -- A06 R9: lectura protegida; si alguna bolsa no se puede leer no se afirma que falte la piedra.
     local tengo, dudas = false, false
@@ -204,4 +205,4 @@ table.insert(GL.alIniciar, function()
   if GL.TITULOS_AVISO then GL.TITULOS_AVISO.mascota = "Mascota descontenta" end
 end)
 
-GL._rangosMascota = { Filas = Filas, Maestra = Maestra, Maestras = Maestras, Cobertura = CoberturaDonantes }   -- para las pruebas
+GL._rangosMascota = { RANGOS = RANGOS, Familias = Familias, Filas = Filas, Maestra = Maestra, Maestras = Maestras, Cobertura = CoberturaDonantes }   -- para las pruebas

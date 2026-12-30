@@ -470,6 +470,7 @@ GL.perfiles.WARLOCK = function(R, raza, faccion)
     [706] = { "General", "Demonología" },
     [710] = "Demonología",
     [712] = "Demonología",
+    [713] = "Demonología",   -- A11-D25: el íncubo no salía en ningún filtro
     [755] = { "General", "Demonología" },
     [980] = { "General", "Aflicción" },
     [1098] = "Demonología",

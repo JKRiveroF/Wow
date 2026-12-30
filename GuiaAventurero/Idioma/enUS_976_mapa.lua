@@ -16,7 +16,7 @@ GL.AnadirIngles({
   ["No llevas misiones de esta banda."] = "You carry no quests for this raid.",
   ["modo banda: "] = "raid mode: ",
   ["Mapa en el modo mazmorra"] = "Map in dungeon mode",
-  ["Al entrar en una mazmorra o banda, su mapa sale en el panel, debajo de las misiones. «Ampliar» lo pone más grande a su derecha."] = "When you enter a dungeon or raid, its map shows in the panel, under the quests. «Enlarge» makes it bigger to its right.",
+  ["El panel de la mazmorra o banda lleva una pestaña con su mapa. «Ampliar» lo pone más grande a su derecha."] = "The dungeon or raid panel has a tab with its map. «Enlarge» makes it bigger to its right.",
   ["Al entrar en una mazmorra o banda, un panel con sus jefes en orden, el botín útil y sus misiones. Al salir vuelve la guía."] = "When you enter a dungeon or raid, a panel with its bosses in order, the useful loot and its quests. When you leave, the guide comes back.",
   ["Questie: activada"] = "Questie: on",
   ["Questie: desactivada"] = "Questie: off",

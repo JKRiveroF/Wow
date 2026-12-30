@@ -1,8 +1,27 @@
-# Guía del Aventurero 10.1.0 · Adventurer’s Guide
+# Guía del Aventurero 11.0.0 · Adventurer’s Guide
 
 [Español](#español) · [English](#english) · [Historial / History](#historial--history) · [README](README.md)
 
 ## Español
+
+### 11.0.0 · WoW Forever 1.60.1
+
+- **Talentos de clase.** El plan y los avisos se ajustan al rango de Talentoso en el árbol de legado. Con 3/5, el primer punto llega al nivel 7. Puedes usar «Poner talentos» en cuanto tengas puntos disponibles. El límite sigue siendo de 51 puntos.
+- **Equipo JcE y JcJ.** Las ayudas laterales respetan el idioma de la guía al entrar y al recargar. El recuento de mejoras se actualiza al recibir los datos pendientes de los objetos.
+- **Cambio de zona.** El aviso «Antes de salir de Silithus» espera a que estés allí. La flecha sigue indicando cómo llegar.
+- **Mazmorras y bandas.** La leyenda deja sitio al mapa y a la lista de jefes. Los nombres de las salas se ajustan al cambiar de planta. Los rótulos de las plantas superiores, los jefes sin marcar y la ayuda de Recorrido siguen el idioma de la guía.
+- **Jefes y botín.** El botín aparece primero. Pulsa «Mecánicas» para ver los consejos del jefe seleccionado. Una estrella azul identifica a los jefes raros, que solo cuentan al derrotarlos o marcarlos.
+- **Campos de batalla.** La flecha muestra tu posición y orientación en los cuatro mapas cuando el juego proporciona esos datos.
+- **Grupo.** La guía compara pasos de rutas compatibles. Los mensajes conservan las tildes en los nombres de zona.
+- **Guardados y reparaciones.** La guía protege los datos de versiones posteriores. Puedes consultar la copia con `/ga restaurar` aunque falle la carga de la ruta. Reparar con tu oro requiere permiso.
+
+Se conservan las rutas y los datos guardados. Consulta los cambios con `/ga novedades`.
+
+**Validación.** En el cliente español se comprobaron las dos preferencias de idioma, los talentos del cazador y del druida con Talentoso 3/5, la ubicación del mago y la persistencia tras recargar. Las simulaciones incluyeron los rangos 0–5, la sincronización de grupo y los eventos de campos de batalla. El ZIP superó la verificación de sus 329 archivos y la carga de 218 módulos de Lua.
+
+[Instalación](README.md#instalación-y-actualización) · [Manifiesto SHA-256](MANIFIESTO_11.0.0_SHA256.txt)
+
+### 10.1.0 · Historial
 
 La 10.1.0 reúne la guía de nivel 60, la planificación de equipo y 42 mejoras de calidad de vida. [Instalación y actualización](README.md#instalación-y-actualización)
 
@@ -19,6 +38,25 @@ Los [cuatro pendientes de interfaz](PENDIENTES_10.1.1.md) siguen abiertos. La in
 
 ## English
 
+### 11.0.0 · WoW Forever 1.60.1
+
+- **Class talents.** Your plan and reminders now reflect your Talented rank in the Legacy tree. At rank 3/5, you get your first point at level 7. You can use “Place talents” as soon as you have points to spend. The cap remains 51 points.
+- **PvE and PvP Gear.** Sidebar tooltips use your chosen guide language after login and reload. Upgrade counts refresh when missing item data arrives.
+- **Zone changes.** The reminder to prepare before leaving Silithus waits until you’re there. The arrow still points the way.
+- **Dungeons and raids.** The legend stays clear of the map and boss list. Room names adjust when you switch floors. Upper floor labels, unmarked boss names and Route tooltips follow the guide language.
+- **Bosses and loot.** Loot appears first. Select “Mechanics” to see tips for the selected boss. A blue star marks rare bosses, which only count when you defeat or mark them.
+- **Battlegrounds.** The arrow shows your position and direction on all four maps when the game provides that information.
+- **Groups.** The guide compares steps on compatible routes. Progress messages preserve accents in zone names.
+- **Saved data and repairs.** The guide protects data saved by newer versions. Use `/ga restaurar` to check your backup even if the route fails to load. Spending your gold on repairs requires permission.
+
+Your routes and saved data carry over. Use `/ga novedades` to see what’s new.
+
+**Testing.** Live checks on a Spanish client covered both guide languages, a hunter and druid with Talented at rank 3/5, a mage’s zone reminders and persistence across reloads. Simulations covered ranks 0–5, group sync and battleground events. All 329 files in the ZIP were verified and 218 Lua modules loaded successfully.
+
+[Installation](README.md#installation-and-updates) · [SHA-256 manifest](MANIFIESTO_11.0.0_SHA256.txt)
+
+### 10.1.0 · History
+
 Version 10.1.0 brings together the level 60 guide, gear planning and 42 quality-of-life improvements. [Installation and updates](README.md#installation-and-updates)
 
 - **Level 60.** Continue the route or set goals for gear, visits, raid access, reputations, professions, gold and collections.
@@ -34,5 +72,6 @@ Version 10.1.0 brings together the level 60 guide, gear planning and 42 quality-
 
 ## Historial · History
 
-- [10.0.1 y versiones anteriores / 10.0.1 and earlier](GuiaAventurero/NOVEDADES.txt#L170) · [Historial completo / Full history](GuiaAventurero/NOVEDADES.txt)
+- [10.1.0](https://github.com/JKRiveroF/Wow/tree/v10.1.0) · [CurseForge 10.1.0](https://www.curseforge.com/wow/addons/guia-del-aventurero/files/10389504)
+- [Historial completo / Full history](GuiaAventurero/NOVEDADES.txt)
 - 10.0.0 · [Notas en español](https://github.com/JKRiveroF/Wow/blob/6b09cb3d6c893461f7d025498ecb7cb3ec02fb10/CHANGELOG_10.0.0_ES.md) · [English notes](https://github.com/JKRiveroF/Wow/blob/6b09cb3d6c893461f7d025498ecb7cb3ec02fb10/CHANGELOG_10.0.0_EN.md) · [CurseForge 10.0.0](https://www.curseforge.com/wow/addons/guia-del-aventurero/files/10136111)

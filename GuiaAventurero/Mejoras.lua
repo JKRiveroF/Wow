@@ -181,7 +181,9 @@ end
 local CONJURADA = { [5350] = true, [2288] = true, [2136] = true, [3772] = true, [8077] = true, [8078] = true, [8079] = true,
   [5349] = true, [1113] = true, [1114] = true, [1487] = true, [8075] = true, [8076] = true, [22895] = true }
 local EFECTO_COMIDA = { "comida", "bebida", "refrigerio", "food", "drink", "refreshment" }
+-- A11-D22: el cliente puede traer solo las funciones de C_Item; sin esto las bolsas no se leían y ningún aviso lo decía
 local function EsComida(link, clase, sub)
+  local GetItemSpell = GetItemSpell or C_Item and C_Item.GetItemSpell
   if clase == 0 and sub == 5 then return true end
   local id = tonumber(link:match("item:(%d+)"))
   if id and CONJURADA[id] then return true end
@@ -196,6 +198,7 @@ end
 -- Capacidades orientativas de bolsas generales de Classic; no asumir las de objetos desconocidos.
 local CAPACIDAD_BOLSA = { [4496]=6, [4238]=6, [4240]=8, [4245]=10, [10050]=12, [14046]=14, [14155]=16 }
 local function MejorBolsaDisponible()
+  local GetItemInfo = GetItemInfo or C_Item and C_Item.GetItemInfo
   local slots = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
   local libres = (C_Container and C_Container.GetContainerNumFreeSlots) or GetContainerNumFreeSlots
   if not slots or not libres or not GetItemInfo then return nil end
@@ -230,6 +233,7 @@ function GL.MejorBolsaDisponible9775()
 end
 
 local function EscanearBolsasR14()
+  local GetItemInfo = GetItemInfo or C_Item and C_Item.GetItemInfo
   local libres, comida, municion = GL.HuecosGenerales976(), 0, 0
   local pociones, pendientesDatos = 0, false
   local nivel = Nivel()
@@ -368,11 +372,15 @@ local function Avisos()
   end
   -- 7.4: reactivos de la clase y munición del cazador
   local clase = UnitClass and select(2, UnitClass("player"))
+  local GetItemCount = GetItemCount or C_Item and C_Item.GetItemCount   -- A11-D22
+  local GetItemInfo = GetItemInfo or C_Item and C_Item.GetItemInfo
   for _, r in ipairs(REACTIVOS[clase or ""] or {}) do
     local n = GetItemCount and GetItemCount(r.id) or nil
     if type(n) == "number" and Nivel() >= r.nivel and n <= r.min then
       local nombre = (GetItemInfo and GetItemInfo(r.id)) or r.n
-      table.insert(l, { "reactivo" .. r.id, L"Te quedan " .. C.AMARILLO .. n .. " " .. nombre .. C.FIN .. L": compra más en el vendedor de reactivos." })
+      table.insert(l, { "reactivo" .. r.id, L"Te quedan " .. C.AMARILLO .. n .. " " .. nombre .. C.FIN ..
+        -- A11-D23: los fragmentos de alma no se venden
+        (r.id == 6265 and L": consigue más con Drenar alma." or L": compra más en el vendedor de reactivos.") })
     end
   end
   if clase == "HUNTER" and Nivel() >= 10 and cacheBolsas.municion and cacheBolsas.municion < 200 then
@@ -570,6 +578,7 @@ local function NoEsObjetoMision(b, s, id)
 end
 
 local function PrecioBasura(b, s)
+  local GetItemInfo = GetItemInfo or C_Item and C_Item.GetItemInfo   -- A11-D22
   local link, cuenta, calidad, sinValor, bloqueado = InfoHueco(b, s)
   if type(link) ~= "string" or calidad ~= 0 or sinValor or bloqueado or not GetItemInfo then return nil end
   local id = tonumber(link:match("item:(%d+)"))
@@ -629,7 +638,7 @@ end
 -- Una solicitud de reparación por diálogo, con el oro personal y la reserva opcional.
 local function ReparacionPermitida(sesion)
   local db = DB()
-  if not sesion or sesionVendedor ~= sesion or type(db) ~= "table" or db.autoReparar == false then return false end
+  if not sesion or sesionVendedor ~= sesion or type(db) ~= "table" or db.autoReparar ~= true then return false end
   -- R13: compartir el criterio conservador de combate de misiones y pesca.
   if type(GL.AccionProtegidaPermitidaR13) ~= "function" or not GL.AccionProtegidaPermitidaR13() then return false end
   if IsShiftKeyDown and IsShiftKeyDown() then return false end
@@ -712,28 +721,64 @@ local function MisMisiones()
   return ids
 end
 
+-- P2 identifica el paso dentro de una versión concreta de la ruta integrada.
+-- No transmitir nombres ni contenido de rutas del editor. Una ruta desconocida
+-- permite consultar misiones compartidas, pero no comparar posiciones.
+local function ContextoPaso(s, p)
+  local r = GL.RUTA
+  if not (r and not r.propia and r.id and r.inicio and GL.VERSION and GL.REVISION_RUTAS_GUARDADOS) then return nil end
+  local sec = r.secciones and r.secciones[s]
+  local paso = sec and sec.pasos and sec.pasos[p]
+  if not paso then return nil end
+  local q = 0
+  for _, destino in ipairs(paso.wp or {}) do
+    if type(destino.q) == "number" and destino.q > 0 then q = destino.q; break end
+  end
+  return table.concat({ GL.VERSION, GL.REVISION_RUTAS_GUARDADOS, r.id, r.inicio, q }, ":")
+end
+
 local function Enviar(forzar)
   local db = DB()
   if type(db) ~= "table" or db.grupo == false or not EnGrupo() or not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return end
-  local qs = {}
+  local contexto = ContextoPaso(db.seccion, db.paso)
+  local zona = GL.Cortar(((GetZoneText and GetZoneText()) or ""):gsub("[|%z\1-\31\127]", " "), 48)
+  local texto = table.concat({ "P2", contexto or "-", contexto and db.seccion or 0,
+    contexto and db.paso or 0, zona, "" }, "|")
   local mias = MisMisiones()
-  for i = 1, math.min(#mias, 25) do table.insert(qs, mias[i].id) end
-  local texto = "P|" .. (db.seccion or 0) .. "|" .. (db.paso or 0) .. "|" .. ((GetZoneText and GetZoneText()) or "") .. "|" .. table.concat(qs, ",")
+  local separador = ""
+  for i = 1, math.min(#mias, 25) do
+    local id = tonumber(Num(mias[i].id))
+    if id and id > 0 and id <= 2147483647 and id % 1 == 0 then
+      local siguiente = separador .. id
+      if #texto + #siguiente > 250 then break end
+      texto, separador = texto .. siguiente, ","
+    end
+  end
   if not forzar and texto == ultimoTexto and Ahora() - ultimoEnvio < 60 then return end
   ultimoTexto, ultimoEnvio = texto, Ahora()
   local canal = (IsInRaid and IsInRaid()) and "RAID" or "PARTY"
-  pcall(C_ChatInfo.SendAddonMessage, PREFIJO, texto:sub(1, 250), canal)
+  pcall(C_ChatInfo.SendAddonMessage, PREFIJO, texto, canal)
 end
 
-local function Recibir(prefijo, texto, _, quien)
-  if prefijo ~= PREFIJO or type(texto) ~= "string" or not quien then return end
+local function Recibir(prefijo, texto, canal, quien)
+  if prefijo ~= PREFIJO or type(texto) ~= "string" or #texto > 250 or type(quien) ~= "string" then return end
+  if canal ~= "PARTY" and canal ~= "RAID" and canal ~= "INSTANCE_CHAT" then return end
   local nombre = quien:match("^([^%-]+)") or quien
   if UnitName and nombre == UnitName("player") then return end
-  local tipo, s, p, zona, lista = texto:match("^(%a)|(%d+)|(%d+)|([^|]*)|(.*)$")
-  if tipo ~= "P" then return end
+  local contexto, s, p, zona, lista = texto:match("^P2|([^|]+)|(%d+)|(%d+)|([^|]*)|([%d,]*)$")
+  if not contexto then
+    -- P carece de identidad de ruta. Sus coordenadas solo valen para el remitente.
+    zona, lista = texto:match("^P|%d+|%d+|([^|]*)|([%d,]*)$")
+    if not lista then return end
+  end
+  s, p = tonumber(s), tonumber(p)
+  if not contexto or contexto ~= ContextoPaso(s, p) then s, p = nil, nil end
   local qs = {}
-  for id in (lista or ""):gmatch("%d+") do qs[tonumber(id)] = true end
-  companeros[nombre] = { s = tonumber(s), p = tonumber(p), zona = zona, qs = qs, t = Ahora() }
+  for id in lista:gmatch("%d+") do
+    local q = tonumber(id)
+    if q and q > 0 and q <= 2147483647 then qs[q] = true end
+  end
+  companeros[nombre] = { s = s, p = p, zona = zona, qs = qs, t = Ahora() }
   if GL.Refrescar then GL.Refrescar() end
 end
 
@@ -751,15 +796,17 @@ local function TarjetaGrupo(panel, y, ancho)
     if Ahora() - c.t < 180 then
       hay = true
       local rel = ""
-      if c.s == db.seccion then
-        local d = (db.paso or 0) - (c.p or 0)
-        if d > 0 then rel = C.GRIS .. " (" .. d .. L" pasos detrás)" .. C.FIN
+      if c.s and c.s == db.seccion then
+        local d = GL.DistanciaPasos(c.s, c.p)
+        d = d and -d
+        if not d then rel = ""
+        elseif d > 0 then rel = C.GRIS .. " (" .. d .. L" pasos detrás)" .. C.FIN
         elseif d < 0 then rel = C.GRIS .. " (" .. (-d) .. L" pasos delante)" .. C.FIN
         else rel = C.VERDE .. L" (en tu paso)" .. C.FIN end
       elseif c.s then
         rel = C.GRIS .. L" (sección " .. c.s .. ")" .. C.FIN
       end
-      table.insert(lineas, "• " .. C.BLANCO .. nombre .. C.FIN .. L": paso " .. (c.p or "?") .. ", " .. (c.zona ~= "" and c.zona or "?") .. rel)
+      table.insert(lineas, "• " .. C.BLANCO .. nombre .. C.FIN .. (not c.s and (GL.ingles and ": different or unknown route" or ": ruta distinta o desconocida") or GL.PuestoDe(c.s, c.p) and L": paso " .. GL.PuestoDe(c.s, c.p) or ": " .. L"Opcional") .. ", " .. (c.zona ~= "" and c.zona or "?") .. rel)
       local comp = {}
       for i = 1, #mias do
         if not c.qs[mias[i].id] and #comp < 3 then table.insert(comp, C.AMARILLO .. "[" .. (mias[i].n or mias[i].id) .. "]" .. C.FIN) end
@@ -770,7 +817,7 @@ local function TarjetaGrupo(panel, y, ancho)
   if not hay then return 0 end
   if not cajaGrupo then
     cajaGrupo = CreateFrame("Frame", nil, panel, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    if GL.Caja then GL.Caja(cajaGrupo, { 0.41, 0.8, 0.94, 0.07 }, { 0.41, 0.8, 0.94, 0.45 }) end
+    if GL.Caja then GL.PorTema(function() GL.Caja(cajaGrupo, GL.COLOR.caja, GL.COLOR.accionBorde) end) end
     cajaGrupo.texto = GL.Texto(cajaGrupo, "GameFontHighlightSmall")
     cajaGrupo.texto:SetPoint("TOPLEFT", cajaGrupo, "TOPLEFT", 8, -6)
   end
@@ -882,13 +929,13 @@ local function TarjetaAhorro(panel, y, ancho)
     tarjetaAhorro = f
   end
   f.titulo:SetText(C.GRIS .. L"AHORRO PARA EL NIVEL 40" .. C.FIN)
-  f.falta:SetText(C.GRIS .. L"te faltan " .. C.FIN .. C.AMARILLO .. math.ceil(falta) .. " o" .. C.FIN)
+  f.falta:SetText(C.GRIS .. L"te faltan " .. C.FIN .. C.AMARILLO .. math.ceil(falta) .. L" o" .. C.FIN)
   for i = 1, 3 do
     local r, m = f.filas[i], metas[i]
     if m then
       r.n:SetText(m.n); r.n:Show()
       r.barra:SetMinMaxValues(0, math.max(1, m.o)); r.barra:SetValue(m.tengo); r.barra:Show()
-      r.v:SetText((m.tengo >= m.o) and (C.VERDE .. m.o .. " o " .. GL.Icono("✓") .. C.FIN) or (math.floor(m.tengo) .. " / " .. m.o .. " o")); r.v:Show()
+      r.v:SetText((m.tengo >= m.o) and (C.VERDE .. m.o .. L" o" .. " " .. GL.Icono("✓") .. C.FIN) or (math.floor(m.tengo) .. " / " .. m.o .. L" o")); r.v:Show()
     else
       r.n:Hide(); r.barra:Hide(); r.v:Hide()
     end
@@ -910,6 +957,8 @@ end
 local pasoClave, pasoDesde = nil, nil
 local function MirarPaso()
   local db = DB()
+  -- 10.1.1 (A11-D08): con la guía sin cargar, un guardado dañado conserva aquí lo que traía
+  if type(db.seccion) ~= "number" or type(db.paso) ~= "number" then pasoClave, pasoDesde = nil, nil; return end
   local clave = db.seccion .. ":" .. db.paso
   if pasoClave and clave ~= pasoClave and pasoDesde then
     local dt = Ahora() - pasoDesde
@@ -925,13 +974,13 @@ end
 GL.TextoTiempoSeccion = function()
   local e = Estad()
   if not (e and e.pasos and e.pasos.n >= 5 and GL.RUTA and GL.EstadoPaso) then return nil end
-  local db = DB()
-  local sec = GL.RUTA.secciones[db.seccion]
+  local tramo, puesto = GL.PuestoTramo()
+  local sec = GL.RUTA.secciones[tramo]
   if not sec then return nil end
   local quedan = 0
-  for i = db.paso, #sec.pasos do
+  for k, i in ipairs(GL.PasosDeSeccion(tramo)) do
     local ok, est = pcall(GL.EstadoPaso, sec.pasos[i])
-    if not (ok and est == "hecho") then quedan = quedan + 1 end
+    if k >= puesto and not (ok and est == "hecho") then quedan = quedan + 1 end
   end
   if quedan == 0 then return nil end   -- Alpha 20 (A5, H19-017): sin leer la global inexistente mostrarTodas
   return L"sección: " .. quedan .. (quedan == 1 and L" paso" or L" pasos") .. L", unos " .. Duracion(quedan * e.pasos.t / e.pasos.n)
@@ -1020,7 +1069,7 @@ local function RefrescarEstad()
       f:Hide()
     end
   end
-  ui.mas:SetText(C.GRIS .. (#lista > FILAS and (L"Niveles " .. (desde + 1) .. "-" .. math.min(#lista, desde + FILAS) .. L" de " .. #lista .. L" (rueda del ratón).") or "") ..
+  ui.mas:SetText(C.GRIS .. (#lista > FILAS and (L"Niveles " .. (desde + 1) .. "-" .. math.min(#lista, desde + FILAS) .. L" de " .. #lista .. " " .. GL.Icono("▾")) or "") ..
     C.FIN)   -- 9.4.2: sin «Cuenta desde la versión 6.9.»
 end
 

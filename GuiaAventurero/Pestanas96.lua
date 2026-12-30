@@ -8,7 +8,6 @@ if type(GL) ~= "table" or not GL.colores then return end
 local L = GL.L
 local C = GL.colores
 local PLANTILLA = BackdropTemplateMixin and "BackdropTemplate" or nil
-local MORADO = "|cffa48cff"
 
 local function DB() return GuiaAventureroDB or {} end
 
@@ -42,10 +41,10 @@ function GL.CrearDesplegable96(panel, clave, alCambiar)
   function d:Pintar(y, titulo, cuenta, ayuda)
     local abierto = self:Abierto()
     self.signo:SetTexture(abierto and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-    self.titulo:SetText(MORADO .. titulo .. C.FIN .. (cuenta and (C.GRIS .. "  (" .. cuenta .. ")" .. C.FIN) or ""))
+    self.titulo:SetText(GL.TonoTexto103() .. titulo .. C.FIN .. (cuenta and (C.GRIS .. "  (" .. cuenta .. ")" .. C.FIN) or ""))
     self.der:SetText(C.GRIS .. (abierto and L"pulsa para cerrar" or L"pulsa para ver") .. C.FIN)
     if GL.Caja then
-      if abierto then GL.Caja(self, { 0.64, 0.55, 1, 0.05 }, { 0.64, 0.55, 1, 0.55 })
+      if abierto then GL.Caja(self, GL.COLOR.caja, GL.COLOR.accionBorde)
       else GL.Caja(self, { 1, 1, 1, 0.03 }, { 1, 1, 1, 0.10 }) end
     end
     self:ClearAllPoints()
@@ -69,7 +68,7 @@ function GL.CrearTarjeta96(panel, actual)
     raya:SetWidth(3)
     raya:SetPoint("TOPLEFT", t, "TOPLEFT", 0, 0)
     raya:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", 0, 0)
-    raya:SetColorTexture(0.55, 0.42, 1.0, 1)
+    GL.PorTema(function() raya:SetColorTexture(GL.TonoMarca103()) end)
   end
   t.titulo = GL.Texto(t, "GameFontNormal")
   t.titulo:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -8)
@@ -89,7 +88,8 @@ function GL.CrearTarjeta96(panel, actual)
     b:Hide()
     t.botones[i] = b
   end
-  -- botones = { { texto, función, ancho? }, ... }
+  -- botones = { { texto, función, ancho?, { título, texto }? }, ... }
+  -- 10.1.1 (C16 U-06): el cuarto campo es la ayuda emergente del botón; sin él, el botón no muestra ayuda.
   function t:Pintar(y, ancho, titulo, der, texto, botones)
     self.titulo:SetText(titulo or "")
     self.der:SetText(der or "")
@@ -99,6 +99,7 @@ function GL.CrearTarjeta96(panel, actual)
       if def then
         nb = i
         b.texto:SetText(def[1]); b.accion = def[2]; b:SetWidth(def[3] or 110)
+        if type(def[4]) == "table" and GL.Ayuda then GL.Ayuda(b, def[4][1], def[4][2]) else b.ayudaTitulo, b.ayudaTexto = nil, nil end
         b:Show()
       else
         b:Hide(); b.accion = nil
@@ -148,7 +149,7 @@ local function Icono(icono)
 end
 
 -- Pinta la tarjeta y el desplegable desde y. Devuelve la y de debajo y si el plan está abierto.
-function GL.PintarTalentoAhora(panel, y, ancho, refrescar)
+function GL.PintarTalentoAhora(panel, y, ancho, refrescar, progreso)
   local R = GL.RUTA
   local plan = R and R.talentos or {}
   if not tal.tarjeta then
@@ -158,7 +159,8 @@ function GL.PintarTalentoAhora(panel, y, ancho, refrescar)
   local nivel = (UnitLevel and UnitLevel("player")) or 1
   local libres = GL.PuntosTalentoLibres and GL.PuntosTalentoLibres() or nil
   local titulo, texto, botones
-  local t = TalentoDeNivel(plan, math.max(10, nivel))
+  progreso = progreso or GL.ProgresoTalentos(nivel, libres, GL.PuntosRealesPorRama())
+  local t = TalentoDeNivel(plan, math.max(10, nivel + (progreso.adelanto or 0)))
   -- 9.7.4: si el juego deja leer tu árbol, manda lo que tienes puesto: lo que ya pusiste (antes de tiempo
   -- o en otro orden) no se vuelve a pedir y el siguiente es la primera fila del plan que aún te falta.
   local real = GL.EstadoTalentosReal and GL.EstadoTalentosReal() or nil
@@ -175,26 +177,25 @@ function GL.PintarTalentoAhora(panel, y, ancho, refrescar)
     return Icono(ic) .. C.BLANCO .. NombreTalento(x, real, plan) .. C.FIN .. pts .. "\n" .. C.GRIS .. (x.rama or "") ..
       (x.fila and (L", fila " .. x.fila) or "") .. ". " .. (x.nota or "") .. C.FIN
   end
-  local poner = { L"Poner", function() if GL.PonerTalentos then GL.PonerTalentos(true) end; if refrescar then refrescar() end end, 80 }
-  if nivel < 10 then
-    titulo = C.AMARILLO .. L"Los talentos empiezan al nivel 10." .. C.FIN
+  local poner = { L"Poner", function() if GL.PonerTalentos then GL.PonerTalentos(true) end; if refrescar then refrescar() end end, 80,
+    { L"Poner talentos", L"Gasta los puntos de talento que tengas libres siguiendo el plan de la guía. " ..
+      L"Con la opción automática se hace solo al subir de nivel." } }   -- 10.1.1 (C16 U-06): la misma ayuda que el botón de la pestaña
+  if not progreso.disponible then
+    titulo = C.AMARILLO .. progreso.texto .. C.FIN
     local p = plan[1]
     texto = p and (L"Tu primer punto: " .. Linea(p)) or ""
   elseif not real then
     titulo = C.AMARILLO .. (GL.ingles and "Actual talents not verified" or "Talentos reales sin verificar") .. C.FIN
     texto = t and ((GL.ingles and "Suggested plan:" or "Plan orientativo:") .. "\n" .. Linea(t)) or ""
-    botones = { poner }
-  elseif libres == 0 then
-    local sig = TalentoDeNivel(plan, nivel + 1)
-    if real then sig = t end
+    if libres ~= 0 and not (progreso.tope and not libres) then botones = { poner } end
+  elseif libres == 0 or (progreso.tope and not libres) then
+    local sig = not progreso.tope and t
     titulo = C.VERDE .. L"Nada que poner ahora" .. C.FIN
     texto = sig and (L"Tu siguiente punto llega al nivel " .. (nivel + 1) .. ":\n" .. Linea(sig)) or (real.completo and L"Ya tienes todo el plan." or (GL.ingles and "Plan incomplete or talents not identified." or "Plan incompleto o talentos sin identificar."))
   elseif t then
     titulo = C.AMARILLO .. ((libres and libres > 0) and (L"Ahora: " .. libres .. (libres == 1 and L" punto libre" or L" puntos libres")) or L"Ahora") .. C.FIN
-    local sig = TalentoDeNivel(plan, (t.h or nivel) + 1)
-    if real then sig = Siguiente((real.primero or 0) + 1) end
-    texto = Linea(t) .. (sig and sig ~= t and ("\n" .. C.GRIS .. L"Siguiente: " .. NombreTalento(sig, real, plan) ..
-      (real and "" or (L" al " .. (sig.d or "?"))) .. "." .. C.FIN) or "")
+    local sig = Siguiente((real.primero or 0) + 1)
+    texto = Linea(t) .. (sig and sig ~= t and ("\n" .. C.GRIS .. L"Siguiente: " .. NombreTalento(sig, real, plan) .. "." .. C.FIN) or "")
     botones = { poner }
   elseif real.completo then
     titulo = C.VERDE .. L"Ya tienes todo el plan." .. C.FIN
@@ -222,8 +223,13 @@ function GL.PintarTalentoAhora(panel, y, ancho, refrescar)
     if #quitos > 0 then aviso = aviso .. "\n" .. L"Plan ajustado a tus 51 puntos: " .. table.concat(quitos, ", ") .. "." end
     texto = aviso .. (texto ~= "" and ("\n\n" .. texto) or "")
   end
+  -- 10.2.2: para qué sirve, qué otra cosa vale, si compensa reasignar y el paso a nivel 60 (TalentosLeveo.lua)
+  local lineas = progreso.disponible and GL.TalentosLeveo and GL.TalentosLeveo.LineasTarjeta(t, real)
+  if lineas then texto = texto .. (texto ~= "" and "\n" or "") .. C.GRIS .. table.concat(lineas, "\n") .. C.FIN end
   local h = tal.tarjeta:Pintar(y, ancho, titulo, C.GRIS .. L"nivel " .. nivel .. C.FIN, texto, botones)
   y = y + h + 8
+  -- 10.2.2 (T07): lo que llevas frente a una configuración de nivel 60 (TalentosComparador.lua). Solo informa.
+  if GL.PintarComparador60 then y = GL.PintarComparador60(panel, y, ancho, refrescar) end
   y = y + tal.desp:Pintar(y, L"El plan completo, nivel a nivel", #plan) + 6
   return y, tal.desp:Abierto()
 end
@@ -231,4 +237,5 @@ end
 function GL.OcultarTalentoAhora()
   if tal.tarjeta then tal.tarjeta:Hide() end
   if tal.desp then tal.desp:Hide() end
+  if GL.OcultarComparador60 then GL.OcultarComparador60() end
 end

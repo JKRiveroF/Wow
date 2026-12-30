@@ -477,3 +477,11 @@ for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "CRAFT_SHOW"
   if GL.EventoOpcional then GL.EventoOpcional(ev, e) else pcall(ev.RegisterEvent, ev, e) end
 end
 ev:SetScript("OnEvent", function() M.Enganchar(); pcall(M.LeerSeleccion) end)
+
+-- P-R48.5: consulta explicita, sin modificar el plan base.
+function M.ContextoComplementario(...)
+  local p = GL.Profesiones102
+  if type(p) ~= "table" or type(p.Consultar) ~= "function" then return nil end
+  local ok, contexto = pcall(p.Consultar, ...)
+  if ok then return contexto end
+end

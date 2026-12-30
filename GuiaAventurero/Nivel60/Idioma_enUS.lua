@@ -99,6 +99,8 @@ GL.AnadirIngles({
   ["Todos los rangos máximos hasta el 60 aprendidos"] = "All max ranks up to 60 learned",
   -- F04 (Mazmorras60.lua)
   [" mejoras para ti"] = " upgrades for you",
+  [" en un solo puesto"] = " in a single slot",
+  [" en %d puestos"] = " in %d slots",
   [" misiones pendientes"] = " pending quests",
   [" más en Mazmorras y bandas"] = " more in Dungeons and raids",
   [" objetos sin cargar"] = " items not loaded",

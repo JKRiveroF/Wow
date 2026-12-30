@@ -13,9 +13,11 @@ local function total(piezas,w)
     -- No asumir equivalencia de dos representaciones de poder de hechizos.
     if i.stats.ITEM_MOD_SPELL_POWER_SHORT~=nil and i.stats.ITEM_MOD_SPELL_DAMAGE_DONE_SHORT~=nil then return nil,'alias_hechizos' end
     for k,v in pairs(i.stats) do
+      -- Las claves por mano son internas y se derivan una sola vez del DPS de la API.
+      if k=='DPS_VARITA' or k=='DPS_DISTANCIA' or k=='DPS_DOS_MANOS' or k=='DPS_PRINCIPAL' or k=='DPS_SECUNDARIA' then return nil,'dps_duplicado' end
       if k=='ITEM_MOD_DAMAGE_PER_SECOND_SHORT' then
         -- No sumar DPS de armas distintas bajo un único peso: varita, distancia, mano y dos manos.
-        if i.claseObjeto~=2 then return nil,'dps_arma' end
+        if i.claseObjeto~=2 or not num(i.subclase) or i.subclase<0 or i.subclase%1~=0 then return nil,'dps_arma' end
         if slot==18 and i.subclase==19 then k='DPS_VARITA'
         elseif slot==18 then k='DPS_DISTANCIA'
         elseif slot==16 and i.dosManos==true then k='DPS_DOS_MANOS'
@@ -31,6 +33,7 @@ local function total(piezas,w)
   local t=0
   for k,v in pairs(stats) do local cap=w.limites[k];if cap~=nil then
     local base=w.baseSinEquipo[k];if not num(base) or base<0 then return nil,'base_limite' end
+    if not num(base+v) then return nil,'base_limite' end
     v=math.min(base+v,cap)-math.min(base,cap)
   end;t=t+v*w.pesos[k] end
   if not num(t) then return nil,'puntuacion' end

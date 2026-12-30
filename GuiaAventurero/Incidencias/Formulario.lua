@@ -363,7 +363,7 @@ function F.PintarDatos(soloDesplazar)
     end
   end
   if total > FILAS then
-    F.posDatos:SetText(GRIS .. (F.desde + 1) .. "-" .. math.min(total, F.desde + FILAS) .. " " .. L"de" .. " " .. total .. " · " .. L"rueda del ratón" .. C.FIN)
+    F.posDatos:SetText(GRIS .. (F.desde + 1) .. "-" .. math.min(total, F.desde + FILAS) .. " " .. L"de" .. " " .. total .. " " .. GL.Icono("▾") .. C.FIN)
   else F.posDatos:SetText("") end
 end
 

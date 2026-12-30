@@ -53,7 +53,7 @@ local function Insignia(b)
   return i
 end
 
-local PERSONAJE = { personaje = true, talentos = true, hechizos = true, equipo = true, estadisticas = true }
+local PERSONAJE = { personaje = true, talentos = true, hechizos = true, clase = true, estadisticas = true }
 local function RefrescarInsignias()
   local ui = GL.ui
   if not ui or not ui.modos then return end

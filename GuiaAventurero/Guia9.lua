@@ -64,6 +64,8 @@ local function MirarPaso()
   if claveAnt and desde and GL.PasoDespues then
     local s, p = string.match(claveAnt, "^(%d+):(%d+)$")
     local ns, np = GL.PasoDespues(tonumber(s), tonumber(p))
+    local avance = GL._avanceItinerario
+    if avance and avance.de == claveAnt and avance.a == clave then ns, np = db.seccion, db.paso end
     local dt = Ahora() - desde
     -- solo cuenta si avanzas al paso que sigue (saltar pasos o volver atrás no es lo que tarda un paso)
     if ns == db.seccion and np == db.paso and dt >= 10 and dt <= 3600 then
@@ -123,7 +125,7 @@ local function Corto(p, max)
   frase = frase:gsub("[%.:;]$", "")
   max = max or 60
   if #frase > max then
-    local corte = frase:sub(1, max):match("^(.*)%s") or frase:sub(1, max)
+    local corte = frase:sub(1, max):match("^(.*)%s") or GL.Cortar(frase, max)
     frase = corte .. "…"
   end
   return frase
@@ -133,6 +135,7 @@ end
 -- Línea de tiempo
 ------------------------------------------------------------------------
 local filas = {}
+local ultimaFila = 0   -- 10.1.1 (A11-D06): la fila 1 ya no se crea (9.4.2) y #filas no sirve con ese hueco
 local function Fila(i, panel)
   local f = filas[i]
   if f then return f end
@@ -179,6 +182,7 @@ local function Fila(i, panel)
   end)
   f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   filas[i] = f
+  if i > ultimaFila then ultimaFila = i end
   return f
 end
 
@@ -203,8 +207,8 @@ local function Pintar(f, panel, y, paso, clave, hecho, ancho)
   if hecho and not medido then t = nil end
   f.xp, f.xpSeguro, f.tiempo = xp, seguro, t
   local der = {}
-  if hecho then table.insert(der, C.VERDE .. "hecho" .. C.FIN) end
-  if xp and not hecho then table.insert(der, "|cffa48cff+" .. Miles(xp) .. " XP" .. C.FIN) end
+  if hecho then table.insert(der, C.VERDE .. L"hecho" .. C.FIN) end
+  if xp and not hecho then table.insert(der, GL.TonoTexto103() .. "+" .. Miles(xp) .. " XP" .. C.FIN) end
   if t then table.insert(der, C.GRIS .. Duracion(t) .. C.FIN) end
   f.der:SetText(table.concat(der, C.GRIS .. " · " .. C.FIN))
   f.texto:SetText((hecho and C.GRIS or "|cffd0d2dc") .. Corto(paso, 70) .. C.FIN)
@@ -232,7 +236,7 @@ local function Pintar(f, panel, y, paso, clave, hecho, ancho)
 end
 
 local function OcultarFilas(desde_)
-  for i = desde_, #filas do filas[i]:Hide() end
+  for i = desde_, ultimaFila do if filas[i] then filas[i]:Hide() end end
 end
 
 -- Encima de la caja: el paso anterior. Devuelve el alto que ocupa.
@@ -262,12 +266,11 @@ end
 
 -- Debajo de los objetivos: los pasos que vienen y lo que queda de sección.
 function GL.LineaDespues(panel, y, ancho)
-  for i = 2, #filas do filas[i]:Hide() end
+  OcultarFilas(2)
   local n = Cuantos()
   if n <= 0 or not GL.RUTA or not GL.PasoDespues then return 0 end
   local db = DB()
   local alto = 0
-  local cs, cp = db.seccion, db.paso
   local cab = filas.cab
   if not cab then
     cab = GL.Texto(panel, "GameFontHighlightSmall")
@@ -279,30 +282,32 @@ function GL.LineaDespues(panel, y, ancho)
   cab:Show()
   alto = 16
   local usadas = 0
-  for i = 1, n do
-    cs, cp = GL.PasoDespues(cs, cp)
-    if not cs then break end
-    local paso = GL.PasoDisponible(GL.RUTA.secciones[cs].pasos[cp])
+  local tramo, puesto = GL.PuestoTramo()
+  for i, proximo in ipairs(GL.ProximosPasos(n)) do
+    local cs, cp, paso = proximo.s, proximo.p, proximo.paso
     local f = Fila(1 + i, panel)
-    f.titulo = (cs ~= db.seccion) and (GL.RUTA.secciones[cs].titulo .. L" · paso " .. cp) or (L"Paso " .. cp)
+    f.titulo = proximo.extra and L"Opcional" or (cs ~= tramo) and GL.TituloTramo(GL.RUTA.secciones[cs]) or L"Siguiente"
     Pintar(f, panel, y + alto, paso, cs .. ":" .. cp, false, ancho)
     f.linea:Show()
     alto = alto + 19
     usadas = usadas + 1
   end
   -- resumen de lo que queda de la sección
-  local sec = GL.RUTA.secciones[db.seccion]
+  local sec = GL.RUTA.secciones[tramo]
+  if db.seccion ~= tramo or sec.pasos[db.paso].extra then puesto = puesto - 1 end   -- el paso al que vuelves también queda
   local quedan, xp, t = 0, 0, 0
   local tSabe = false
-  for i = db.paso + 1, #((sec and sec.pasos) or {}) do
+  for k, i in ipairs(GL.PasosDeSeccion(tramo)) do
     local paso = sec.pasos[i]
+    if k > puesto then
     local okE, est = pcall(GL.EstadoPaso, paso)
     if not (okE and est == "hecho") then
       quedan = quedan + 1
-      local x = XPPaso(paso, db.seccion .. ":" .. i)
+      local x = XPPaso(paso, tramo .. ":" .. i)
       if x then xp = xp + x end
-      local tt = TiempoPaso(db.seccion .. ":" .. i)
+      local tt = TiempoPaso(tramo .. ":" .. i)
       if tt then t = t + tt; tSabe = true end
+    end
     end
   end
   if usadas == 0 and quedan == 0 then cab:Hide(); return 0 end
@@ -324,7 +329,7 @@ function GL.LineaDespues(panel, y, ancho)
     f.texto:SetText(C.GRIS .. L"Lo que queda de sección: " .. C.FIN .. table.concat(partes, C.GRIS .. " · " .. C.FIN))
     local cur, max = Num(UnitXP and UnitXP("player")), Num(UnitXPMax and UnitXPMax("player"))
     local sube = cur and max and max > 0 and xp > 0 and (cur + xp >= max) and Nivel() < 60
-    f.der:SetText(sube and (L"|cffa48cffnivel " .. (Nivel() + 1) .. C.FIN) or "")
+    f.der:SetText(sube and (GL.TonoTexto103() .. L"nivel " .. (Nivel() + 1) .. C.FIN) or "")
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -(y + alto + 2))
     f:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -(y + alto + 2))
@@ -481,9 +486,6 @@ end
 -- Avisos fuera de la ventana (ventana cerrada, compacta o en franja)
 ------------------------------------------------------------------------
 local tostadas, vistas = {}, {}
-local function VentanaCompleta()
-  return GL.frame and GL.frame:IsShown() and (DB().tamano or "completo") == "completo"
-end
 
 local function Tostada(i)
   local t = tostadas[i]
@@ -583,7 +585,7 @@ local function AlPosadero(municion)
 end
 local ACCION_AVISO = {
   comida = function()
-    local _, clase = UnitClass and UnitClass("player")
+    local clase = UnitClass and select(2, UnitClass("player"))   -- 10.1.1 (A11-D07): «and» recortaba la clase y nunca salía el consejo
     if clase == "MAGE" then   -- el mago la conjura: se lo recuerda
       if GL.Mensaje then GL.Mensaje(L"conjura comida y agua: Conjurar comida y Conjurar agua, en tu libro de hechizos.") end
       return
@@ -693,11 +695,13 @@ function GL.LineasAntesDeSalir(zona)
     table.insert(l, { L"Pociones de tu nivel en bolsas: " .. C.AMARILLO .. cache.pociones .. C.FIN .. L" · revisa las de salud y, si usas maná, las de maná." })
   end
   local clase = UnitClass and select(2, UnitClass("player"))
+  local GetItemCount = GetItemCount or C_Item and C_Item.GetItemCount   -- A11-D22
+  local GetItemInfo = GetItemInfo or C_Item and C_Item.GetItemInfo
   for _, r in ipairs((GL.REACTIVOS and GL.REACTIVOS[clase or ""]) or {}) do
     local n = GetItemCount and Num(GetItemCount(r.id))
     if n and nv >= r.nivel and n < r.min * 3 then
       local nombre = (GetItemInfo and GetItemInfo(r.id)) or r.n
-      table.insert(l, { nombre .. L": tienes " .. C.AMARILLO .. n .. C.FIN .. L", lleva " .. (r.min * 3) .. C.GRIS .. L" · vendedor de reactivos" .. C.FIN })
+      table.insert(l, { nombre .. L": tienes " .. C.AMARILLO .. n .. C.FIN .. L", lleva " .. (r.min * 3) .. C.GRIS .. (r.id == 6265 and L" · con Drenar alma" or L" · vendedor de reactivos") .. C.FIN })
     end
   end
   if clase == "HUNTER" and nv >= 10 and type(cache) == "table" and Num(cache.municion) and cache.municion < 600 then
@@ -705,6 +709,34 @@ function GL.LineasAntesDeSalir(zona)
   end
   if type(cache) == "table" and Num(cache.libres) and cache.libres <= 4 then
     table.insert(l, { L"Bolsas: solo " .. C.AMARILLO .. cache.libres .. C.FIN .. (cache.libres == 1 and L" hueco libre" or L" huecos libres") .. L", vende lo gris antes de irte" })
+  end
+  return l
+end
+
+-- 10.1.1 (C17 P-01): en una ciudad o posada, lo que conviene hacer allí antes de un viaje que cambia de zona.
+-- No calcula avisos nuevos: reparar es el aviso «equipo» de GL.ListaAvisos (Mejoras.lua) y los hechizos son
+-- los de GL.HechizosParaAprender (Instructor.lua), con el mismo texto que la lista «Antes de salir».
+-- sinHechizos: la lista entera ya los pone con su instructor; así no salen dos veces.
+function GL.LineasCiudadP01(zona, sinHechizos)
+  local l = {}
+  local okR, descansando = false, nil
+  if IsResting then okR, descansando = pcall(IsResting) end
+  if not okR or descansando ~= true then return l end
+  if GL.ListaAvisos then
+    local ok, avisos = pcall(GL.ListaAvisos)
+    if ok and type(avisos) == "table" then
+      for _, a in ipairs(avisos) do
+        if a[1] == "equipo" and type(a[2]) == "string" then l[#l + 1] = { a[2], nil, "reparar" } end
+      end
+    end
+  end
+  if not sinHechizos and GL.HechizosParaAprender then
+    local ok, n = pcall(GL.HechizosParaAprender)
+    n = ok and Num(n) or nil
+    if n and n > 0 then
+      local mejor = GL.InstructorCercano and GL.RUTA and select(2, pcall(GL.InstructorCercano, GL.RUTA, zona)) or nil
+      l[#l + 1] = { L"Puedes aprender " .. n .. (n == 1 and L" hechizo" or L" hechizos"), type(mejor) == "table" and mejor or nil, "hechizos" }
+    end
   end
   return l
 end

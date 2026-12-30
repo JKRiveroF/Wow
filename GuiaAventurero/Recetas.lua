@@ -33,7 +33,7 @@ local ClaveProfesion = GL.ClaveProfesion
 
 local function Dinero(cobre)
   if GL.Dinero then return GL.Dinero(cobre) end
-  return string.format("%.2f o", (cobre or 0) / 10000)
+  return string.format("%.2f", (cobre or 0) / 10000) .. L" o"
 end
 
 -- R2: no interpretar valores opacos o desconocidos como autorización de compra.
@@ -246,7 +246,7 @@ local function Motivo(f)
   if f.rango then
     return L"Rango nuevo de " .. f.prof.nombre .. (f.tope and (L": sin él no pasas de " .. f.tope) or "") .. "."
   end
-  local tramo = f.prof.nombre .. L" de " .. f.paso.d .. " a " .. f.paso.h
+  local tramo = string.format(L"%s de %s a %s", tostring(f.prof.nombre), tostring(f.paso.d), tostring(f.paso.h))   -- A11-D19
   if f.material then return L"Hace el material que pide " .. tramo .. "." end
   return L"Para subir " .. tramo .. "."
 end
@@ -275,6 +275,7 @@ local function CrearPanel()
   panel.sub = GL.Texto(panel, "GameFontHighlightSmall")
   panel.sub:SetPoint("TOPLEFT", panel.titulo, "BOTTOMLEFT", 0, -2)
   panel.sub:SetText(C.GRIS .. L"Lo que usa la guía para seguir subiendo, en orden." .. C.FIN)
+  GL.Cabecera103(panel, { icono = "Interface\\Icons\\INV_Scroll_03", titulo = panel.titulo, sub = panel.sub, alto = 42, margen = 10 })
   panel.lineas = {}
   for i = 1, MAX_LINEAS do
     local t = GL.Texto(panel, "GameFontHighlightSmall")
@@ -310,15 +311,12 @@ local function Actualizar()
     local t = panel.lineas[i]
     local f = filas[i]
     if f then
-      local texto = C.AMARILLO .. i .. ". " .. C.FIN .. C.BLANCO .. NombreServicio(f) .. C.FIN ..
+      local texto = C.BLANCO .. NombreServicio(f) .. C.FIN ..
         C.GRIS .. "  " .. Dinero(f.precio) .. "\n" .. Motivo(f) .. C.FIN
-      t:ClearAllPoints()
-      t:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
-      t:SetText(texto)
-      t:Show()
-      y = y - GL.Alto(t, texto, 12, ANCHO - 24) - 5
+      y = y - GL.FilaSuelta103(panel, t, y, texto, GL.IconoServicio103(f.i), ANCHO)   -- 10.2.4: fila con icono, como en la ventana
     else
       t:Hide()
+      GL.FilaSuelta103(panel, t)
     end
   end
   for _, f in ipairs(filas) do coste = coste + f.precio end
@@ -336,7 +334,7 @@ local function Actualizar()
     local dinero = (GetMoney and GetMoney()) or 0
     pie = L"Cuesta " .. Dinero(coste) .. C.GRIS .. L"  (tienes " .. Dinero(dinero) .. ")" .. C.FIN
     if coste > dinero then pie = pie .. "\n" .. C.AMARILLO .. L"No te llega para todo: se aprende en orden lo que puedas pagar." .. C.FIN end
-    if #filas > MAX_LINEAS then pie = pie .. "\n" .. C.GRIS .. "Y " .. (#filas - MAX_LINEAS) .. L" más." .. C.FIN end
+    if #filas > MAX_LINEAS then pie = pie .. "\n" .. C.GRIS .. L"Y " .. (#filas - MAX_LINEAS) .. L" más." .. C.FIN end
     if AutoActivo() then
       pie = pie .. "\n" .. C.GRIS .. L"La guía lo aprende sola al abrir el instructor (Mayús para no hacerlo)." .. C.FIN
     end
@@ -374,7 +372,7 @@ end
 local function TextoFaltan(faltan)
   local f = faltan[1]
   local t = NombreServicio(f) .. " (" .. Dinero(f.precio) .. ")"
-  if #faltan > 1 then t = t .. " y " .. (#faltan - 1) .. L" más" end
+  if #faltan > 1 then t = t .. L" y " .. (#faltan - 1) .. L" más" end
   return t
 end
 

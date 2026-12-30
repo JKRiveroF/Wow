@@ -9,14 +9,19 @@ local function finite(n)return type(n)=='number' and n==n and n<math.huge and n>
 local fields={'nombre','grupo','ilvl_publicado','origen_indicio','estado_origen','fuente_cambio','efecto_indicio','observaciones_efecto','conflicto_efecto','ficha_completa','apto_ranking','apto_alta'}
 function M.Nuevo(index,compartido)
  if type(index)~='table' then return nil,'indice' end
- local copy={};local count=0
+ local copy=compartido==true and index or {};local count=0
  for k,v in pairs(index)do
   if not id(k) or type(v)~='table' then return nil,'identidad' end
-  local r={};for _,f in ipairs(fields)do if type(v[f])~='string' then return nil,'campo' end;r[f]=v[f] end
+  local r=compartido==true and v or {}
+  for _,f in ipairs(fields)do
+   if type(v[f])~='string' then return nil,'campo' end
+   if r~=v then r[f]=v[f] end
+  end
   if not txt(r.nombre) or not txt(r.grupo) or not txt(r.fuente_cambio) or r.ficha_completa~='no' or r.apto_ranking~='no' or r.apto_alta~='no' or (r.conflicto_efecto~='si' and r.conflicto_efecto~='no') then return nil,'estado_indice' end
   if r.ilvl_publicado~='' and not id(tonumber(r.ilvl_publicado)) then return nil,'ilvl' end
   local n=tonumber(r.observaciones_efecto);if not finite(n) or n<0 or n%1~=0 or (r.conflicto_efecto=='si' and n<2) then return nil,'efectos' end
-  if compartido==true then copy[k]=v else copy[k]=r end;count=count+1
+  if compartido~=true then copy[k]=r end
+  count=count+1
  end
  -- Sólo el catálogo interno inmutable de la entrega puede compartir filas.
  -- Las llamadas ordinarias conservan el aislamiento de E-R48.

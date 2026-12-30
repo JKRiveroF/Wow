@@ -13,7 +13,6 @@ GL.AnadirIngles({
   ["Más adelante la guía usará: "] = "Later the guide will use: ",
   [" (la primera pide "] = " (the first needs ",
   [" de habilidad)"] = " skill)",
-  ["Opcional"] = "Optional",
   ["La guía no lo usa para subir: cómpralo solo si lo quieres."] = "The guide does not use it to level: buy it only if you want it.",
   ["Vuelve al instructor al "] = "Come back to the trainer at ",
   ["No hay nada nuevo que aprender ahora: no hace falta comprar nada."] = "Nothing new to learn now: no need to buy anything.",

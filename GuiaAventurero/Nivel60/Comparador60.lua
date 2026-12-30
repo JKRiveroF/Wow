@@ -37,6 +37,8 @@ M.FAMILIAS = { cabeza = "Cabeza", cuello = "Cuello", hombros = "Hombros", espald
   principal = "Mano principal", secundaria = "Mano secundaria", distancia = "Arma a distancia" }
 
 function M.Especializacion()
+  local modulo = GL.EspEnUso and GL.EspEnUso()   -- 10.2.4: la elegida en Equipo JcE o JcJ, solo mientras se pinta
+  if modulo then return modulo end
   local db = GuiaAventureroDB
   local e = type(db) == "table" and db.especializacion or nil
   return type(e) == "string" and e ~= "" and e or nil
@@ -86,6 +88,7 @@ M.Encantamiento = Encantamiento
 
 -- Contexto: especialización elegida y su configuración; si cambia, la caché no vale (A01-T17)
 local cache, contexto = {}, nil
+local guardadas = {}   -- 10.2.4: la caché de cada contexto (JcE y JcJ pueden usar especializaciones distintas); como mucho tres
 local function Ahora() local t = Seguro(GetTime); return type(t) == "number" and t == t and t >= 0 and t < math.huge and t or nil end
 -- Firma por contenido, no sólo identidad: cambios in situ de pesos y perfil.
 -- Sólo campos usados en Misiones.lua/Botin.lua. Orden estable; sin depender de pares.
@@ -117,9 +120,9 @@ end
 local function Contexto()
   local db = GuiaAventureroDB
   if type(db) ~= "table" then db = {} end
-  local equipo = GL.RUTA and GL.RUTA.equipo
+  local equipo = GL.EquipoEnUso and GL.EquipoEnUso() or GL.RUTA and GL.RUTA.equipo
   local perfil = type(equipo) == "table" and equipo or {}
-  return Firma({clase=Clase(), especializacion=db.especializacion,
+  return Firma({clase=Clase(), especializacion=M.Especializacion(),
     ignorar=db.especializacionIgnorar, faccion=Faccion(), nivel=Seguro(UnitLevel,"player"),
     doble=Seguro(CanDualWield), identidad=tostring(equipo), pesos=perfil.pesos,
     dosManos=perfil.dosManos, dobleArma=perfil.dobleArma, armadura=perfil.armadura,
@@ -127,9 +130,16 @@ local function Contexto()
 end
 local function Vigente()
   local c = Contexto()
-  if c ~= contexto then contexto = c; cache = {}; M._resumen = nil end
+  if c == contexto then return end
+  if contexto then
+    for i = #guardadas, 1, -1 do if guardadas[i].clave == contexto then table.remove(guardadas, i) end end
+    table.insert(guardadas, 1, { clave = contexto, cache = cache, resumen = M._resumen, t = M._resumenT })
+    guardadas[4] = nil
+  end
+  contexto, cache, M._resumen = c, {}, nil
+  for _, g in ipairs(guardadas) do if g.clave == c then cache, M._resumen, M._resumenT = g.cache, g.resumen, g.t end end
 end
-function M.Olvidar() cache = {}; M._resumen = nil end
+function M.Olvidar() cache, guardadas = {}, {}; M._resumen = nil end
 
 -- Identidad: admite enlaces del cliente y cadenas item:<ID> usadas por R60.
 local function IdEnlace(enlace)
@@ -178,7 +188,9 @@ local function Evaluar(id)
   local ok, util, mejor, peor, pendiente, aviso, comparado = pcall(GL.BotinUtil, id)
   if not ok then return { estado = "desconocido", motivos = { "comparacion" } } end
   local r = { motivos = {} }
-  if pendiente == true then r.estado = "pendiente"
+  if pendiente == true then
+    r.estado = "pendiente"
+    if type(comparado) == "table" then r.equipoPendiente = comparado.pendientes end
   elseif type(util) ~= "boolean" then r.estado = "desconocido"; r.motivos[1] = "comparacion"
   elseif aviso then r.estado = (aviso == "parcial") and "parcial" or "desconocido"; r.motivos[1] = aviso
   elseif util == false then r.estado = "noaplica"
@@ -199,11 +211,13 @@ local function Evaluar(id)
       r.motivos[#r.motivos + 1] = "contexto_especial"
       if r.estado == "mejora" or r.estado == "no" then r.estado = "parcial" end
     end
-    local sets, setDuda = Conjunto(comparado.enlace), false
-    if sets == nil then setDuda = true end
+    -- Un conjunto solo cambia el veredicto si tira del otro lado: el de la pieza nueva no estropea una mejora, y el
+    -- de la que llevas no salva a una pieza peor.
+    local nuevo = Conjunto(comparado.enlace)
+    local sets, setDuda = nuevo == true and r.estado ~= "mejora", nuevo == nil and r.estado ~= "mejora"
     for _, p in ipairs(piezas) do
       local s = Conjunto(p)
-      if s then sets = true elseif s == nil then setDuda = true end
+      if r.estado ~= "no" then if s then sets = true elseif s == nil then setDuda = true end end
       local e = Encantamiento(p)
       if e and e > 0 then r.encantada = true end
     end
@@ -235,6 +249,14 @@ local function OrigenGeneral(id, faccion)
   local motores = N.MotoresEquipo
   local autoridad = motores and motores.CatalogoAcreditado60
   if autoridad and autoridad.BloqueoPrebanda(motores.IndiceInvestigacion60,id) then return false end
+  -- 10.2.0-alpha1 (E03.C3/E04.C2): vías por ID; descarta las de banda y las del otro bando. Segundo valor: el motivo.
+  local rutas = motores and motores.RutasEquipo60
+  if rutas then
+    local r = rutas.Resolver(id, { faccion = faccion, sinBanda = true })
+    if r.estado == "bloqueada" then return false, r.motivo end
+    if r.motivo == "bando" then return nil end
+    if r.estado ~= "desconocida" then return true end
+  end
   if id ~= 281588 then return true end
   if faccion == "Horde" then return true end
   if faccion == "Alliance" then return false end
@@ -266,13 +288,21 @@ function M.Resumen()
           local v = Evaluar(id)
           if v.estado == "mejora" and not mejor then mejor = { id = id, familia = fam, r = v }
           elseif v.estado == "parcial" then hayParcial = true
-          elseif v.estado == "pendiente" then hayPendiente = true
+          elseif v.estado == "pendiente" then
+            hayPendiente = true
+            for equipoID in pairs(v.equipoPendiente or {}) do
+              r.equipoPendiente = r.equipoPendiente or {}
+              r.equipoPendiente[equipoID] = true
+            end
           elseif v.estado == "desconocido" then hayDuda = true end
         end
       end
       if mejor then r.mejoras = r.mejoras + 1; r.lista[#r.lista + 1] = mejor end
       -- 10.1.0: estado por familia para la pestaña (solo informa; la comparación no cambia)
-      if evaluados > 0 then r.porFamilia[fam] = mejor and "mejora" or (hayPendiente and "cargando") or "sinmejora" end
+      if evaluados > 0 or hayDuda then
+        r.porFamilia[fam] = mejor and "mejora" or (hayPendiente and "cargando")
+          or ((hayParcial or hayDuda) and "parcial") or "sinmejora"
+      end
       if hayParcial then r.parciales = r.parciales + 1 end
       if hayPendiente then r.pendientes = r.pendientes + 1 end
       if hayDuda then r.dudas = r.dudas + 1 end
@@ -283,18 +313,18 @@ function M.Resumen()
   return r
 end
 
--- Último resumen calculado, sin recalcular (cero consultas): para rotular las ranuras de la pestaña Equipo
+-- Último resumen calculado, sin recalcular (cero consultas): para rotular las ranuras de Equipo JcE
 function M.UltimoResumen() return M._resumen end
 
 local function Nombre(id)
-  local n = Seguro(GetItemInfo, id)
+  local n = Seguro(GL.NombreObjetoCliente or GetItemInfo, id)   -- 10.2.4 (EQ-REAL-001)
   return type(n) == "string" and n or (L"Objeto " .. tostring(id))
 end
 
 -- Fila para la tarjeta de personaje (la llama Personaje.lua si este módulo está cargado)
 function M.Fila(Abrir)
   local s = M.Resumen()
-  local fila = { etiqueta = L"PRE-BANDA", boton = L"Ver", accion = Abrir and Abrir("equipo") or nil }
+  local fila = { etiqueta = L"PRE-BANDA", boton = L"Ver", accion = GL.AbrirEquipo103 and function() GL.AbrirEquipo103("plan") end or nil }
   if s.estado == "especializacion" then
     fila.texto = GRIS .. L"Elige tu especialización para comparar los candidatos (/ga especializacion)." .. "|r"
   elseif s.estado ~= "ok" then
@@ -344,6 +374,10 @@ else pcall(ev.RegisterEvent, ev, "GET_ITEM_INFO_RECEIVED") end
 ev:SetScript("OnEvent", function(_, evento, id, exito)
   if evento ~= "GET_ITEM_INFO_RECEIVED" then M.Olvidar(); return end
   if exito ~= true or not IdValido(id) then return end
+  for _, g in ipairs(guardadas) do g.cache[id], g.resumen = nil, nil end
+  if M._resumen and M._resumen.equipoPendiente and M._resumen.equipoPendiente[id] then
+    M._resumen = nil
+  end
   local cand = M.Candidatos()
   if type(cand) ~= "table" then return end
   for _, f in pairs(cand) do

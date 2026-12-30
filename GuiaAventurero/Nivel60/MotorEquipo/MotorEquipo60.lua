@@ -152,7 +152,7 @@ function M.Nuevo(GL,api,autoridad)
      end
      if compatible and tonumber(lid)==c.id and lname==d.nombre and (not english or d.nombre==c.nombre) then
       -- EXP-MOTOR-01: en botín directo solo cuenta como comprobado si el uso resulta elegible (p. ej. competencia de arma evaluada).
-      local comprobadas=x.estado=='ok' and (not directo or uso=='elegible')
+      local comprobadas=x.estado=='ok' and uso=='elegible'
       local fuente,detalle
       if modo=='pvp' then
        fuente=loc(ctx,'Provisional · JcJ','Provisional · PvP')
@@ -169,6 +169,12 @@ function M.Nuevo(GL,api,autoridad)
       end
       if not comprobadas then detalle=detalle..loc(ctx,' Restricciones (facción, reputación, clase) sin comprobar en Forever.',' Restrictions (faction, reputation, class) not checked in Forever.') end
       seen[c.id]=true;rows[#rows+1]={id=c.id,nombre=d.nombre,ranura=c.ranura,estado='provisional',fuente=fuente,detalle=detalle,restricciones=comprobadas and 'comprobadas' or 'sin_comprobar'}
+      -- El enlace ya se comprobó contra el ID y el nombre del cliente.
+      if d.calidad then
+       rows[#rows].enlaceCliente=d.enlace
+       rows[#rows].calidad=d.calidad
+       rows[#rows].ilvl=d.ilvl
+      end
       if plan then rows[#rows].nivelRequerido=d.nivel;rows[#rows].equipableAhora=d.nivel<=ctx.nivel end
      end
     end
@@ -231,7 +237,7 @@ function M.Vincular(GL,I)
  if type(R)~='table' or R.VERSION~=1 or type(R.Registrar)~='function' or type(I)~='table' or type(I.Obtener)~='function' then return false,'contrato' end
  local installed={}
  for _,k in ipairs(keys)do
-  local ok,aceptado=pcall(R.Registrar,k[1],{modalidad=k[2],fase=k[3],prioridad=10,verificado=false,planifica=true,nombre='Motor de equipo 10.1.0',origen='MotorEquipo60',Disponible=I.Disponible and function(ctx)return I.Disponible(ctx)end or nil,Obtener=function(ctx)return I.Obtener(ctx)end})
+  local ok,aceptado=pcall(R.Registrar,k[1],{modalidad=k[2],fase=k[3],prioridad=10,verificado=false,planifica=true,nombre='Motor de equipo 10.2.0-alpha1',origen='MotorEquipo60',Disponible=I.Disponible and function(ctx)return I.Disponible(ctx)end or nil,Obtener=function(ctx)return I.Obtener(ctx)end})
   if not ok or not aceptado then
    if type(R.Quitar)=='function' then for _,key in ipairs(installed)do pcall(R.Quitar,key)end end
    return false,'registro'

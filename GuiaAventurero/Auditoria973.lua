@@ -4,17 +4,6 @@ local _, GL = ...
 if type(GL) ~= "table" then return end
 local L = GL.L or function(s) return s end
 
-local function Texto(lineas)
-  local mensaje = table.concat(lineas, "\n")
-  if type(GL.MostrarInforme) == "function" then
-    local ok = pcall(GL.MostrarInforme, mensaje)
-    if ok then return mensaje end
-  end
-  if type(GL.Mensaje) == "function" then
-    for _, linea in ipairs(lineas) do GL.Mensaje(linea) end
-  end
-  return mensaje
-end
 
 local function Analizar()
   local ruta = GL.RUTA
@@ -47,7 +36,7 @@ local function Analizar()
       end
     end
     if demasiadoAltas > 0 and #avisos < 8 then
-      avisos[#avisos+1] = tostring(sec.titulo or i) .. ": " .. demasiadoAltas .. L" misiones extra de nivel superior al máximo de la sección (se pueden coger si tu nivel llega)"
+      avisos[#avisos+1] = GL.TituloTramo(sec) .. ": " .. demasiadoAltas .. L" misiones extra de nivel superior al máximo de la sección (se pueden coger si tu nivel llega)"
     end
   end
   local faltanA, faltanT, repetidas = 0, 0, 0

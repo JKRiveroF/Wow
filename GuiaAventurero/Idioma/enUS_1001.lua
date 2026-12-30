@@ -80,7 +80,7 @@ GL.AnadirIngles({
 
   ["vuelves a la ruta de tu facción donde la dejaste. Escribe /reload para cargarla."] = "You will resume your faction route where you left off. Type /reload to load it.",
   ["Alianza"] = "Alliance", ["Horda"] = "Horde",
-  ["Entrega el informe en el Cuartel de Arroyoeste. Recoge y completa [Recompensas por los gnolls] cerca del cuartel."] = "Deliver the report at Westbrook Garrison. Pick up and complete [Riverpaw Gnoll Bounty] near the garrison.",
+  ["Entrega el informe en el Cuartel de Arroyoeste. Recoge y completa [Recompensas por los gnolls Zarparrío] cerca del cuartel."] = "Deliver the report at Westbrook Garrison. Pick up and complete [Riverpaw Gnoll Bounty] near the garrison.",
   ["Toma el Tranvía Subterráneo del Distrito de los Enanos a Forjaz y activa el vuelo con Gryth Thurden."] = "Take the Deeprun Tram from the Dwarven District to Ironforge and unlock the flight path with Gryth Thurden.",
   ["De Poniente a Loch Modan"] = "From Westfall to Loch Modan",
   ["Desde Auberdine toma el barco a Menethil. Vuela a Ventormenta o cruza Dun Algaz hacia Forjaz y toma el tranvía."] = "Take the boat from Auberdine to Menethil. Fly to Stormwind or go through Dun Algaz to Ironforge and take the tram.",
@@ -93,7 +93,6 @@ GL.AnadirIngles({
   ["Desde Menethil toma el barco a Theramore. Compra 3 especias calmantes a Helenia Olden para Jarl."] = "Take the boat from Menethil to Theramore. Buy three Soothing Spices from Helenia Olden for Jarl.",
   ["En Entrañas activa el vuelo con Michael Garrett y entrega [El exánime pródigo] a Bethor Duroyelo. Vuelve a Rémol."] = "Unlock the Undercity flight path with Michael Garrett and turn in [The Prodigal Lich] to Bethor Iceshard. Return to Brill.",
   ["Desde El Cruce pasa por el Puesto del Vigía Lejano y cruza el puente hacia Durotar. En Orgrimmar activa el vuelo con Doras. Entrega [Bienvenido a Azeroth] a Thrall y acepta [Viaje a El Cruce]."] = "From the Crossroads, pass Far Watch Post and cross the bridge to Durotar. In Orgrimmar unlock the flight path with Doras. Turn in [Welcome to Azeroth] to Thrall and accept [Journey to the Crossroads].",
-  ["Marjal Revolcafango"] = "Dustwallow Marsh",
   ["Recoge [La fanfarronada de un cazador] con Daryl: 15 minutos desde la aceptación según Classic. Sal enseguida hacia los buitres. Recoge también el cuchillo de Marek solo si no retrasa la cacería."] = "Accept [A Hunter's Boast] from Daryl: 15 minutes from acceptance according to Classic. Head straight to the buzzards. Pick up Marek's Knife only if it does not delay the hunt.",
   ["Mata 6 buitres de montaña y entrega [La fanfarronada de un cazador] a Daryl antes del límite de 15 minutos de Classic. Después completa y entrega [El cuchillo de Marek]."] = "Kill 6 Mountain Buzzards and turn in [A Hunter's Boast] to Daryl before the Classic 15-minute limit. Then complete and turn in [Marek's Knife].",
   ["Acepta [El reto de un cazador] solo cuando puedas salir enseguida: completa la cacería y regresa a Daryl en 12 minutos según Classic."] = "Accept [A Hunter's Challenge] only when ready to leave: complete the hunt and return to Daryl within 12 minutes according to Classic.",

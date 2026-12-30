@@ -90,6 +90,8 @@ function GL.InstructorCercano(r, zona)
 end
 
 local function TextoDestinos(wp)
+  -- Al cargar la ruta, el texto es parte de la identidad del paso y no cambia; después se enseña con frases.
+  if GL.frasesRuta and GL.FrasesDestinos then return GL.FrasesDestinos(wp) end
   local nombres = {}
   for _, d in ipairs(wp) do nombres[#nombres + 1] = d.n end
   return table.concat(nombres, " · ")
@@ -116,7 +118,7 @@ local zonasHorda = {
   [1420]="Tirisfal", [1421]="Tirisfal", [1458]="Tirisfal",
 }
 -- «Mi nivel» también debe respetar el viaje si se hizo antes de lo previsto.
-function GL.LimitesInicio(r, nivel, cantidad)
+local function LimitesZona(r, nivel, cantidad)
   if not r.inicio then return 1, cantidad end
   local mapa = GL.MapaUnidadR14()
   if r.inicio == "Zephras" then
@@ -131,6 +133,14 @@ function GL.LimitesInicio(r, nivel, cantidad)
     if zonasHorda[mapa] then return 5, cantidad end
   end
   return 1, cantidad
+end
+-- Un personaje que visita otra zona o una capital antes de tiempo sigue en la sección de su nivel: el viaje solo
+-- recorta las secciones anteriores cuando su nivel ya alcanza la primera que queda.
+function GL.LimitesInicio(r, nivel, cantidad)
+  local inicio, fin = LimitesZona(r, nivel, cantidad)
+  local primera = r.secciones and r.secciones[inicio]
+  if inicio > 1 and primera and type(nivel) == "number" and type(primera.min) == "number" and nivel < primera.min then return 1, fin end
+  return inicio, fin
 end
 
 local function SitioXP(nivel, r, dinamico)
@@ -197,6 +207,7 @@ function GL.RegistrarFaccion(id, nombre, faccion, inicios, comun)
   GuiaAventurero_Rutas = GuiaAventurero_Rutas or {}
   local ruta = { id = id, nombre = nombre, faccion = faccion, razas = razas[faccion] }
   function ruta.cargar(r)
+    GL.frasesRuta, r.retocada = nil, nil   -- Rutas/Retoques.lua: se retoca después de comprobar el guardado
     r.inicio = GL.InicioJugador(faccion)
     r.claveTiempos = id .. "_" .. r.inicio
     r.secciones = {}
@@ -219,6 +230,7 @@ function GL.RegistrarFaccion(id, nombre, faccion, inicios, comun)
       Hasta(s.max)
       s.pasos = pasos
     end
+    if GL.AnadirZonasNuevas then GL.AnadirZonasNuevas(r.secciones, faccion) end   -- Rutas/ZonasNuevas.lua
     GL.TextosRuta(r)
     r.nombresPropios = GL.nombresRuta
     GL.CargarPerfil(r)
@@ -342,13 +354,15 @@ function GL.PasoDisponible(p)
   -- R6: nivel de ruta recomendado, no máximo de aceptación. Recuperar extras
   -- locales hasta tres niveles por encima (Normal/Mazmorras) o sin ese límite
   -- en Completa. Nunca enviar al jugador a otro mapa para recuperar una extra.
+  -- La que ha elegido el itinerario (Itinerario.lua) se enseña desde que toca, también durante el viaje.
   local localExtra = p.extra and mapa and p.wp[1] and
-      (mapa == p.wp[1].m or (GL.EnMapaR14 and GL.EnMapaR14(p.wp[1].m)))
+      (mapa == p.wp[1].m or (GL.EnMapaR14 and GL.EnMapaR14(p.wp[1].m)) or (GL.ExtraProgramada and GL.ExtraProgramada(p)))
   local atrasada = p.extra and nivel > p.nivel
   local omitirExtra = p.extra and (estilo == "rapida" or
       (mapa and not localExtra) or
       (atrasada and (not localExtra or (estilo ~= "completa" and nivel > p.nivel + 3))))
   local faltaNivel, diarioIncierto, cadenaIncierta
+  local soloNulas = true   -- lo único que falta no da experiencia: el texto del paso sigue valiendo
   local wp, activas, entregas = {}, {}, {}
   for _, d in ipairs(p.wp) do
     local q = d.q
@@ -361,10 +375,12 @@ function GL.PasoDisponible(p)
       local minimo, requisitoIncierto
       incluir, minimo, requisitoIncierto = GL.PuedeAceptarRuta(q, entregas)
       if requisitoIncierto then diarioIncierto, cadenaIncierta = true, true end
+      if incluir and GL.sinExperienciaRuta[q] and estilo ~= "completa" then incluir = false end   -- se puede aceptar, pero no aporta
       if minimo and not p.extra and not GL.DestinoHecho(d) then
         faltaNivel = math.min(minimo, faltaNivel or minimo)
       end
     end
+    if not incluir and not GL.sinExperienciaRuta[q] then soloNulas = false end
     if incluir then
       wp[#wp + 1] = d
       if q then
@@ -394,7 +410,7 @@ function GL.PasoDisponible(p)
     return { aplazado = true, noAplicableR5 = true, t = GL.ingles and "Step not applicable to your character. Continue to the next available task." or
         "Paso no aplicable a tu personaje. Continúa con la siguiente tarea disponible." }
   end
-  return { wp = wp, t = TextoDestinos(wp), comprobar = p.comprobar, viaje = p.viaje }
+  return { wp = wp, t = soloNulas and p.t or TextoDestinos(wp), comprobar = p.comprobar, viaje = p.viaje }
 end
 
 -- R2: recomendaciones de objetivos ya aceptados en un mismo recorrido.
@@ -2552,6 +2568,12 @@ do
       t[ks],t[kp]=separar(n);return true
     end
     if not remapPos(out.destinoR36,'s','p','ruta') then return nil,'destino-r36' end
+    -- El itinerario se vuelve a calcular; solo se trasladan los pasos base que se dejaron para luego.
+    if type(out.itinerario)=='table' then
+      local it=out.itinerario
+      it.extra,it.vuelve,it.grupo,it.lejos,it.recien=nil,nil,nil,nil,nil
+      it.omitidos=remapTabla(type(it.omitidos)=='table' and it.omitidos or {}) or {}
+    end
     if not remapPos(out.recuperacionR51,'s','p','ruta') then return nil,'recuperacion' end
     if not remapPos(out.posNormal,'seccion','paso','ruta') then return nil,'posicion-normal' end
     local resumen=out.resumenActual
@@ -2561,7 +2583,7 @@ do
     return out
   end
   local function aplicarPosiciones(db,out)
-    for _,c in ipairs({"seccion","paso","notas","bloqueoPasoR09","destinoR36","recuperacionR51",
+    for _,c in ipairs({"seccion","paso","notas","bloqueoPasoR09","destinoR36","recuperacionR51","itinerario",
                        "posNormal","resumenActual","tiempos9","identidadesPasosL31","migracionesL31"}) do
       db[c]=out[c]
     end

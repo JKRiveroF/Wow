@@ -90,7 +90,7 @@ end
 ------------------------------------------------------------------------
 -- 25. Objetos <...> del texto del paso con el color de su calidad (si el juego lo conoce)
 ------------------------------------------------------------------------
-local CALIDAD = { [0] = "ff9d9d9d", "ffffffff", "ff1eff00", "ff0070dd", "ffa335ee", "ffff8000" }
+local CALIDAD = { [0] = "ff9d9d9d", "ffffffff", "ff1eff00", "ff4aa3ff", "ffc27bff", "ffff8000" }
 function GL.ColorObjeto(nombre)
   if not Si("calidad") then return nil end
   local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -485,7 +485,10 @@ table.insert(GL.alIniciar, function()
     end
   end)
   local acum = 0
-  ev:SetScript("OnUpdate", function(self, dt)
+  -- 10.1.1 C14: el brillo solo se ve con la ventana abierta. Un marco hijo de la ventana no recibe
+  -- OnUpdate mientras está oculta; los eventos siguen en ev, que no depende de la ventana.
+  local reloj = CreateFrame("Frame", nil, GL.frame)
+  reloj:SetScript("OnUpdate", function(self, dt)
     acum = acum + (dt or 0)
     if acum < 0.03 then return end
     acum = 0

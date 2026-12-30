@@ -1,4 +1,4 @@
--- Especializacion.lua (9.4): al tener el primer talento (nivel 10) la guía pregunta qué especialización quieres
+-- Especializacion.lua (9.4): al tener el primer punto de talento la guía pregunta qué especialización quieres
 -- y recomienda la que sube más rápido. La de la guía usa el plan de talentos de la ruta; las otras dos, una
 -- lista de talentos clave por orden que la guía pone sola si los encuentra en tu árbol (Forever cambia algunos
 -- talentos: los que no estén te los dice para que los pongas a mano). Se cambia con /ga especializacion.
@@ -743,7 +743,7 @@ local function Plan(e, R)
     end
   end
   if GL.TraducirTalentos then GL.TraducirTalentos(l) end
-  return l
+  return GL.TalentosLeveo and GL.TalentosLeveo.Anotar(l, Clase()) or l
 end
 
 -- 9.7.7: perfiles orientativos de leveo, no simulaciones de Forever.
@@ -768,6 +768,11 @@ local ramasEquipo = {
 }
 function GL.AplicarEquipoEspecializacion(R, clase, rama, esOriginal)
   if not R or type(R.equipo) ~= "table" then return end
+  -- Mostrar la rama aplicada a esta ruta, incluso al usar sus pesos de origen.
+  R.perfilEquipo, R.perfilEquipoEN = nil, nil
+  for _, e in ipairs(ESPECIALIZACIONES[clase] or {}) do
+    if e.rama == rama then R.perfilEquipo, R.perfilEquipoEN = e.rama, e.nombreEN; break end
+  end
   local original = originalesEquipo[R] or R.equipo
   originalesEquipo[R] = original
   local perfil = not esOriginal and (ramasEquipo[clase or ""] or {})[rama or ""]
@@ -833,6 +838,29 @@ function GL.AplicarEquipoEspecializacion(R, clase, rama, esOriginal)
   R.equipo=equipo
 end
 
+-- 10.2.4: el perfil de equipo de otra especialización de tu clase, con las mismas reglas y sin tocar el de la guía. Lo usan
+-- Equipo JcE y Equipo JcJ cuando en uno de ellos eliges otra especialización. nil: la de la guía o una que no existe.
+local derivados = setmetatable({}, { __mode = "k" })
+function GL.EquipoDeEspecializacion(rama)
+  local R = GL.RUTA
+  if not (R and type(R.equipo) == "table") or type(rama) ~= "string" then return nil end
+  local e
+  for _, x in ipairs(Lista()) do if x.rama == rama then e = x end end
+  if not e or rama == R.perfilEquipo then return nil end
+  local original = originalesEquipo[R] or R.equipo
+  derivados[original] = derivados[original] or {}
+  local d = derivados[original][rama]
+  if not d then
+    d = { equipo = original }
+    local clase = Clase()
+    GL.AplicarEquipoEspecializacion(d, clase, rama, clase ~= "DRUID" and clase ~= "HUNTER" and EsDeLaGuia(e))
+    derivados[original][rama] = d
+  end
+  return d.equipo, d
+end
+
+local enUso   -- la que lleva la ruta cargada: la elegida o, si no hay, la de la guía
+function GL.EspecializacionEnUso() return enUso end
 -- Aplica la especialización guardada a la ruta cargada (al iniciar y al elegir).
 function GL.AplicarEspecializacion(R)
   R = R or GL.RUTA
@@ -859,14 +887,19 @@ function GL.AplicarEspecializacion(R)
     for _, x in ipairs(Lista()) do if EsDeLaGuia(x) then e = x; break end end
   end
   if (clase == "SHAMAN" or clase == "MAGE" or clase == "WARLOCK" or clase == "DRUID") and not e then e = Lista()[1] end
+  if R == GL.RUTA then enUso = e and e.rama end
   -- Los perfiles auditados de cazador deben distinguir los roles incluso si
   -- la rama elegida coincide con la recomendación histórica de la ruta.
   GL.AplicarEquipoEspecializacion(R, clase, e and e.rama, not e or (clase~="DRUID" and clase~="HUNTER" and EsDeLaGuia(e)))
+  if R == GL.RUTA then
+    if GL.ActualizarBotinEquipo then GL.ActualizarBotinEquipo() end
+    if GL.ActualizarMarcaEquipo then GL.ActualizarMarcaEquipo() end
+  end
   if not e or (EsDeLaGuia(e) and clase ~= "WARRIOR" and clase ~= "PALADIN" and clase ~= "HUNTER" and clase ~= "ROGUE" and clase ~= "PRIEST" and clase ~= "SHAMAN" and clase ~= "MAGE" and clase ~= "WARLOCK" and clase ~= "DRUID") or not e.plan then
     R.talentos, R.talentosIntro, R.planFlexible = guia.talentos, guia.intro, nil
     return
   end
-  R.talentos = Plan(e, R)
+  R.talentos = Plan(GL.TalentosLeveo and GL.TalentosLeveo.ConModo(clase, e) or e, R)   -- 10.2.2: el de la modalidad elegida
   R.talentosIntro = NombrePlan(e) .. ": " .. TextoPlan(e) .. " " ..
     L"La guía pone sola los talentos clave que encuentre en tu árbol; los que Forever haya cambiado te los dice para que los pongas a mano. El botón Especialización la cambia."
   -- Los planes auditados mantienen el orden: no saltar un requisito no reconocido.
@@ -911,11 +944,18 @@ function GL.AbrirEspecializacion()
   GL.ventanaEspecializacion = v
   local filas = {}
   local elegida = DB().especializacion
+  local M = GL.TalentosLeveo
   for _, e in ipairs(Lista()) do
     local deGuia = EsDeLaGuia(e)
+    -- 10.2.2: con el estilo «Rápida» se recomienda la más rápida (en el guerrero no es la de la guía); y para qué sirve cada una
+    local recomendada = deGuia
+    if M and DB().estiloRuta == "rapida" and M.Recomendada(Clase(), "rapida") then recomendada = M.Recomendada(Clase(), "rapida") == e.rama end
+    local dentro, puntos
+    if M and e.rama ~= enUso then dentro, puntos = M.Conserva(Clase(), e.rama) end
     table.insert(filas, {
-      texto = NombrePlan(e) .. "  " .. Estrellas(e.ritmo) .. (deGuia and (C.VERDE .. L"  Recomendada: la que más rápido sube" .. C.FIN) or ""),
-      detalle = (GL.ingles and e.rolEN or L(e.rol)) .. " · " .. TextoPlan(e),
+      texto = NombrePlan(e) .. "  " .. Estrellas(e.ritmo) .. (recomendada and (C.VERDE .. L"  Recomendada: la que más rápido sube" .. C.FIN) or ""),
+      detalle = (GL.ingles and e.rolEN or L(e.rol)) .. " · " .. (M and M.Etiquetas(Clase(), e.rama) and M.Etiquetas(Clase(), e.rama) .. " · " or "") ..
+        (dentro and puntos >= 5 and (GL.ingles and "It would use " .. dentro .. " of your " .. puntos .. " points · " or "Le servirían " .. dentro .. " de tus " .. puntos .. " puntos · ") or "") .. TextoPlan(e),
       boton = (elegida == e.rama) and L"Elegida" or L"Elegir",
       hecha = elegida == e.rama,
       accion = function() Elegir(e) end,
@@ -923,6 +963,7 @@ function GL.AbrirEspecializacion()
         ("\n\n" .. L"La guía pone sola los talentos clave que encuentre en tu árbol; los que Forever haya cambiado te los dice para que los pongas a mano.")),
     })
   end
+  for _, f in ipairs(M and M.FilasModo(Clase(), elegida or enUso) or {}) do filas[#filas + 1] = f end
   v.lista:Poner(filas, C.GRIS .. L"¿Qué especialización quieres? La recomendada es la que más rápido sube. Los talentos se ponen solos con cualquiera." .. C.FIN)
   v:Show()
 end
@@ -931,12 +972,12 @@ GL.comandos = GL.comandos or {}
 GL.comandos["especializacion"] = function() GL.AbrirEspecializacion() end
 GL.comandos["especialización"] = GL.comandos["especializacion"]
 
--- Pregunta al llegar al 10 (primer talento); a quien ya pasó del 12 sin elegir no se le pregunta: sigue la de la guía.
+-- Pregunta al desbloquear talentos. Conserva la política de elección posterior al nivel 12.
 local function Preguntar()
   local db = DB()
   if db.especializacion or not GL.RUTA or #Lista() == 0 then return end
   local n = Nivel()
-  if n < 10 then return end
+  if n < GL.NivelPrimerTalento(n) then return end
   if GL.TalentosCambiosPendientes and GL.TalentosCambiosPendientes() then return end
   -- Detectar los puntos existentes antes de guardar la rama recomendada.
   GL.ComprobarEspecializacionReal()
@@ -1027,15 +1068,20 @@ table.insert(GL.alIniciar, function()
     C_Timer.After(7, function() pcall(GL.ComprobarEspecializacionReal) end)
   end
 end)
-local ev = CreateFrame("Frame")
+local ev = GL.MarcoInicio(CreateFrame("Frame"))
 ev:RegisterEvent("PLAYER_LEVEL_UP")
 ev:SetScript("OnEvent", function(_, _, nivel)
-  if tonumber(nivel) == 10 and C_Timer then C_Timer.After(1, Preguntar) end
+  local n = tonumber(nivel)
+  if n and n >= 5 and n <= 10 and C_Timer then
+    C_Timer.After(1, function() if n == GL.NivelPrimerTalento(n) then Preguntar() end end)
+  end
 end)
 
--- Para Talentos.lua: con una especialización que no es la de la guía, no se pone nada hasta que la elijas al 10
+-- Para Talentos.lua: con una especialización que no es la de la guía, no se pone nada hasta que la elijas
 function GL.EspecializacionPendiente()
-  if DB().especializacion ~= nil or Nivel() < 10 or #Lista() == 0 then return false end
+  if DB().especializacion ~= nil or #Lista() == 0 then return false end
+  local nivel = Nivel()
+  if nivel < GL.NivelPrimerTalento(nivel) then return false end
   if Nivel() <= 12 then return true end
   local real = GL.PuntosRealesPorRama and GL.PuntosRealesPorRama()
   if not real then return true end

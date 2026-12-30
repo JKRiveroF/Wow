@@ -45,13 +45,7 @@ local function Publico(v) return not (issecretvalue and issecretvalue(v)) end
 local function Entero(v) return Publico(v) and type(v) == "number" and v == v and v >= 0 and v < math.huge and v % 1 == 0 end
 local function Texto(v) return Publico(v) and type(v) == "string" and v ~= "" end
 local function Nombre(p) return GL.ingles and p.en or p.es end
--- mayúsculas también para las vocales con tilde y la eñe (string.upper no las cambia)
-local TILDES = { ["á"] = "Á", ["é"] = "É", ["í"] = "Í", ["ó"] = "Ó", ["ú"] = "Ú", ["ñ"] = "Ñ", ["ü"] = "Ü" }
-local function Mayusculas(s)
-  s = string.upper(s)
-  for k, v in pairs(TILDES) do s = s:gsub(k, v) end
-  return s
-end
+local Mayusculas = GL.Mayusculas
 P.Mayusculas = Mayusculas
 P.Nombre = Nombre
 
@@ -227,7 +221,7 @@ function P.Filas()
   local filas = {}
   if N.PlanProf and N.PlanProf.LibranzasActivas then
     for _, v in ipairs(N.PlanProf.LibranzasActivas()) do
-      local nombre = Seguro(GetItemInfo, v.producto)
+      local nombre = Seguro(GL.NombreObjetoCliente or GetItemInfo, v.producto)   -- 10.2.4 (EQ-REAL-001)
       table.insert(filas, { etiqueta = L"LIBRANZA" .. " #" .. v.q,
         texto = L"Producto solicitado" .. " · " .. (Texto(nombre) and nombre or ("#" .. v.producto)) ..
           " · " .. L"Documento" .. " #" .. v.objeto, accion = AbrirOficios })
@@ -291,6 +285,7 @@ local function Fila(i)
   f.texto = GL.Texto(f, "GameFontHighlightSmall")
   if f.texto.SetJustifyH then f.texto:SetJustifyH("LEFT") end
   f.b1 = GL.CrearBoton(f, L"Ver", function(self) if self.accion then self.accion() end end, nil, 18); f.b1:SetWidth(44)
+  if GL.Ayuda then GL.Ayuda(f.b1, L"Ver", L"Abre la pestaña con el detalle de esta fila. No cambia nada del personaje.") end   -- 10.1.1 (C16 U-06)
   f.b1:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
   f.b2 = GL.CrearBoton(f, L"Fijar", function(self) if self.accion then self.accion(); if GL.Refrescar then pcall(GL.Refrescar) end end end, nil, 18); f.b2:SetWidth(44)
   f.b2:SetPoint("RIGHT", f.b1, "LEFT", -4, 0)

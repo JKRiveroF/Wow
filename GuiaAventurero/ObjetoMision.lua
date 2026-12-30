@@ -149,7 +149,7 @@ end
 local function ActualizarObjetoR14()
   if EnCombate() then return end
   -- R12: no consultar bolsas ni crear el botón protegido si no puede mostrarse.
-  if not ContextoObjetoR14() or DB().objetoMision == false or not GL.flecha or not GL.flecha:IsShown() then
+  if not ContextoObjetoR14() or DB().objetoMision == false or not GL.flecha or not GL.flecha:IsShown() or GL.flecha.sinDestino103 then
     OcultarObjetoR14()
     return
   end
@@ -203,8 +203,8 @@ ev:SetScript("OnUpdate", function(_, dt)
   reloj = 0
   -- Si no hay botón visible ni posibilidad de mostrarlo, el reloj no tiene trabajo.
   if (not boton or not boton:IsShown()) and
-      (not ContextoObjetoR14() or DB().objetoMision == false or not GL.flecha or not GL.flecha:IsShown()) then return end
-  local ok, err = pcall(Actualizar)
+      (not ContextoObjetoR14() or DB().objetoMision == false or not GL.flecha or not GL.flecha:IsShown() or GL.flecha.sinDestino103) then return end
+  local ok, err = (GL.EnRelojA04 or pcall)(Actualizar)   -- 10.1.1 A-04: caché del paso en este fotograma
   if not ok and GL.Fallo then GL.Fallo(L"objeto de misión", err) end
 end)
 

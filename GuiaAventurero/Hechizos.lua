@@ -1473,12 +1473,9 @@ local function MostrarTooltipHechizo(self)
 end
 
 
-local function Armar()
-  grupos = {}
-  raizPorId = {}
-  rutaGrupos = GL.RUTA
-  local R = GL.RUTA
-  if not R then return end
+-- 10.1.1 (C18, Alpha 7, refactorización): partes de Armar con nombre propio. Los bloques no cambian.
+-- Hechizos de instructor y extras de la ruta: la lista y el índice por id con los que se arma todo lo demás.
+local function ReunirBaseArmar(R)
   local todas, porId = {}, {}
   for _, e in ipairs(GL.EntrenamientoAuditado and GL.EntrenamientoAuditado(R) or R.entrenamiento or {}) do
     local f = { id = e.id, n = e.n, coste = e.coste or 0, req = e.req, ant = e.ant, origen = "instructor",
@@ -1494,271 +1491,287 @@ local function Armar()
       porId[e.id] = f
     end
   end
-  if R.clase == "WARRIOR" then
-    for _, e in ipairs(generalesGuerrero) do
-      if not porId[e.id] then
-        local f = { id = e.id, n = e.n, coste = 0, origen = e.origen, ant = 0, ramaAuditada = "General" }
-        table.insert(todas, f)
-        porId[e.id] = f
-      end
-    end
-    for _, e in ipairs(talentosGuerrero) do
-      if not porId[e.id] then
-        local f = { id = e.id, n = e.n, coste = 0, origen = "talento", ant = 0, ramaAuditada = L(e.rama) }
-        table.insert(todas, f)
-        porId[e.id] = f
-      end
+  return todas, porId
+end
+
+-- Lo propio de cada clase sobre la lista (solo se usa la de R.clase, como antes con un if por clase).
+local ArmarPorClase = {}
+-- Generales y talentos de Guerrero.
+function ArmarPorClase.WARRIOR(R, todas, porId)
+  for _, e in ipairs(generalesGuerrero) do
+    if not porId[e.id] then
+      local f = { id = e.id, n = e.n, coste = 0, origen = e.origen, ant = 0, ramaAuditada = "General" }
+      table.insert(todas, f)
+      porId[e.id] = f
     end
   end
-  if R.clase == "PALADIN" then
-    for _, e in ipairs(generalesPaladin) do
-      if not porId[e.id] then
-        local f = { id = e.id, n = e.n, coste = 0, origen = e.origen, ant = 0, ramaAuditada = L"General" }
-        table.insert(todas, f)
-        porId[e.id] = f
-      end
-    end
-    -- IDs de invocación, no los hechizos internos que enseñan la montura.
-    local monturas = (R.idPerfil or R.id) == "nomuerto_paladin" and {
-      {id=1279399,n=40,mision=94971,es="El corcel de un paladín",en="A Paladin's Steed"},
-      {id=1296534,n=60,mision=97185,es="Justicia y retribución",en="Justice and Retribution"},
-    } or ((R.idPerfil or R.id) == "humano_paladin" or (R.idPerfil or R.id) == "enano_paladin") and {
-      {id=13819,n=40,mision=1661,es="Libro de la nobleza",en="The Tome of Nobility"},
-      {id=23214,n=60,mision=7647,es="Juzgar y redimir",en="Judgment and Redemption"},
-    } or {}
-    for _, e in ipairs(monturas) do
-      local f=porId[e.id]
-      if not f then f={id=e.id}; todas[#todas+1]=f; porId[e.id]=f end
-      f.n,f.coste,f.origen,f.ant,f.mision=e.n,0,"mision",0,e.mision
-      f.req,f.hab,f.donde=nil,nil,nil
-      f.misionNombre,f.misionNombreEN=e.es,e.en
-      f.ramaAuditada=L"General"
-      f.montura=true
-    end
-    for _, e in ipairs(talentosPaladin) do
-      local f = porId[e.id]
-      if not f then
-        f = { id = e.id }
-        table.insert(todas, f)
-        porId[e.id] = f
-      end
-      f.n, f.coste, f.origen, f.ant = e.n, 0, "talento", 0
-      f.req, f.plan, f.donde = nil, nil, nil
-      f.ramaAuditada = L(e.rama)
+  for _, e in ipairs(talentosGuerrero) do
+    if not porId[e.id] then
+      local f = { id = e.id, n = e.n, coste = 0, origen = "talento", ant = 0, ramaAuditada = L(e.rama) }
+      table.insert(todas, f)
+      porId[e.id] = f
     end
   end
-  if R.clase == "HUNTER" then
-    for _, e in ipairs(generalesCazador) do
-      if not porId[e.id] then
-        local f={id=e.id,n=e.n,coste=0,origen=e.origen,ant=0,ramaAuditada="General"}
-        table.insert(todas,f); porId[e.id]=f
-      end
+end
+-- Generales, monturas de misión y talentos de Paladín.
+function ArmarPorClase.PALADIN(R, todas, porId)
+  for _, e in ipairs(generalesPaladin) do
+    if not porId[e.id] then
+      local f = { id = e.id, n = e.n, coste = 0, origen = e.origen, ant = 0, ramaAuditada = L"General" }
+      table.insert(todas, f)
+      porId[e.id] = f
     end
-    -- Las tres facultades de doma se obtienen en la tercera prueba; las otras tres en el entrenamiento final.
-    -- No alterar hechizosExtra de la ruta ni inferir aprendizaje por el estado de una misión.
-    local doma, entreno
-    if GL.MisionesDomaCazador then doma,entreno=GL.MisionesDomaCazador(R) end
-    if doma and entreno then
-      for _, id in ipairs({1515,883,2641,5149,6991,982}) do
-        local f=porId[id]
-        if f then
-          local primera=id==1515 or id==883 or id==2641
-          f.mision=primera and doma or entreno
-          f.misionNombre=primera and "Domesticar la bestia" or "Entrenar a la bestia"
-          f.misionNombreEN=primera and "Taming the Beast" or "Training the Beast"
-        end
-      end
-    end
-    for _, e in ipairs(talentosCazador) do
-      local f = porId[e.id]
-      if not f then
-        f = { id=e.id }; table.insert(todas, f); porId[e.id] = f
-      end
-      f.n, f.coste, f.origen, f.ant = e.n, 0, "talento", 0
-      f.req, f.plan, f.donde, f.hab = nil, nil, nil, nil
-      f.ramaAuditada = L(e.rama)
-    end
-    -- Disparo apuntado es de instructor al 20, no un talento de Puntería.
-    local f = porId[19434]
-    if f then f.ramaAuditada = L"Puntería" end
   end
-  if R.clase == "ROGUE" then
-    for _, e in ipairs(generalesPicaro) do
-      if not porId[e.id] then
-        local f={id=e.id,n=e.n,coste=0,origen=e.origen,ant=0,ramaAuditada=L"General"}
-        table.insert(todas,f); porId[e.id]=f
-      end
+  -- IDs de invocación, no los hechizos internos que enseñan la montura.
+  local monturas = (R.idPerfil or R.id) == "nomuerto_paladin" and {
+    {id=1279399,n=40,mision=94971,es="El corcel de un paladín",en="A Paladin's Steed"},
+    {id=1296534,n=60,mision=97185,es="Justicia y retribución",en="Justice and Retribution"},
+  } or ((R.idPerfil or R.id) == "humano_paladin" or (R.idPerfil or R.id) == "enano_paladin") and {
+    {id=13819,n=40,mision=1661,es="Libro de la nobleza",en="The Tome of Nobility"},
+    {id=23214,n=60,mision=7647,es="Juzgar y redimir",en="Judgment and Redemption"},
+  } or {}
+  for _, e in ipairs(monturas) do
+    local f=porId[e.id]
+    if not f then f={id=e.id}; todas[#todas+1]=f; porId[e.id]=f end
+    f.n,f.coste,f.origen,f.ant,f.mision=e.n,0,"mision",0,e.mision
+    f.req,f.hab,f.donde=nil,nil,nil
+    f.misionNombre,f.misionNombreEN=e.es,e.en
+    f.ramaAuditada=L"General"
+    f.montura=true
+  end
+  for _, e in ipairs(talentosPaladin) do
+    local f = porId[e.id]
+    if not f then
+      f = { id = e.id }
+      table.insert(todas, f)
+      porId[e.id] = f
     end
-    -- Redirect (438040) está en el cliente, sin oferta de instructor acreditada.
-    if not porId[438040] then
-      local f={id=438040,n=1,coste=0,origen="pendiente",ant=0,ramaAuditada=L"General"}
-      table.insert(todas,f); porId[f.id]=f
+    f.n, f.coste, f.origen, f.ant = e.n, 0, "talento", 0
+    f.req, f.plan, f.donde = nil, nil, nil
+    f.ramaAuditada = L(e.rama)
+  end
+end
+-- Generales, misiones de doma y talentos de Cazador.
+function ArmarPorClase.HUNTER(R, todas, porId)
+  for _, e in ipairs(generalesCazador) do
+    if not porId[e.id] then
+      local f={id=e.id,n=e.n,coste=0,origen=e.origen,ant=0,ramaAuditada="General"}
+      table.insert(todas,f); porId[e.id]=f
     end
-    for _, e in ipairs(venenosPicaroPendientes) do
-      if not porId[e.id] then
-        local f={id=e.id,n=e.n,ant=e.ant,coste=0,origen="pendiente",ramaAuditada=L"Asesinato"}
-        table.insert(todas,f);porId[e.id]=f
-      end
-    end
-    -- Los dos desbloqueos de venenos ya existen en las rutas; añadir título EN sin alterar su origen.
-    for _, id in ipairs({2842,8681}) do
+  end
+  -- Las tres facultades de doma se obtienen en la tercera prueba; las otras tres en el entrenamiento final.
+  -- No alterar hechizosExtra de la ruta ni inferir aprendizaje por el estado de una misión.
+  local doma, entreno
+  if GL.MisionesDomaCazador then doma,entreno=GL.MisionesDomaCazador(R) end
+  if doma and entreno then
+    for _, id in ipairs({1515,883,2641,5149,6991,982}) do
       local f=porId[id]
-      if f and f.origen=="mision" then
-        if f.mision==2359 then f.misionNombreEN="Klaven's Tower"
-        elseif f.mision==2480 then f.misionNombreEN="Hinott's Assistance" end
+      if f then
+        local primera=id==1515 or id==883 or id==2641
+        f.mision=primera and doma or entreno
+        f.misionNombre=primera and "Domesticar la bestia" or "Entrenar a la bestia"
+        f.misionNombreEN=primera and "Taming the Beast" or "Training the Beast"
       end
     end
-    for _, e in ipairs(talentosPicaro) do
-      local f = porId[e.id]
-      if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
-      f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
-      f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
-      f.ramaAuditada=L(e.rama)
-    end
-    if porId[1328825] then porId[1328825].ramaAuditada=L"Sutileza" end
-    if porId[1329283] then porId[1329283].ramaAuditada=L"Combate" end
   end
-  if R.clase == "PRIEST" then
-    for _,e in ipairs(generalesSacerdote) do
-      if not porId[e.id] then
-        local f={id=e.id,n=e.n,coste=0,origen=e.origen,ant=0,ramaAuditada=L"General"}
-        table.insert(todas,f);porId[e.id]=f
-      end
+  for _, e in ipairs(talentosCazador) do
+    local f = porId[e.id]
+    if not f then
+      f = { id=e.id }; table.insert(todas, f); porId[e.id] = f
     end
-    -- Los IDs de misión de la ruta se conservan; el nombre de recompensa es el vigente de Forever.
-    local raciales = {
-      [1277370]={"Sagrado","Gracia divina","Divine Grace"},
-      [13896]={"Disciplina","La reacción arcana","Arcane Feedback"},
-      [13908]={"Sagrado","Oración desesperada","Desperate Prayer"},
-      [1277331]={"Sagrado","Castigo","Chastise"},
-      [10797]={"Disciplina","Estrellas de Elune","Stars of Elune"},
-      [2651]={"Disciplina","La gracia de Elune","Elune's Grace"},
-      [1277455]={"Disciplina","Destello desconcertante","Confounding Flash"},
-      [1277462]={"Disciplina","Plan de contingencia","Contingency Plan"},
-      [2652]={"Sombra","Toque de debilidad","Touch of Weakness"},
-      [1277324]={"Sombra","Sacrificio oscuro","Dark Sacrifice"},
-      [9035]={"Sombra","Maleficio de debilidad","Hex of Weakness"},
-      [18137]={"Sombra","Guardia de las Sombras","Shadowguard"},
-    }
-    for id, datos in pairs(raciales) do
-      local f=porId[id]
-      if f then f.ramaAuditada=L(datos[1]); f.misionNombre=datos[2]; f.misionNombreEN=datos[3] end
-    end
-    for _, e in ipairs(talentosSacerdote) do
-      local f=porId[e.id]
-      if not f then f={id=e.id}; table.insert(todas,f);porId[e.id]=f end
-      f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
-      f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
-      f.ramaAuditada=L(e.rama)
+    f.n, f.coste, f.origen, f.ant = e.n, 0, "talento", 0
+    f.req, f.plan, f.donde, f.hab = nil, nil, nil, nil
+    f.ramaAuditada = L(e.rama)
+  end
+  -- Disparo apuntado es de instructor al 20, no un talento de Puntería.
+  local f = porId[19434]
+  if f then f.ramaAuditada = L"Puntería" end
+end
+-- Generales, venenos pendientes y talentos de Pícaro.
+function ArmarPorClase.ROGUE(R, todas, porId)
+  for _, e in ipairs(generalesPicaro) do
+    if not porId[e.id] then
+      local f={id=e.id,n=e.n,coste=0,origen=e.origen,ant=0,ramaAuditada=L"General"}
+      table.insert(todas,f); porId[e.id]=f
     end
   end
-  if R.clase == "SHAMAN" then
-    local raza=GL.Raza and GL.Raza()
-    for _,e in ipairs(generalesChaman) do
-      if not porId[e.id] then
-        local origen=e.origen
-        if raza=="Skyborne" and (e.id==199 or e.id==1180) then origen="general" end
-        local f={id=e.id,n=e.n,origen=origen,coste=0,ant=0,ramaAuditada=L"General"}
-        table.insert(todas,f);porId[e.id]=f
-      end
-    end
-    if not porId[674] then
-      local f={id=674,origen="pendiente",coste=0,ant=0,ramaAuditada=L"General"}
-      table.insert(todas,f);porId[f.id]=f
-    end
-    if (R.idPerfil or R.id)=="skyborne_chaman" and porId[8071] then porId[8071].n=3 end
-    for _,id in ipairs({66843,66844}) do
-      local f=porId[id]
-      if f then f.ant=0; f.ramaAuditada=L"General" end
-    end
-    for _,e in ipairs(talentosChaman) do
-      local f=porId[e.id]
-      if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
-      f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
-      f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
-      f.ramaAuditada=L(e.rama)
+  -- Redirect (438040) está en el cliente, sin oferta de instructor acreditada.
+  if not porId[438040] then
+    local f={id=438040,n=1,coste=0,origen="pendiente",ant=0,ramaAuditada=L"General"}
+    table.insert(todas,f); porId[f.id]=f
+  end
+  for _, e in ipairs(venenosPicaroPendientes) do
+    if not porId[e.id] then
+      local f={id=e.id,n=e.n,ant=e.ant,coste=0,origen="pendiente",ramaAuditada=L"Asesinato"}
+      table.insert(todas,f);porId[e.id]=f
     end
   end
-  if R.clase == "MAGE" then
-    -- Study is the quest reward; Research was explicitly retired by Blizzard on 6 Nov.
-    if not porId[1302508] then
-      local f={id=1302508,n=6,ant=0,req={1296017},origen="mision",coste=0,mision=97286,
-        misionNombre="Acceso a la investigación",misionNombreEN="Research Access",ramaAuditada=L"General"}
-      table.insert(todas,f);porId[f.id]=f
-    end
-    for _,e in ipairs(generalesMago) do
-      if not porId[e.id] then
-        local origen=e.origen
-        if e.id==1180 and (R.idPerfil or R.id)=="skyborne_a_mago" then origen="general" end
-        local f={id=e.id,n=e.n,origen=origen,coste=0,ant=0,ramaAuditada=L"General"}
-        table.insert(todas,f);porId[e.id]=f
-      end
-    end
-    if porId[10140] then porId[10140].misionNombreEN="Arcane Refreshment" end
-    if porId[28272] then
-      porId[28272].ant=0; porId[28272].misionNombreEN="Fragmented Magic"
-    end
-    for _,e in ipairs(talentosMago) do
-      local f=porId[e.id]
-      if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
-      f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
-      f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
-      f.ramaAuditada=L(e.rama)
+  -- Los dos desbloqueos de venenos ya existen en las rutas; añadir título EN sin alterar su origen.
+  for _, id in ipairs({2842,8681}) do
+    local f=porId[id]
+    if f and f.origen=="mision" then
+      if f.mision==2359 then f.misionNombreEN="Klaven's Tower"
+      elseif f.mision==2480 then f.misionNombreEN="Hinott's Assistance" end
     end
   end
-  if R.clase == "WARLOCK" then
-    for _,e in ipairs(generalesBrujo) do
-      if not porId[e.id] then
-        local f={id=e.id,n=e.n,origen=e.origen,coste=0,ant=0,ramaAuditada=L"General"}
-        table.insert(todas,f);porId[e.id]=f
-      end
-    end
-    local lado=(R.idPerfil or R.id)=="gnomo_brujo" or (R.idPerfil or R.id)=="humano_brujo"
-    local noMuerto=(R.idPerfil or R.id)=="nomuerto_brujo"
-    for _,e in ipairs({{5784,40,4490,"Invoca un malignoecus","Summon Felsteed"},{23161,60,7631,"Terrorecus de Xoroth","Dreadsteed of Xoroth"}}) do
-      local f=porId[e[1]]
-      if not f then f={id=e[1]};todas[#todas+1]=f;porId[f.id]=f end
-      f.n,f.coste,f.origen,f.ant,f.mision=e[2],0,"mision",0,e[3]
-      f.misionNombre,f.misionNombreEN=e[4],e[5]
-      f.req,f.hab,f.donde=nil,nil,nil
-      f.ramaAuditada=L"General";f.montura=true
-    end
-    if porId[688] then porId[688].n=1 end
-    if noMuerto and porId[712] then porId[712].mision=1474 end
-    local f={id=713,n=20,ant=0,coste=0,origen="mision",mision=lado and 65603 or noMuerto and 65597 or 65604,misionNombre="El vínculo (íncubo)",misionNombreEN="The Binding (Incubus)"}
-    if not porId[713] then table.insert(todas,f);porId[713]=f end
-    for _,e in ipairs(talentosBrujo) do
-      local f=porId[e.id]
-      if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
-      f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
-      f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
-      f.ramaAuditada=L(e.rama)
+  for _, e in ipairs(talentosPicaro) do
+    local f = porId[e.id]
+    if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
+    f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
+    f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
+    f.ramaAuditada=L(e.rama)
+  end
+  if porId[1328825] then porId[1328825].ramaAuditada=L"Sutileza" end
+  if porId[1329283] then porId[1329283].ramaAuditada=L"Combate" end
+end
+-- Generales, raciales y talentos de Sacerdote.
+function ArmarPorClase.PRIEST(R, todas, porId)
+  for _,e in ipairs(generalesSacerdote) do
+    if not porId[e.id] then
+      local f={id=e.id,n=e.n,coste=0,origen=e.origen,ant=0,ramaAuditada=L"General"}
+      table.insert(todas,f);porId[e.id]=f
     end
   end
-  if R.clase == "DRUID" then
-    for _,e in ipairs(generalesDruida) do
-      if not porId[e.id] then
-        local origen=e.origen
-        if ((R.idPerfil or R.id)=="elfo_druida" and e.id==1180) or ((R.idPerfil or R.id)=="tauren_druida" and e.id==198) then origen="general" end
-        local f={id=e.id,n=e.n,origen=origen,coste=0,ant=0,ramaAuditada=L"General"}
-        todas[#todas+1]=f;porId[e.id]=f
-      end
-    end
-    for _,id in ipairs({1082,1079,5215,1328829,6795}) do
-      if porId[id] then porId[id].ramaAuditada=L"Combate feral" end
-    end
-    for _,id in ipairs({437138,1126}) do
-      if porId[id] then porId[id].ramaAuditada=L"Restauración" end
-    end
-    for _,e in ipairs(talentosDruida) do
-      local f=porId[e.id]
-      if not f then f={id=e.id};todas[#todas+1]=f;porId[e.id]=f end
-      f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
-      f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
-      f.ramaAuditada=L(e.rama)
+  -- Los IDs de misión de la ruta se conservan; el nombre de recompensa es el vigente de Forever.
+  local raciales = {
+    [1277370]={"Sagrado","Gracia divina","Divine Grace"},
+    [13896]={"Disciplina","La reacción arcana","Arcane Feedback"},
+    [13908]={"Sagrado","Oración desesperada","Desperate Prayer"},
+    [1277331]={"Sagrado","Castigo","Chastise"},
+    [10797]={"Disciplina","Estrellas de Elune","Stars of Elune"},
+    [2651]={"Disciplina","La gracia de Elune","Elune's Grace"},
+    [1277455]={"Disciplina","Destello desconcertante","Confounding Flash"},
+    [1277462]={"Disciplina","Plan de contingencia","Contingency Plan"},
+    [2652]={"Sombra","Toque de debilidad","Touch of Weakness"},
+    [1277324]={"Sombra","Sacrificio oscuro","Dark Sacrifice"},
+    [9035]={"Sombra","Maleficio de debilidad","Hex of Weakness"},
+    [18137]={"Sombra","Guardia de las Sombras","Shadowguard"},
+  }
+  for id, datos in pairs(raciales) do
+    local f=porId[id]
+    if f then f.ramaAuditada=L(datos[1]); f.misionNombre=datos[2]; f.misionNombreEN=datos[3] end
+  end
+  for _, e in ipairs(talentosSacerdote) do
+    local f=porId[e.id]
+    if not f then f={id=e.id}; table.insert(todas,f);porId[e.id]=f end
+    f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
+    f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
+    f.ramaAuditada=L(e.rama)
+  end
+end
+-- Generales y talentos de Chamán.
+function ArmarPorClase.SHAMAN(R, todas, porId)
+  local raza=GL.Raza and GL.Raza()
+  for _,e in ipairs(generalesChaman) do
+    if not porId[e.id] then
+      local origen=e.origen
+      if raza=="Skyborne" and (e.id==199 or e.id==1180) then origen="general" end
+      local f={id=e.id,n=e.n,origen=origen,coste=0,ant=0,ramaAuditada=L"General"}
+      table.insert(todas,f);porId[e.id]=f
     end
   end
-  -- Rangos de manual documentados; disponibilidad y precio de mercado pendientes.
+  if not porId[674] then
+    local f={id=674,origen="pendiente",coste=0,ant=0,ramaAuditada=L"General"}
+    table.insert(todas,f);porId[f.id]=f
+  end
+  if (R.idPerfil or R.id)=="skyborne_chaman" and porId[8071] then porId[8071].n=3 end
+  for _,id in ipairs({66843,66844}) do
+    local f=porId[id]
+    if f then f.ant=0; f.ramaAuditada=L"General" end
+  end
+  for _,e in ipairs(talentosChaman) do
+    local f=porId[e.id]
+    if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
+    f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
+    f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
+    f.ramaAuditada=L(e.rama)
+  end
+end
+-- Generales, Investigación y talentos de Mago.
+function ArmarPorClase.MAGE(R, todas, porId)
+  -- Study is the quest reward; Research was explicitly retired by Blizzard on 6 Nov.
+  if not porId[1302508] then
+    local f={id=1302508,n=6,ant=0,req={1296017},origen="mision",coste=0,mision=97286,
+      misionNombre="Acceso a la investigación",misionNombreEN="Research Access",ramaAuditada=L"General"}
+    table.insert(todas,f);porId[f.id]=f
+  end
+  for _,e in ipairs(generalesMago) do
+    if not porId[e.id] then
+      local origen=e.origen
+      if e.id==1180 and (R.idPerfil or R.id)=="skyborne_a_mago" then origen="general" end
+      local f={id=e.id,n=e.n,origen=origen,coste=0,ant=0,ramaAuditada=L"General"}
+      table.insert(todas,f);porId[e.id]=f
+    end
+  end
+  if porId[10140] then porId[10140].misionNombreEN="Arcane Refreshment" end
+  if porId[28272] then
+    porId[28272].ant=0; porId[28272].misionNombreEN="Fragmented Magic"
+  end
+  for _,e in ipairs(talentosMago) do
+    local f=porId[e.id]
+    if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
+    f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
+    f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
+    f.ramaAuditada=L(e.rama)
+  end
+end
+-- Generales, monturas, íncubo y talentos de Brujo.
+function ArmarPorClase.WARLOCK(R, todas, porId)
+  for _,e in ipairs(generalesBrujo) do
+    if not porId[e.id] then
+      local f={id=e.id,n=e.n,origen=e.origen,coste=0,ant=0,ramaAuditada=L"General"}
+      table.insert(todas,f);porId[e.id]=f
+    end
+  end
+  local lado=(R.idPerfil or R.id)=="gnomo_brujo" or (R.idPerfil or R.id)=="humano_brujo"
+  local noMuerto=(R.idPerfil or R.id)=="nomuerto_brujo"
+  for _,e in ipairs({{5784,40,4490,"Invoca un malignoecus","Summon Felsteed"},{23161,60,7631,"Terrorecus de Xoroth","Dreadsteed of Xoroth"}}) do
+    local f=porId[e[1]]
+    if not f then f={id=e[1]};todas[#todas+1]=f;porId[f.id]=f end
+    f.n,f.coste,f.origen,f.ant,f.mision=e[2],0,"mision",0,e[3]
+    f.misionNombre,f.misionNombreEN=e[4],e[5]
+    f.req,f.hab,f.donde=nil,nil,nil
+    f.ramaAuditada=L"General";f.montura=true
+  end
+  if porId[688] then porId[688].n=1 end
+  if noMuerto and porId[712] then porId[712].mision=1474 end
+  local f={id=713,n=20,ant=0,coste=0,origen="mision",mision=lado and 65603 or noMuerto and 65597 or 65604,misionNombre="El vínculo (íncubo)",misionNombreEN="The Binding (Incubus)"}
+  if not porId[713] then table.insert(todas,f);porId[713]=f end
+  for _,e in ipairs(talentosBrujo) do
+    local f=porId[e.id]
+    if not f then f={id=e.id}; table.insert(todas,f); porId[e.id]=f end
+    f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
+    f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
+    f.ramaAuditada=L(e.rama)
+  end
+end
+-- Generales, ramas y talentos de Druida.
+function ArmarPorClase.DRUID(R, todas, porId)
+  for _,e in ipairs(generalesDruida) do
+    if not porId[e.id] then
+      local origen=e.origen
+      if ((R.idPerfil or R.id)=="elfo_druida" and e.id==1180) or ((R.idPerfil or R.id)=="tauren_druida" and e.id==198) then origen="general" end
+      local f={id=e.id,n=e.n,origen=origen,coste=0,ant=0,ramaAuditada=L"General"}
+      todas[#todas+1]=f;porId[e.id]=f
+    end
+  end
+  for _,id in ipairs({1082,1079,5215,1328829,6795}) do
+    if porId[id] then porId[id].ramaAuditada=L"Combate feral" end
+  end
+  for _,id in ipairs({437138,1126}) do
+    if porId[id] then porId[id].ramaAuditada=L"Restauración" end
+  end
+  for _,e in ipairs(talentosDruida) do
+    local f=porId[e.id]
+    if not f then f={id=e.id};todas[#todas+1]=f;porId[e.id]=f end
+    f.n,f.coste,f.origen,f.ant=e.n,0,"talento",0
+    f.req,f.plan,f.donde,f.hab=nil,nil,nil,nil
+    f.ramaAuditada=L(e.rama)
+  end
+end
+
+-- Rangos de manual documentados que aún no están en la lista.
+local function AnadirRangosPendientesArmar(todas, porId)
   for _, e in ipairs(GL.RangosAuditadosPendientes and GL.RangosAuditadosPendientes() or
     (GL.RangosGuerreroPendientes and GL.RangosGuerreroPendientes() or {})) do
     if not porId[e.id] then
@@ -1768,8 +1781,10 @@ local function Armar()
       porId[e.id] = f
     end
   end
-  indice = porId
-  -- lo que pide además del rango anterior (una actitud, por ejemplo): solo se sabe si la ruta trae ant
+end
+
+-- Requisitos además del rango anterior (una actitud, por ejemplo).
+local function MarcarNecesitaArmar(todas)
   for _, f in ipairs(todas) do
     if f.ant ~= nil and f.req then
       for _, r in ipairs(f.req) do
@@ -1777,6 +1792,10 @@ local function Armar()
       end
     end
   end
+end
+
+-- Cadenas de rangos: cada hechizo a su raíz, los grupos ordenados por nivel y raíz (rellena grupos y raizPorId).
+local function AgruparPorRaizArmar(R, todas, porId)
   -- el rango anterior: ant si la ruta lo trae (0 = primer rango; así una actitud que se pide no cuenta como
   -- rango) y si no, el requisito que también está en la lista (el otro, si lo hay, es un talento)
   local function Previo(f)
@@ -1828,6 +1847,23 @@ local function Armar()
     if a.orden ~= b.orden then return a.orden < b.orden end
     return a.raiz < b.raiz
   end)
+end
+
+local function Armar()
+  grupos = {}
+  raizPorId = {}
+  rutaGrupos = GL.RUTA
+  local R = GL.RUTA
+  if not R then return end
+  local todas, porId = ReunirBaseArmar(R)
+  local completar = ArmarPorClase[R.clase]
+  if completar then completar(R, todas, porId) end
+  -- Rangos de manual documentados; disponibilidad y precio de mercado pendientes.
+  AnadirRangosPendientesArmar(todas, porId)
+  indice = porId
+  -- lo que pide además del rango anterior (una actitud, por ejemplo): solo se sabe si la ruta trae ant
+  MarcarNecesitaArmar(todas)
+  AgruparPorRaizArmar(R, todas, porId)
 end
 
 local function Nombre(id)
@@ -1958,7 +1994,7 @@ end
 
 local function Dinero(cobre)
   if GL.Dinero then return GL.Dinero(cobre) end
-  return string.format("%.2f o", (cobre or 0) / 10000)
+  return string.format("%.2f", (cobre or 0) / 10000) .. L" o"
 end
 
 -- Lo que pide el primer rango y aún no tienes (la actitud de una misión de clase, por ejemplo).
@@ -2319,32 +2355,8 @@ local ETIQUETA = setmetatable({}, { __index = function(_, k)
   return e and (e[1] .. L(e[2]) .. C.FIN) or nil
 end })
 
-local function Colocar()
-  if not panel then return end
-  if not grupos or rutaGrupos ~= GL.RUTA then Armar() end
-  local db = DB()
-  local filtro = FiltroVisible(db.filtroHechizos, GL.RUTA) or TODAS
-  db.filtroHechizos = filtro ~= TODAS and filtro or nil
-  local valido = filtro == TODAS
-  for _, b in ipairs(filtros) do
-    b:SetActivo(b.clave == filtro)
-    if b.clave == filtro then valido = true end
-  end
-  if not valido then filtro = TODAS; db.filtroHechizos = nil; filtros[1]:SetActivo(true) end
-  botonSolo:SetActivo(db.soloDisponibles == true)
-  -- 9.6: con la Guía clara, en vez de «Solo lo disponible» (ya va arriba), «Llevarme al instructor»
-  local claraArriba = GL.GuiaClaraActiva and GL.GuiaClaraActiva()
-  local destinoIr = claraArriba and GL.DestinoInstructor and GL.DestinoInstructor() or nil
-  GL.Mostrar(botonSolo, not claraArriba)
-  GL.Mostrar(botonIr, destinoIr ~= nil)
-  botonIr.destino = destinoIr
-
-  local ancho = scroll:GetWidth() or 0
-  if ancho <= 60 then ancho = 330 end
-  hijo:SetWidth(ancho)
-  local anchoTexto = ancho - LADO_ICONO - 8
-  local nivel = (UnitLevel and UnitLevel("player")) or 1
-  local y, usadas = 0, 0
+-- 10.2.4: el recorrido de los hechizos, aparte, para que lo usen la lista de siempre y la vista nueva (VistaPersonaje103.lua)
+local function Reunir(filtro, nivel)
   local pend = {}
   -- cuentas del resumen: todo lo de la lista y solo lo que recomienda la guía (Compra)
   local total, aprendidos = 0, 0
@@ -2383,6 +2395,37 @@ local function Colocar()
       table.insert(pend, { g = g, est = est, estado = estado, conocidos = conocidos, mejor = mejor, nombre = nombre, consejo = consejo })
     end
   end
+  return pend, { total = total, aprendidos = aprendidos, ya = ya, costeYa = costeYa, costeFalta = costeFalta, yaRec = yaRec, costeYaRec = costeYaRec, costeFaltaRec = costeFaltaRec }
+end
+
+local function Colocar()
+  if not panel then return end
+  if not grupos or rutaGrupos ~= GL.RUTA then Armar() end
+  local db = DB()
+  local filtro = FiltroVisible(db.filtroHechizos, GL.RUTA) or TODAS
+  db.filtroHechizos = filtro ~= TODAS and filtro or nil
+  local valido = filtro == TODAS
+  for _, b in ipairs(filtros) do
+    b:SetActivo(b.clave == filtro)
+    if b.clave == filtro then valido = true end
+  end
+  if not valido then filtro = TODAS; db.filtroHechizos = nil; filtros[1]:SetActivo(true) end
+  botonSolo:SetActivo(db.soloDisponibles == true)
+  -- 9.6: con la Guía clara, en vez de «Solo lo disponible» (ya va arriba), «Llévame al instructor»
+  local claraArriba = GL.GuiaClaraActiva and GL.GuiaClaraActiva()
+  local destinoIr = claraArriba and GL.DestinoInstructor and GL.DestinoInstructor() or nil
+  GL.Mostrar(botonSolo, not claraArriba)
+  GL.Mostrar(botonIr, destinoIr ~= nil)
+  botonIr.destino = destinoIr
+
+  local ancho = scroll:GetWidth() or 0
+  if ancho <= 60 then ancho = 330 end
+  hijo:SetWidth(ancho)
+  local anchoTexto = ancho - LADO_ICONO - 8
+  local nivel = (UnitLevel and UnitLevel("player")) or 1
+  local y, usadas = 0, 0
+  local pend, suma = Reunir(filtro, nivel)
+  local ya, costeYa, yaRec, costeYaRec = suma.ya, suma.costeYa, suma.yaRec, suma.costeYaRec
   -- 9.6: con la Guía clara, primero lo que puedes aprender ya y lo demás en un desplegable
   local clara = GL.GuiaClaraActiva and GL.GuiaClaraActiva()
   local ahora, resto = {}, {}
@@ -2637,12 +2680,12 @@ local function CrearPanel()
   botonSolo:SetWidth(ANCHO_SOLO)
   botonSolo:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -28)
   GL.Ayuda(botonSolo, L"Solo lo disponible", L"Muestra solo los hechizos que puedes aprender ya en tu instructor.")
-  botonIr = GL.CrearBoton(panel, L"Llevarme al instructor", function(self)
+  botonIr = GL.CrearBoton(panel, L"Llévame al instructor", function(self)
     if self.destino and GL.SeguirDesvio then GL.SeguirDesvio(self.destino) end
   end, nil, 20, "accion")
-  botonIr:SetWidth(ANCHO_SOLO)   -- 9.7.4: ANCHO_SOLO pasa de 128 a 150, «Llevarme al instructor» no cabía
+  botonIr:SetWidth(ANCHO_SOLO)   -- 9.7.4: ANCHO_SOLO pasa de 128 a 150, «Llévame al instructor» no cabía
   botonIr:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -28)
-  GL.Ayuda(botonIr, L"Llevarme al instructor", L"La flecha te lleva al instructor de tu clase de la ruta más cercano a tu paso.")
+  GL.Ayuda(botonIr, L"Llévame al instructor", L"La flecha te lleva al instructor de tu clase de la ruta más cercano a tu paso.")
   botonIr:Hide()
 
   scroll = CreateFrame("ScrollFrame", nil, panel)
@@ -2666,7 +2709,7 @@ local function CrearPanel()
   local pulgar = barra:CreateTexture(nil, "OVERLAY")
   pulgar:SetWidth(8)
   pulgar:SetHeight(28)
-  pulgar:SetColorTexture(0.41, 0.8, 0.94, 0.85)
+  GL.PorTema(function() local a = GL.COLOR.acento; pulgar:SetColorTexture(a[1], a[2], a[3], 0.85) end)
   barra:SetThumbTexture(pulgar)
   barra:SetMinMaxValues(0, 0)
   barra:SetValueStep(1)
@@ -2710,6 +2753,7 @@ local function ProgramarColocar()
     hecho = true
     refrescoPendiente = false
     if panel and panel:IsShown() then pcall(Colocar) end
+    if GL.alHechizos103 then GL.alHechizos103() end
   end
   if C_Timer and C_Timer.After then
     local ok, resultado = pcall(C_Timer.After, 0.3, Hacer)
@@ -2767,6 +2811,26 @@ GL.comandos["hechizos"] = function(resto)
 end
 
 GL.ICONO_HECHIZOS = ICONO_PESTANA
+
+-- 10.2.4: lo que usa la vista nueva
+GL.Hechizos103 = {
+  TODAS = TODAS, Icono = Icono, Nombre = Nombre, Dinero = Dinero, TextoRango = TextoRango, TextoOrigen = TextoOrigen, FaltaRango = Falta,
+  Filtro = function() return FiltroVisible(DB().filtroHechizos, GL.RUTA) or TODAS end,
+  Elegir = function(clave) DB().filtroHechizos = clave ~= TODAS and clave or nil end,
+  Lista = function(filtro)
+    if not grupos or rutaGrupos ~= GL.RUTA then Armar() end
+    return Reunir(filtro, (UnitLevel and UnitLevel("player")) or 1)
+  end,
+  -- lo que pide además (una misión, por ejemplo), mientras no lo tengas
+  Requisito = function(f)
+    for _, r in ipairs(f.necesita or {}) do
+      if not (GL.HechizoORangoConocido or GL.HechizoConocido)(r) then
+        local o = indice[r]
+        return L"Necesita " .. Nombre(r) .. (o and o.origen == "mision" and (L", que se aprende con la misión " .. NombreMisionHechizo(o)) or "") .. "."
+      end
+    end
+  end,
+}
 
 -- 9.6: el instructor de clase de la ruta más cercano a tu paso (primero los que vienen, luego los de atrás)
 function GL.DestinoInstructor()

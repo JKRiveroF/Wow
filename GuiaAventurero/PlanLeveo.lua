@@ -1230,7 +1230,8 @@ local function cofreL41(p,v,a,esOficial)
 end
 
 local function proyectar(p,v)
-  if not p or not v or not v.wp or v.espera or v.meta or v.aplazado then return v end
+  -- 10.2.3 (INC-Q-001): MigrarPerfilR6 pide vistas antes de que Iniciar fije GL.RUTA; sin ruta activa no se proyecta.
+  if not p or not v or not v.wp or v.espera or v.meta or v.aplazado or not GL.RUTA then return v end
   local primero=p.wp and p.wp[1]
   -- R65: una vista original de un solo destino no A, sin extra, no puede
   -- contener una recogida, un grupo ni una proyección documental.

@@ -92,7 +92,8 @@ local function PreparaMazmorra(buscar)
         local id = tonumber(q.q)
         local terminada = id and GL.MisionCompletada and GL.MisionCompletada(id)
         local diario = id and GL.MisionEnDiario and GL.MisionEnDiario(id)
-        local estado = terminada and L"hecha" or diario and L"en diario" or L"revisar disponibilidad"
+        local falta = not terminada and id and GL.TextoMisionMazmorra and GL.TextoMisionMazmorra(id) or ""   -- 10.2.2
+        local estado = terminada and L"hecha" or falta ~= "" and falta or diario and L"en diario" or L"revisar disponibilidad"
         lineas[#lineas+1] = "  [" .. estado .. "] " .. tostring(q.n or "?") .. (id and (" #" .. id) or "")
       end
     end

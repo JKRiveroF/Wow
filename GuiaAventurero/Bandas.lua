@@ -1,5 +1,5 @@
--- Bandas.lua (9.4): pestaña Bandas del botón Mazmorras y bandas. Cada banda con su entrada (Llevarme) y los
--- pasos para poder entrar (attunement) de tu facción, cada misión con su estado y Llevarme; abajo, el equipo
+-- Bandas.lua (9.4): pestaña Bandas del botón Mazmorras y bandas. Cada banda con su entrada (Llévame) y los
+-- pasos para poder entrar (attunement) de tu facción, cada misión con su estado y Llévame; abajo, el equipo
 -- antes de banda de tu clase con dónde sale (marcado si ya lo tienes). Mapa: la banda en grande con sus jefes y su
 -- botín (DatosBandas94.lua). Datos en Datos94.lua (QuestieDB).
 -- Creado por JKRiveroF.
@@ -76,6 +76,12 @@ local function NotaAcceso(b)
   return L"Referencia de Classic; disponibilidad y acceso en Forever sin confirmar." .. " " .. (b.nota or "")
 end
 
+-- 10.2.1: acceso, preparación, recorrido y enemigos, en la misma ayuda de la fila
+local function NotasBanda1021(b)
+  local t = GL.NotasInstancia1021 and GL.NotasInstancia1021(b.clave or b.n, "APREO")
+  return t and ("\n\n" .. t) or ""
+end
+
 local verEquipo = false
 local bandaBuscada
 function GL.AbrirBanda976(nombre)
@@ -83,6 +89,7 @@ function GL.AbrirBanda976(nombre)
   for _, b in ipairs((GL.D94 and GL.D94.bandas) or {}) do
     if nombre == b.clave or nombre == b.n or nombre == b.ing then
       bandaBuscada = b.clave or b.n; verEquipo = false
+      if GL.CrearFichaInstancias then GL.peticionFichaC = { clave = bandaBuscada, tab = "acceso" } end
       GuiaAventureroDB.pestanaMaz = "bandas"; GL.AbrirModo("mazmorras"); return true
     end
   end
@@ -96,9 +103,9 @@ local function Abiertas983()
   if type(db.bandasAbiertas983) ~= "table" then db.bandasAbiertas983 = {} end
   return db.bandasAbiertas983
 end
-local function Filas()
+local function Filas(solo, equipo)
   local filas = {}
-  if verEquipo then
+  if equipo or (not solo and verEquipo) then
     local lista = (GL.D94 and GL.D94.prebanda and GL.D94.prebanda[Clase() or ""]) or {}
     local tengo, desconocidos = 0, 0
     for _, o in ipairs(lista) do
@@ -122,7 +129,7 @@ local function Filas()
     return filas, L"Equipo antes de banda para tu clase: lo que conviene tener antes del Núcleo de Magma. Lista orientativa de Classic (en Forever puede cambiar). Tienes " .. tengo .. L" de " .. #lista .. "." .. (desconocidos > 0 and (" " .. L"Existencias sin confirmar: " .. desconocidos .. ".") or "") .. "\n" .. L"El contenido de nivel alto aún sin confirmar se añadirá en próximas versiones."
   end
   local lado = Lado()
-  for _, b in ipairs((GL.D94 and GL.D94.bandas) or {}) do
+  for _, b in ipairs(solo and { solo } or (GL.D94 and GL.D94.bandas) or {}) do
     local pasos
     local comun, especifica
     for _, a in ipairs(b.acceso or {}) do
@@ -136,7 +143,7 @@ local function Filas()
     for _, p in ipairs(pasos or {}) do if Hecha(p.q) then hechas = hechas + 1 end end
     local abierta = pasos == nil or hechas == #pasos
     local clave983 = tostring(b.clave or b.n)
-    local desplegada = Abiertas983()[clave983]
+    local desplegada = solo ~= nil or Abiertas983()[clave983]
     if bandaAbrir983 == clave983 then desplegada = true end
     if desplegada == nil then
       local empezada = hechas > 0
@@ -153,9 +160,9 @@ local function Filas()
       detalle = b.jugadores .. L" jugadores · nivel " .. b.nivel .. " · " .. ((pasos and (abierta and (C.VERDE .. L"Cadena de acceso completada" .. C.FIN) or (hechas .. "/" .. #pasos .. L" pasos para entrar"))) or (accesoDesconocido and (C.AMARILLO .. L"Requisitos por confirmar para tu facción" .. C.FIN) or (C.GRIS .. L"Sin cadena de acceso registrada" .. C.FIN))),
       destino = b.e and { m = b.e.m, x = b.e.x, y = b.e.y, z = b.e.z, n = L"Entrada de " .. b.n }, boton = L"Entrada",
       -- 9.4.2: con los mapas apagados, el botón enseña el botín de todos sus jefes (lo que antes se veía en el mapa)
-      boton2 = not b.anuncioForever977 and ((GL.AbrirMapaBanda and GL.MAPAS_MAZMORRAS) and L"Mapa" or (GL.VerBotin and L"Botín") or nil) or nil,
+      -- 10.2.0: también en las Cavernas del Túmulo y Cima Hyjal (estaba apagado mientras no tenían mapa)
+      boton2 = (GL.AbrirMapaBanda and GL.MAPAS_MAZMORRAS) and L"Mapa" or (GL.VerBotin and L"Botín") or nil,
       accion2 = function()
-        if b.anuncioForever977 then return end
         if GL.MAPAS_MAZMORRAS and GL.AbrirMapaBanda then GL.AbrirMapaBanda(b); return end
         if not GL.VerBotin then return end   -- mapa grande con los jefes
         local clave = b.clave or b.n
@@ -163,7 +170,7 @@ local function Filas()
         local todos = GL.BotinesDeJefes977(jefes)
         GL.VerBotin(b.n .. L" · todo el botín", todos)
       end,
-      ayudaTitulo = b.n, ayudaTexto = b.jugadores .. L" jugadores · nivel " .. b.nivel .. "\n\n" .. NotaAcceso(b) .. (tienePasos and ("\n\n" .. (desplegada and L"Pulsa para ocultar sus misiones." or L"Pulsa para ver sus misiones.")) or "") })
+      ayudaTitulo = b.n, ayudaTexto = b.jugadores .. L" jugadores · nivel " .. b.nivel .. "\n\n" .. NotaAcceso(b) .. NotasBanda1021(b) .. (not solo and tienePasos and ("\n\n" .. (desplegada and L"Pulsa para ocultar sus misiones." or L"Pulsa para ver sus misiones.")) or "") })
     for i, p in ipairs(desplegada and pasos or {}) do
       local hecha, diario = Hecha(p.q), Llevo(p.q)
       local d = DestinoPaso(p, diario)
@@ -174,8 +181,11 @@ local function Filas()
         destino = (not hecha) and d or nil, ayudaTitulo = nombre, ayudaTexto = d and d.n or nil })
     end
   end
-  return filas, L"Bandas de nivel 60: dónde están y qué necesitas para entrar. Llevarme te lleva a la siguiente misión." .. "\n" .. L"El contenido de nivel alto aún sin confirmar se añadirá en próximas versiones."
+  if solo then return filas, NotaAcceso(solo) end
+  return filas, L"Bandas de nivel 60: dónde están y qué necesitas para entrar. Llévame te lleva a la siguiente misión." .. "\n" .. L"El contenido de nivel alto aún sin confirmar se añadirá en próximas versiones."
 end
+
+GL.FilasFichaBanda = Filas
 
 -- Se crea dentro del panel de Mazmorras (Mazmorras.lua la enseña en la pestaña Bandas).
 function GL.CrearVistaBandas(padre)

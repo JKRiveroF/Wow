@@ -186,6 +186,7 @@ end)
 Reg("objeto", 130, "Objeto afectado", function(ctx)
   local id = I.IdNum(ctx and ctx.objeto)
   if not id then return nil end
+  local GetItemInfo = GL.NombreObjetoCliente or GetItemInfo   -- 10.2.4 (EQ-REAL-001)
   local nombre = GetItemInfo and Txt((Llamar(GetItemInfo, id)))
   return tostring(id) .. (nombre and (" · " .. nombre) or "")
 end)

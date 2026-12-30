@@ -366,7 +366,7 @@ local function Avanzar()
 end
 
 local reloj = 0
-local ev = CreateFrame("Frame")
+local ev = GL.MarcoInicio(CreateFrame("Frame"))
 for _,e in ipairs({"SKILL_LINES_CHANGED","CHAT_MSG_SKILL","PLAYER_ENTERING_WORLD"}) do pcall(ev.RegisterEvent,ev,e) end
 ev:SetScript("OnEvent",function() if sigo then pcall(RevisarCircuito) end end)
 ev:SetScript("OnUpdate", function(_, dt)
@@ -412,6 +412,7 @@ local function Crear(panel)
   t.seguir:SetWidth(130)
 end
 
+GL.HayRecoleccion103 = function() return DB().recoleccion ~= false and #MisRecolecciones() > 0 end
 function GL.TarjetaRecoleccion(panel, y, ancho)
   if t then t:Hide() end
   if DB().recoleccion == false then return 0 end

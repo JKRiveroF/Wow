@@ -215,6 +215,19 @@ local function CrearBarraXP()
   barra.Colocar()
 end
 
+-- 10.2.4: el nombre de la sección va en la misma línea que el pie; si no caben los dos, se acorta el pie
+function GL.AjustarPieXP103()
+  local t = GL.ui and GL.ui.seccion
+  local ancho = barra and barra.pies and NumeroVisual(barra.b:GetWidth()) or 0
+  if ancho <= 0 or not t then return end
+  local function Mide(f) local fn = f.GetUnboundedStringWidth or f.GetStringWidth; return fn and NumeroVisual(fn(f)) or 0 end
+  local libre = ancho - Mide(t) - (GL.HayAtras103 and GL.HayAtras103() and 25 or 0) - 12
+  for i, p in ipairs(barra.pies) do
+    barra.pie:SetText(p)
+    if i == #barra.pies or Mide(barra.pie) <= libre then break end
+  end
+end
+
 local ultimaXP
 local function Pintar(barra, d, brillar)
   local ancho = (NumeroVisual(barra.b:GetWidth()) or 0) - 2
@@ -270,8 +283,12 @@ local function Pintar(barra, d, brillar)
   local verCentro = verIzq and verDer and (centro or 200) + 2 * (math.max(izq or 70, der or 85) + 8) <= w
   GL.Mostrar(barra.centro, verCentro)
   GL.Mostrar(barra.izq, verIzq); GL.Mostrar(barra.der, verDer)
-  barra.pie:SetText(C.GRIS .. L"Completadas " .. C.FIN .. COL.misionTexto .. Porcentaje(mision / maximo * 100) .. " %|r" ..
-    C.GRIS .. L"  ·  Descansada " .. C.FIN .. COL.descansadaTexto .. Porcentaje(desc / maximo * 100) .. " %|r")
+  local a, b = COL.misionTexto .. Porcentaje(mision / maximo * 100) .. " %|r", COL.descansadaTexto .. Porcentaje(desc / maximo * 100) .. " %|r"
+  -- 10.2.4: de más largo a más corto; se pone el primero que no pise el nombre de la sección
+  barra.pies = { C.GRIS .. L"Completadas " .. C.FIN .. a .. C.GRIS .. L"  ·  Descansada " .. C.FIN .. b,
+    C.GRIS .. (GL.ingles and "Done " or "Hechas ") .. C.FIN .. a .. C.GRIS .. (GL.ingles and "  ·  Rest " or "  ·  Desc. ") .. C.FIN .. b, a .. C.GRIS .. "  ·  " .. C.FIN .. b }
+  barra.pie:SetText(barra.pies[1])
+  if barra == _G.GuiaAventureroBarraXP then GL.AjustarPieXP103() end
   barra.datos = d
   if TooltipPropio(barra) and GameTooltip:IsShown() then TooltipXP(barra) end
 end
@@ -389,21 +406,25 @@ local function RefrescarFranja()
     and k[6] == GL.ingles and k[7] == db.destino and k[8] == db.tamTexto)
   if nuevo then
     k[1], k[2], k[3], k[4], k[5], k[6], k[7], k[8] = GL.RUTA, db.seccion, db.paso, d, GL._genEstados, GL.ingles, db.destino, db.tamTexto
-    franja.linea1:SetText((C.AMARILLO or "") .. (s.titulo or "") .. (C.FIN or "") .. GRIS_F .. "  " .. (s.min or "?") .. "-" .. (s.max or "?") ..
-      L"  ·  paso " .. (db.paso or 1) .. "/" .. #s.pasos .. "|r")
+    -- la franja no crece: el tramo, el contador y solo la zona del paso
+    local tramo, n = GL.TramoActual()
+    local zonas, zona = GL.ZonasTramo(n)
+    franja.linea1:SetText((C.AMARILLO or "") .. GL.TituloTramo(tramo or s) .. (C.FIN or "") .. GRIS_F .. "  ·  " .. GL.TextoContador() ..
+      (zona and ("  ·  " .. zonas[zona]) or "") .. "|r")
     local nivel = Num(UnitLevel and GL.Seguro and GL.Seguro(UnitLevel("player")))
     franja.nivel:SetText(nivel and tostring(nivel) or "")
     local tarjeta = GL.TarjetaCompacta and GL.TarjetaCompacta()
     local p = s.pasos[db.paso]
     if GL.PasoDisponible then p = GL.PasoDisponible(p) end
-    local instruccion = p and GL.Colorear(p.t or "") or ""
+    local instruccion = p and GL.TextoConAviso(p) or ""
     local texto
     if tarjeta and GL.EtiquetaCompacta then
       local nombre = tostring(tarjeta.nombre or "")
-      if not nombre:find("^|c") then nombre = "|cffffc94d" .. nombre .. "|r" end   -- el nombre de misión, en dorado como en la compacta
-      texto = GL.EtiquetaCompacta(tarjeta.tipo) .. "  " .. nombre
+      if not nombre:find("^|c") then nombre = "|cffffe3a0" .. nombre .. "|r" end   -- el nombre de misión, en dorado como en la compacta
+      texto = nombre   -- 10.2.4: qué toca lo dice el dibujo de su izquierda
+      franja.tipo = tarjeta.tipo
       franja.destino = tarjeta.d or d
-      franja.ayudaTitulo = tarjeta.ayudaT or s.titulo
+      franja.ayudaTitulo = tarjeta.ayudaT or GL.TituloTramo(s)
       -- R7: conservar las instrucciones completas además de la ubicación.
       local ayuda = tarjeta.ayudaX
       if type(ayuda) ~= "string" or ayuda == "" then ayuda = instruccion end
@@ -422,10 +443,12 @@ local function RefrescarFranja()
         texto = instruccion
       end
       franja.destino = d
-      franja.ayudaTitulo = s.titulo
+      franja.tipo = d and d.a or "IR"
+      franja.ayudaTitulo = GL.TituloTramo(s)
       franja.ayudaTexto = instruccion ~= "" and instruccion or (texto ~= "" and texto or nil)
     end
     franja.linea2:SetText(texto)
+    GL.PonerTipo103(franja.dibujo, franja.tipo)
   end
   -- R7: reintentar fuentes rechazadas incluso sin cambio de paso o de diario.
   if nuevo or franja.linea2._pendienteTamGA or franja.dist._pendienteTamGA then
@@ -484,7 +507,7 @@ local function CrearFranja()
     local r = abrir:CreateTexture(nil, "OVERLAY")
     r:SetHeight(2); r:SetWidth(9)
     r:SetPoint("CENTER", abrir, "CENTER", 0, 3 - (i - 1) * 3)
-    r:SetColorTexture(1, 0.82, 0, 1)
+    r:SetColorTexture(0.82, 0.83, 0.88, 1)
   end
   GL.Ayuda(abrir, L"Ventana completa", L"Vuelve a la ventana grande. Clic en la franja: paso siguiente con Mayúsculas.")
   franja.abrir = abrir
@@ -492,12 +515,23 @@ local function CrearFranja()
   franja.linea1:SetPoint("LEFT", marco, "RIGHT", 6, 0)
   franja.linea1:SetPoint("RIGHT", abrir, "LEFT", -4, 0)
   franja.linea1:SetJustifyH("LEFT")
-  -- la tarjeta: etiqueta de color, nombre y distancia
+  -- la tarjeta: etiqueta de color, nombre y distancia (10.2.4: con el fondo y la marca de la ficha)
+  local caja = franja:CreateTexture(nil, "BORDER")
+  caja:SetPoint("TOPLEFT", franja, "TOPLEFT", 1, -19)
+  caja:SetPoint("BOTTOMRIGHT", franja, "BOTTOMRIGHT", -1, 1)
+  local marca = franja:CreateTexture(nil, "ARTWORK")
+  marca:SetWidth(3)
+  marca:SetPoint("TOPLEFT", caja, "TOPLEFT", 0, 0)
+  marca:SetPoint("BOTTOMLEFT", caja, "BOTTOMLEFT", 0, 0)
+  GL.PorTema(function() local c = GL.COLOR.caja; caja:SetColorTexture(c[1], c[2], c[3], c[4] or 1); marca:SetColorTexture(GL.TonoMarca103()) end)
   franja.dist = franja:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   franja.dist:SetPoint("TOPRIGHT", franja, "TOPRIGHT", -7, -22)
   franja.dist:SetJustifyH("RIGHT")
   franja.linea2 = franja:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  franja.linea2:SetPoint("TOPLEFT", franja, "TOPLEFT", 7, -22)
+  franja.dibujo = franja:CreateTexture(nil, "ARTWORK")
+  franja.dibujo:SetSize(14, 14)
+  franja.dibujo:SetPoint("TOPLEFT", franja, "TOPLEFT", 8, -20)
+  franja.linea2:SetPoint("TOPLEFT", franja, "TOPLEFT", 27, -22)
   franja.linea2:SetPoint("RIGHT", franja.dist, "LEFT", -6, 0)
   franja.linea2:SetJustifyH("LEFT")
   if franja.linea1.SetWordWrap then franja.linea1:SetWordWrap(false); franja.linea2:SetWordWrap(false) end

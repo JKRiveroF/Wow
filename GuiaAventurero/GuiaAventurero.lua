@@ -34,9 +34,28 @@ function GL.Raza()
   if id == 95 or id == 96 or (type(token) == "string" and token:lower():find("skyborne")) then return "Skyborne" end
   return token == "Undead" and "Scourge" or token
 end
+-- Solo marcos propios registrados antes de recibir los guardados. Si el esquema
+-- es posterior, ni los módulos independientes ni sus relojes deben arrancar.
+do
+  local marcos = {}
+  function GL.MarcoInicio(f)
+    if marcos then marcos[f] = true end
+    return f
+  end
+  function GL.CerrarRegistroInicio(suspender)
+    if suspender and marcos then
+      for f in pairs(marcos) do
+        f:UnregisterAllEvents()
+        f:SetScript("OnUpdate", nil)
+      end
+    end
+    marcos = nil
+  end
+end
 -- 7.9.6: registra un evento sin romper el archivo si el cliente no lo tiene (LEARNED_SPELL_IN_TAB ya no existe
 -- en 1.60 y cortaba la carga de Pantalla.lua: por eso no salían los buffs). Se pueden dar varios nombres: vale el primero que exista.
 function GL.Evento(frame, ...)
+  GL.MarcoInicio(frame)
   for i = 1, select("#", ...) do
     local e = select(i, ...)
     local ok, registrado = pcall(frame.RegisterEvent, frame, e)
@@ -49,6 +68,7 @@ end
 -- 9.8.1: igual, pero sin apuntarlo en «Fallos al cargar»: para eventos que solo sirven de refuerzo y que el cliente
 -- 1.60.1 de Forever ya no tiene (TRADE_SKILL_UPDATE; los oficios se siguen viendo con TRADE_SKILL_SHOW, SKILL_LINES_CHANGED y CHAT_MSG_SKILL).
 function GL.EventoOpcional(frame, ...)
+  GL.MarcoInicio(frame)
   for i = 1, select("#", ...) do
     local ok, registrado = pcall(frame.RegisterEvent, frame, (select(i, ...)))
     if ok and registrado ~= false then return true end
@@ -85,19 +105,20 @@ local ANCHO_ANTES, ALTO_ANTES = 470, 620   -- 10.0.1: tamaño de serie hasta la 
 local MIN_ANCHO, MIN_ALTO = 380, 460   -- 9.4: cabe el botón Oro con Mascotas y Grupo (10.0.1: con los botones de 24 px)
 local MAX_ANCHO, MAX_ALTO = 900, 1100
 local MARGEN = 8               -- margen derecho del contenido (9.0: el izquierdo es GL.IZQ, tras la barra lateral)
-local ARRIBA, ABAJO = 42, 14   -- 10.0.1: 54, 20 -> 42, 14; 9.0: arriba solo va la barra de XP; abajo, el autor
+local ARRIBA, ABAJO = 42, 15   -- 10.0.1: 54, 20 -> 42, 14; 9.0: arriba solo va la barra de XP; abajo, el autor
 local ALTO_SUB = 26            -- 10.0.1: 32 -> 26; fila de subpestañas (Personaje y Opciones), 9.0: selector segmentado
 GL.RAIL = 42                   -- 9.0: ancho de la barra lateral de iconos (10.0.1: 52 -> 42)
 GL.IZQ = GL.RAIL + 8           -- 9.0: margen izquierdo del contenido (10.0.1: 12 -> 8)
 -- 10.0.1: botones de la barra lateral (antes 36×32, icono 20, cada 34 px)
 GL.LAT_ANCHO, GL.LAT_ALTO, GL.LAT_ICONO, GL.LAT_PASO = 32, 24, 17, 26
 GL.LAT_X = (GL.RAIL - GL.LAT_ANCHO) / 2
+GL.LAT_PASO_MIN = 21   -- 10.2.4: el mínimo, con todos los botones y la ventana en su alto mínimo
 GL.LAT_PASO_MAX = 38   -- 10.1.0 Alpha 17: con sitio, los botones de arriba se separan hasta este paso
 -- Subpestañas (6.0.1): Personaje junta Talentos y Hechizos; Opciones (la rueda) junta Ajustes y Novedades.
 local LADO = { reputacion = true, mazmorras = true, biblioteca = true, cuenta = true, coleccion = true }   -- 6.6/6.7: modos de los botones del lateral derecho
-local GRUPOS = { clase = "personaje", talentos = "personaje", hechizos = "personaje", equipo = "personaje", estadisticas = "personaje", opciones = "opciones", automatismos = "opciones", novedades = "opciones" }
+local GRUPOS = { clase = "personaje", talentos = "personaje", hechizos = "personaje", estadisticas = "personaje", opciones = "opciones", automatismos = "opciones", novedades = "opciones" }
 -- Automatismos (6.0.2): apagados en los personajes nuevos; los ya empezados conservan lo que tenían.
-local AUTOMATISMOS = { "auto", "autoDestino", "autoMisiones", "autoHechizos", "autoRecetas", "autoTalentos", "autoVender" }
+local AUTOMATISMOS = { "auto", "autoDestino", "autoMisiones", "autoHechizos", "autoRecetas", "autoTalentos", "autoVender", "autoReparar" }
 -- Una desactivación cancela el trabajo diferido, aunque se reactive antes del temporizador.
 function GL.NotificarAutomatismo(k, v)
   if v ~= false then return end
@@ -105,7 +126,7 @@ function GL.NotificarAutomatismo(k, v)
   elseif k == "autoHechizos" and GL.CancelarCompraHechizos then GL.CancelarCompraHechizos()
   elseif k == "autoRecetas" and GL.CancelarCompraRecetas then GL.CancelarCompraRecetas() end
 end
-local Y_CAJA = 82              -- 10.0.1: 92 -> 82; donde empieza la caja del paso en la pestaña Guía
+local Y_CAJA = 82              -- más las líneas de zonas del tramo (GL.CabeceraTramo); 10.0.1: 92 -> 82; donde empieza la caja del paso en la pestaña Guía
 local ALTO_DESTINO = 18
 local MAX_DESTINOS = 12         -- filas de objetivos: Siguiente, Cerca de ti y Completado (6.1)
 local MAX_CERCA = 3
@@ -381,6 +402,55 @@ local function PasoActual(soloNavegacion)
   return s, GL.PasoDisponible(p)
 end
 
+-- 10.1.1 A-04: los relojes de navegación (minimapa, flecha, zonas, seguimiento y objeto de misión) piden el
+-- mismo paso varias veces en un mismo fotograma. Dentro de GL.EnRelojA04, PasoActual reutiliza la vista ya
+-- calculada en ese fotograma si no ha cambiado nada de lo que la determina. Fuera de un reloj (eventos,
+-- clics, repintados) se calcula siempre. Cualquier evento de diario, bolsas, banco, nivel, zona o
+-- profesiones invalida la caché aunque llegue en el mismo fotograma.
+do
+  local enReloj, genA04, memo = nil, 0, { {}, {} }
+  local sinCache = PasoActual
+  function GL.InvalidarPasoA04() genA04 = genA04 + 1 end
+  function GL.EnRelojA04(f, ...)
+    local antes = enReloj
+    enReloj = GetTime and GetTime() or nil
+    local ok, a, b = pcall(f, ...)
+    enReloj = antes
+    return ok, a, b
+  end
+  PasoActual = function(soloNavegacion)
+    local db = GuiaAventureroDB
+    if not enReloj or GL.SinCachePasoA04 or type(db) ~= "table" or not RUTA or type(RUTA.secciones) ~= "table" or GetTime() ~= enReloj then
+      return sinCache(soloNavegacion)
+    end
+    local s = RUTA.secciones[db.seccion]
+    local p = type(s) == "table" and type(s.pasos) == "table" and s.pasos[db.paso]
+    if type(p) ~= "table" then return sinCache(soloNavegacion) end
+    local c = memo[(soloNavegacion and GL.PasoDisponibleNavegacionR29) and 2 or 1]
+    if c.t == enReloj and c.p == p and c.s == s and c.ruta == RUTA and c.db == db and c.gen == GL._genEstados and
+        c.g == genA04 and c.estilo == db.estiloRuta and c.idioma == GL.ingles and c.destino == db.destino then
+      return s, c.v
+    end
+    c.t = nil
+    local s2, v = sinCache(soloNavegacion)
+    c.t, c.p, c.s, c.ruta, c.db, c.gen, c.g = enReloj, p, s, RUTA, db, GL._genEstados, genA04
+    c.estilo, c.idioma, c.destino, c.v = db.estiloRuta, GL.ingles, db.destino, v
+    return s2, v
+  end
+  local ev = CreateFrame and GL.MarcoInicio(CreateFrame("Frame"))
+  if ev then
+    for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_COMPLETE",
+        "QUEST_FINISHED", "UNIT_QUEST_LOG_CHANGED", "UI_INFO_MESSAGE", "BAG_UPDATE", "BAG_UPDATE_DELAYED",
+        "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_XP_UPDATE",
+        "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD", "SKILL_LINES_CHANGED",
+        "LEARNED_SPELL_IN_TAB", "SPELLS_CHANGED", "CHAT_MSG_SKILL", "PLAYER_MONEY", "PLAYER_DEAD", "PLAYER_ALIVE",
+        "PLAYER_UNGHOST", "TAXIMAP_OPENED" }) do
+      pcall(ev.RegisterEvent, ev, e)
+    end
+    ev:SetScript("OnEvent", function() genA04 = genA04 + 1 end)
+  end
+end
+
 -- 6.1: objetivos pospuestos o ignorados por el jugador (por personaje). La clave no depende del orden del paso.
 local destinoExtra = nil   -- destino de "Cerca de ti" que sigue la flecha sin cambiar de paso (no se guarda)
 local function ClaveDestino(d)
@@ -601,16 +671,18 @@ local NivelProfesion
 end
 
 ------------------------------------------------------------------------
+local bloqueo, MisionEnDiario, MisionCompletada, ObjetivosListos, DestinoHecho, ProgresoDestino   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Misiones hechas: el addon las comprueba para avanzar solo
 ------------------------------------------------------------------------
 local entregadas = {}   -- entregadas en esta sesion (el juego tarda un momento en marcarlas)
-local bloqueo = false   -- «s:p» del paso ya hecho al que volviste a mano.
+bloqueo = false   -- «s:p» del paso ya hecho al que volviste a mano.
 function GL.BloqueoPasoR09(v)
   bloqueo = v or false
   if type(GuiaAventureroDB) == "table" then GuiaAventureroDB.bloqueoPasoR09 = bloqueo or nil end
 end
 
-local function MisionEnDiario(q)
+function MisionEnDiario(q)
   local i = GL.IndiceMisionR14(q)
   if i == nil then return GL.ConsultarMisionR14(C_QuestLog and C_QuestLog.IsOnQuest, q) end
   return i > 0
@@ -638,11 +710,11 @@ function GL.HistorialRequisitoR37(q)
   return hecha
 end
 
-local function MisionCompletada(q)
+function MisionCompletada(q)
   return GL.HistorialRequisitoR37(q) == true
 end
 
-local function ObjetivosListos(q)
+function ObjetivosListos(q)
   return GL.ConsultarMisionR14(C_QuestLog and C_QuestLog.IsComplete, q) == true
 end
 
@@ -721,7 +793,7 @@ end
 
 -- true o false si el destino es de una mision; nil si no se puede comprobar (PNJ o punto del mapa).
 -- A = recoger (la tienes en el diario), C = objetivos (listos para entregar), T = entregar.
-local function DestinoHecho(d)
+function DestinoHecho(d)
   if d and Marcado("ignorados", d) then return true end   -- ignorado: cuenta como hecho
   if not d or not d.q then return nil end
   if MisionCompletada(d.q) then return true end
@@ -760,7 +832,7 @@ local function ProgresoMision(q)
 end
 
 -- Texto corto para la lista de destinos: "3/4" en los objetivos y "lista" cuando ya se puede entregar.
-local function ProgresoDestino(d, hecho)
+function ProgresoDestino(d, hecho)
   if not d or not d.q or hecho then return nil end
   if d.a == "C" then
     local cantidad, total, listo = GL.ProgresoObjetivoR23(d)
@@ -778,6 +850,9 @@ local function ProgresoDestino(d, hecho)
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local GuardarVuelos, HechizoConocido, ComprobacionesHechas, EstadoPaso, PasoDespues, PuedeSaltar   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Pasos sin misiones: el addon tambien los da por hechos cuando puede comprobarlos
 -- (profesiones aprendidas, zona a la que hay que llegar, ruta de vuelo aprendida o nivel).
 ------------------------------------------------------------------------
@@ -832,7 +907,7 @@ function GL.EstadoVueloConocido(estado)
   return estado == actual or estado == alcanzable
 end
 
-local function GuardarVuelos()
+function GuardarVuelos()
   local db = GuiaAventureroDB
   if type(db) ~= "table" then return end
   if type(db.vuelos) ~= "table" then db.vuelos = {} end
@@ -890,7 +965,7 @@ local function ConocidoEnLibro(id)
 end
 -- Cuenta también los hechizos que el juego cambia por otro id (R.equivalentes de la ruta): el Sello de rectitud
 -- del principio del paladín pasa a ser otro hechizo al aprender Sentencia, y sin esto el rango 2 no se ofrecería.
-local function HechizoConocido(id)
+function HechizoConocido(id)
   if not id then return false end
   if ConocidoEnLibro(id) then return true end
   local eq = RUTA and RUTA.equivalentes and RUTA.equivalentes[id]
@@ -905,7 +980,7 @@ local function HechizoConocido(id)
 end
 
 -- true si el paso trae comprobaciones y se cumplen todas; si no, nil (el paso sigue siendo "manual").
-local function ComprobacionesHechas(p)
+function ComprobacionesHechas(p)
   local c = p and p.comprobar
   if not c then return nil end
   if c.nivel then
@@ -926,6 +1001,7 @@ local function ComprobacionesHechas(p)
   end
   -- 9.2: llevar alguno de estos objetos (o tener ya hecha la misión que los pide)
   if c.objetos then
+    local GetItemCount = GetItemCount or C_Item and C_Item.GetItemCount   -- A11-D22
     local tiene = c.mision and MisionCompletada(c.mision) or false
     for i = 1, #c.objetos do
       if not tiene and GetItemCount and (GetItemCount(c.objetos[i]) or 0) > 0 then tiene = true end
@@ -944,7 +1020,7 @@ local function ComprobacionesHechas(p)
 end
 
 -- "hecho" (todas sus misiones hechas), "pendiente" o "manual" (sin misiones que comprobar)
-local function EstadoPaso(p)
+function EstadoPaso(p)
   local hay = false
   if p and p.wp then
     for i = 1, #p.wp do
@@ -962,14 +1038,14 @@ local function EstadoPaso(p)
   return hay and "hecho" or "manual"
 end
 
-local function PasoDespues(sec, paso)
+function PasoDespues(sec, paso)
   if paso < #RUTA.secciones[sec].pasos then return sec, paso + 1 end
   if sec < NumSecciones() then return sec + 1, 1 end
   return nil
 end
 
 -- Se puede pasar de largo si el paso esta hecho, o si no tiene misiones y el siguiente paso con misiones ya esta hecho.
-local function PuedeSaltar(sec, paso)
+function PuedeSaltar(sec, paso)
   local vista = GL.PasoDisponibleNavegacionR29 or GL.PasoDisponible
   local actual = vista(RUTA.secciones[sec].pasos[paso])
   if actual.aplazado then return true end
@@ -992,6 +1068,7 @@ local function PuedeSaltar(sec, paso)
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
 -- Rutas y talentos
 ------------------------------------------------------------------------
 local function ElegirRuta()
@@ -1097,6 +1174,7 @@ local function PuntosRama(nombre, nivel)
   end
   return total
 end
+GL.PuntosRama103 = PuntosRama
 
 ------------------------------------------------------------------------
 -- Piezas de la interfaz (estilo propio: fondos planos, bordes finos e iconos del juego)
@@ -1312,7 +1390,7 @@ local function CrearBoton(padre, texto, funcion, icono, alto, estilo)
   UnaLinea(b.texto)
   b.texto:SetText(texto)
   b.etiqueta = texto
-  b:SetScript("OnClick", function(self, ...) funcion(self, ...) end)   -- 7.9.7: el botón se pasa a la función (antes llegaba vacío y Llevarme, No y Ver no hacían nada)
+  b:SetScript("OnClick", function(self, ...) funcion(self, ...) end)   -- 7.9.7: el botón se pasa a la función (antes llegaba vacío y Llévame, No y Ver no hacían nada)
   b.SetActivo = function(self, activo)
     self.esActivo = activo and true or false
     if self.estilo == "pestana" then
@@ -1323,8 +1401,11 @@ local function CrearBoton(padre, texto, funcion, icono, alto, estilo)
         Caja(self, self.colFondo, self.colBorde)
         self.texto:SetTextColor(self.colTexto[1], self.colTexto[2], self.colTexto[3])
       end
-    elseif activo then
+    elseif activo and self.marcaTema then   -- 10.2.4: solo la flecha y los botones de las filas llevan el borde del tema
       Caja(self, COLOR.activo, COLOR.activoBorde)
+      self.texto:SetTextColor(1, 1, 1)
+    elseif activo then   -- 10.2.4 (C1): lo elegido, siempre con el relleno gris de Mazmorras y bandas
+      Caja(self, COLOR.segmento, COLOR.segmento)
       self.texto:SetTextColor(1, 1, 1)
     else
       Caja(self, self.colFondo, self.colBorde)
@@ -1391,10 +1472,36 @@ local function Encadenar(botones, padre, x, y)
   end
 end
 
-local function Repartir(botones, ancho)
+local function Repartir(botones, ancho, porTexto)
   local n = #botones
   if n == 0 then return end
   local w = math.floor((ancho - (n - 1) * 6) / n)
+  -- 10.1.1 (C16 U-01): con porTexto, reparto por el ancho de cada texto. Si todos caben en el reparto igual, o si
+  -- juntos no caben, se reparte como antes; si solo alguno se corta y hay sitio, cada botón mide su texto (más el
+  -- icono y los márgenes) y el sobrante se reparte por igual. El ancho total de la fila no cambia.
+  -- (A7-C02: va dentro de Repartir para no añadir locales al trozo principal.)
+  if porTexto then
+    local libre = ancho - (n - 1) * 6
+    local necesita, suma, cortado = {}, 0, false
+    for i = 1, n do
+      local b = botones[i]
+      local fs = b.texto
+      local f = fs and (fs.GetUnboundedStringWidth or fs.GetStringWidth)
+      local ok, t = false, nil
+      if f then ok, t = pcall(f, fs) end
+      t = ok and tonumber(t) or 0
+      if not (t == t and t > 0 and t < math.huge) then t = 0 end
+      local icono = b.icono and ((tonumber(b.icono:GetWidth()) or 0) + 2) or 0
+      necesita[i] = math.ceil(t) + 8 + icono
+      suma = suma + necesita[i]
+      if necesita[i] > w then cortado = true end
+    end
+    if cortado and suma <= libre then
+      local extra = math.floor((libre - suma) / n)
+      for i = 1, n do botones[i]:SetWidth(necesita[i] + extra) end
+      return
+    end
+  end
   for i = 1, n do botones[i]:SetWidth(w) end
 end
 
@@ -1454,9 +1561,15 @@ local function LlenarLista(filas, disponible, inicio, total, rellenar)
 end
 
 ------------------------------------------------------------------------
+local PosicionEnRuta, PasosHechos, RefrescarCabecera   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Refresco de los paneles
 ------------------------------------------------------------------------
-local function PosicionEnRuta()
+function PosicionEnRuta()
+  if GL.PosicionItinerario then
+    local n, t = GL.PosicionItinerario()
+    if n then return n, t end
+  end
   local db = GuiaAventureroDB
   local antes, total = 0, 0
   for i = 1, NumSecciones() do
@@ -1472,7 +1585,11 @@ end
 -- de 3 s para cambios sin evento. Un prefijo de manuales y los comienzos de sección permiten
 -- contar en O(1) al avanzar, retroceder o repintar sin volver a recorrer todos los pasos.
 local cachePasos = { t = -100 }
-local function PasosHechos()
+function PasosHechos()
+  if GL.ProgresoItinerario then
+    local h, t, hs, ts = GL.ProgresoItinerario()
+    if h then return h, t, hs, ts end
+  end
   local ahora = (GetTime and GetTime()) or 0
   local gen = GL._genEstados or 0
   local db = GuiaAventureroDB
@@ -1550,11 +1667,14 @@ function GL.TextoCabecera()
   return colorNombre .. RUTA.nombre .. FIN .. GRIS .. GL.L"  ·  nivel " .. nivel .. FIN .. extra
 end
 
-local function RefrescarCabecera()
+function RefrescarCabecera()
   if ui.botonFlecha and flecha then ui.botonFlecha:SetActivo(flecha:IsShown()) end
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local Preparacion, RefrescarGuia, RefrescarTalentos, ContarObjeto, MaterialesPaso   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- 6.2: recuperación de ruta. Si estás en otra zona que la de tu paso, busca el paso pendiente más cercano
 -- de la zona donde estás para ofrecer retomar ahí.
 ------------------------------------------------------------------------
@@ -1610,15 +1730,15 @@ local function BuscarRetomar(zona, mapas)
   return mejor
 end
 
-local Preparacion   -- 6.3: se define más abajo (necesita ContarObjeto)
+-- (declarada antes del do) local Preparacion   -- 6.3: se define más abajo (necesita ContarObjeto)
 
 -- 6.3: ¿el paso siguiente es en otra zona? Devuelve la zona actual del paso y la del siguiente.
 local function CambioDeZona(p)
   local d = p.wp and p.wp[1]
-  local s, q = PasoDespues(GuiaAventureroDB.seccion, GuiaAventureroDB.paso)
-  local sig = s and GL.PasoDisponible(RUTA.secciones[s].pasos[q])
+  local proximo = GL.ProximosPasos(1)[1]
+  local sig = proximo and proximo.paso
   local d2 = sig and sig.wp and sig.wp[1]
-  if d and d2 and d.z and d2.z and d.z ~= d2.z then return d.z, d2.z end
+  if d and d2 and d.z and d2.z and d.z ~= d2.z then return d.z, d2.z, d.m end
   return nil
 end
 
@@ -1644,7 +1764,7 @@ local function RefrescarAvisos(p, ancho)
     if origen and not mapas[d.m] and d.z ~= zona then
       local r = BuscarRetomar(zona, mapas)
       if r then
-        local donde = RUTA.secciones[r.s].titulo
+        local donde = GL.TituloTramo(RUTA.secciones[r.s])
         local lejos = (r.dist < 1e8) and (GL.L", a " .. math.floor(r.dist * 0.9144 + 0.5) .. " m") or ""   -- 9.7.4: en inglés salía «a 88 m»
         ui.aviso.retomar = r
         ui.aviso.contextoR14 = { ruta=RUTA, mapa=origen, zona=zona, s=db.seccion, p=db.paso, i=db.destino }
@@ -1678,17 +1798,31 @@ local function RefrescarAvisos(p, ancho)
   if ui.aviso.btnRetomar then GL.Mostrar(ui.aviso.btnRetomar, ui.aviso.retomar ~= nil) end
   -- 6.3: preparación antes de dejar la zona (o cuando la pides con /ga preparar)
   ui.prep:Hide()
-  local zonaPaso, zonaSig = CambioDeZona(p)
+  local zonaPaso, zonaSig, mapaPaso = CambioDeZona(p)
   if ui.prepForzada then zonaPaso = zonaPaso or (d and d.z) end
   -- 9.4.2: fuera de la Guía. Al cambiar de zona sale como aviso en el centro de la pantalla, una vez por zona;
   -- /ga preparar la sigue enseñando aquí entera.
-  if zonaPaso and not ui.prepForzada and ui.prepAvisada ~= zonaPaso and GL.LineasAntesDeSalir and GL.LanzarAvisoFuera then
+  -- Comparar el mapa del primer destino, incluso si el juego y la guía usan idiomas distintos.
+  -- Un paso pendiente en otro continente no consume el aviso para cuando lleguemos.
+  if zonaPaso and not ui.prepForzada and ui.prepAvisada ~= zonaPaso and GL.LineasAntesDeSalir and GL.LanzarAvisoFuera
+      and ((mapaPaso and GL.EnMapaR14(mapaPaso)) or (not mapaPaso and zona == zonaPaso)) then
     ui.prepAvisada = zonaPaso
     local okS, lineasS = pcall(GL.LineasAntesDeSalir, zonaPaso)
+    -- 10.1.1 (C17 P-01): en ciudad o posada, también reparar y los hechizos por aprender (avisos que ya existen)
+    if okS and type(lineasS) == "table" and GL.LineasCiudadP01 then
+      local okC, ciudad = pcall(GL.LineasCiudadP01, zonaPaso)
+      if okC and type(ciudad) == "table" then for _, l in ipairs(ciudad) do lineasS[#lineasS + 1] = l end end
+    end
     if okS and type(lineasS) == "table" and #lineasS > 0 then
       local primera = tostring(lineasS[1][1] or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
       pcall(GL.LanzarAvisoFuera, GL.L"Antes de salir de " .. zonaPaso, primera .. (#lineasS > 1 and ("  (+" .. (#lineasS - 1) .. ")") or ""), false,
-        function() if GL.comandos and GL.comandos["preparar"] then GL.comandos["preparar"]("") end end)   -- 9.4.2: clic: la lista entera (9.7.6: sin pasar por /ga preparar, que ya no existe)
+        function()   -- 9.4.2: clic: la lista entera de la zona en la Guía
+          -- 10.1.1 (corrección A7-C01): antes llamaba a GL.comandos["preparar"], que desde la 9.7 es la preparación
+          -- de mazmorras de Herramientas97.lua, y el clic enseñaba esa lista en vez de «Antes de salir de» la zona.
+          ui.prepForzada = true
+          if GL.MostrarVentanaCompletaR10 then pcall(GL.MostrarVentanaCompletaR10) end
+          if GL.AbrirModo then GL.AbrirModo("guia") end
+        end)
     end
   end
   if zonaPaso and Preparacion and ui.prepForzada then
@@ -1791,16 +1925,17 @@ function GL.PintarMaterialesRutaBeta1(y, ancho)
   return y
 end
 
-local function RefrescarGuia()
+function RefrescarGuia()
   local db = GuiaAventureroDB
   local s, p = PasoActual()
   local ancho, alto = AnchoContenido(), AltoContenido()
 
-  ui.zona:SetText(s.titulo)
+  Y_CAJA = 82 + GL.CabeceraTramo(ui, ancho)
+  local tramo, numTramo = GL.TramoActual()
   local ritmo = GL.TextoRitmo and GL.TextoRitmo()   -- 6.9: XP por hora y tiempo para el siguiente nivel
-  ui.niveles:SetText(GRIS .. GL.L"Niveles " .. s.min .. "-" .. s.max .. GL.L"  ·  sección " .. db.seccion .. GL.L" de " .. NumSecciones() .. FIN .. (ritmo and ("  ·  " .. ritmo) or "") ..
+  ui.niveles:SetText(GRIS .. GL.L"Sección " .. numTramo .. GL.L" de " .. NumSecciones() .. FIN .. (ritmo and ("  ·  " .. ritmo) or "") ..
     ((GL.TextoDescansada and GL.TextoDescansada()) or ""))   -- 7.4
-  if GL.PintarChips then pcall(GL.PintarChips, ui, s, db, ritmo) end   -- 8.9.5: la misma información en etiquetas
+  if GL.PintarChips then pcall(GL.PintarChips, ui, tramo, db, ritmo, numTramo) end   -- 8.9.5: la misma información en etiquetas
   local hechos, total, hechosSec, totalSec = PasosHechos()
   ui.progreso:SetMinMaxValues(0, total)
   ui.progreso:SetValue(hechos)
@@ -1861,7 +1996,7 @@ local function RefrescarGuia()
   -- caja del paso
   local estado = EstadoPaso(p)
   -- 10.0.1 (C6): «Paso n/m» como la compacta; antes «Paso n de m · tipo» se cortaba con la ventana de 400 px
-  ui.pasoNum:SetText(AMARILLO .. GL.L"Paso " .. db.paso .. "/" .. #s.pasos .. FIN .. ((GL.EtiquetaPaso and db.iconosPaso ~= false) and ("   " .. GL.EtiquetaPaso(db.seccion, db.paso)) or ""))
+  ui.pasoNum:SetText(AMARILLO .. GL.TextoContador():gsub("^%l", string.upper) .. FIN .. ((GL.EtiquetaPaso and db.iconosPaso ~= false) and ("   " .. GL.EtiquetaPaso(db.seccion, db.paso)) or ""))
   if estado == "hecho" then
     ui.pasoEstado:SetText(VERDE .. GL.L"Hecho" .. FIN)
   elseif estado == "pendiente" then
@@ -1947,12 +2082,9 @@ local function RefrescarGuia()
   end
   for _, e in ipairs(pospuestos) do table.insert(grupos[1], e) end
   if GL.Vector and not (GL.ProteccionUrgenteR51 and GL.ProteccionUrgenteR51()) then
-    local cs, cp = db.seccion, db.paso
     local vistos = {}
-    for _ = 1, 10 do
-      cs, cp = PasoDespues(cs, cp)
-      if not cs then break end
-      local sig = GL.PasoDisponible(RUTA.secciones[cs].pasos[cp])
+    for _, proximo in ipairs(GL.ProximosPasos(4)) do
+      local sig = proximo.paso
       for _, d in ipairs(sig.wp or {}) do
         local clave = ClaveDestino(d)
         if not vistos[clave] and d.m and DestinoHecho(d) ~= true then
@@ -2116,12 +2248,12 @@ local function RefrescarGuia()
   if ui.despGuia then ui.despGuia:Ajustar(-y + altoInfo) end
 end
 
-local function RellenarTalento(fila, i, ancho, nivel, real)
+local function RellenarTalento(fila, i, ancho, nivel, real, adelanto)
   local t = RUTA.talentos[i]
   local estado = "futuro"
   if real then   -- 9.7.4: lo que tienes puesto en tu árbol, no solo tu nivel
     if real.hecho[i] or (real.omitido and real.omitido[i]) then estado = "pasado" elseif real.primero == i then estado = "actual" end
-  elseif nivel >= t.d and nivel <= t.h then estado = "actual" end
+  elseif adelanto and nivel + adelanto >= t.d and nivel + adelanto <= t.h then estado = "actual" end
   PonerIcono(fila.marco.icono, (real and real.icono and real.icono[i]) or t.icono)   -- 9.7.9.1: el icono de tu árbol
   fila.marco.icono:SetDesaturated(estado == "pasado")
   fila.marco.icono:SetAlpha(estado == "pasado" and 0.55 or 1)
@@ -2142,7 +2274,7 @@ local function RellenarTalento(fila, i, ancho, nivel, real)
   local limite983 = real and real.limite and real.limite[i]
   if omitido983 then fila.puntos:SetText(GRIS .. "0/" .. tostring(pb or "?") .. FIN)
   elseif limite983 then fila.puntos:SetText("|cff4dff4d" .. limite983 .. "/" .. tostring(pb or "?") .. FIN) end
-  fila.nivel:SetText(AZUL .. GL.L"Nv " .. Rango(t.d, t.h) .. FIN)
+  fila.nivel:SetText(AZUL .. GL.L"Nv " .. (adelanto and Rango(t.d - adelanto, t.h - adelanto) or "?") .. FIN)
   local color = BLANCO
   if estado == "actual" then color = VERDE elseif estado == "pasado" then color = GRIS end
   -- 9.4.2: solo el nombre en el idioma de la guía (el del otro idioma, entre paréntesis, sigue en los datos para buscarlo en el árbol)
@@ -2182,7 +2314,7 @@ local function RellenarTalento(fila, i, ancho, nivel, real)
   return h
 end
 
-local function RefrescarTalentos()
+function RefrescarTalentos()
   local nivel = UnitLevel("player") or 1
   local ancho, alto = AnchoContenido(), AltoContenido()
   local total = #RUTA.talentos
@@ -2191,15 +2323,13 @@ local function RefrescarTalentos()
 
   -- 9.7.7.1: si el juego deja leer tu árbol, los puntos que tienes de verdad en cada rama (antes, los del plan)
   local reales = GL.PuntosRealesPorRama and GL.PuntosRealesPorRama() or nil
-  local resumen
-  if nivel < 10 then
-    resumen = BLANCO .. GL.L"Los talentos empiezan al nivel 10." .. FIN
-  else
-    resumen = BLANCO .. GL.L"Nivel " .. nivel .. ": " .. math.min(nivel, 60) - 9 .. GL.L" de 51 puntos." .. FIN
-  end
+  local libres = GL.PuntosTalentoLibres()
+  local progreso = GL.ProgresoTalentos(nivel, libres, reales)
+  local resumen = BLANCO .. (progreso.texto or
+    (GL.L"Nivel " .. nivel .. ": " .. (progreso.puntos or "?") .. GL.L" de 51 puntos.")) .. FIN
   -- 9.4.2: los talentos ya salen solo en el idioma de la guía: fuera la frase de los paréntesis
   local intro = tostring(RUTA.talentosIntro or ""):gsub("%s*Nombres en español con el inglés entre paréntesis%.", "")
-  if nivel >= 10 and not reales then
+  if progreso.disponible and not reales then
     resumen = resumen .. "  " .. AMARILLO .. (GL.ingles and "Actual talents not verified; the plan is a guide only." or "Talentos reales sin verificar; el plan es orientativo.") .. FIN
   end
   resumen = resumen .. "  " .. GRIS .. intro .. FIN
@@ -2209,7 +2339,7 @@ local function RefrescarTalentos()
   local y = -(36 + Alto(ui.talResumen, resumen, 12, ancho) + 8)
   -- 9.6: con la Guía clara, tarjeta «Ahora» (Pestanas96.lua) y el plan entero en un desplegable
   local claraTal = GL.PestanasClaras and GL.PestanasClaras() and GL.PintarTalentoAhora
-  Mostrar(ui.ponerTal, not claraTal)
+  Mostrar(ui.ponerTal, not claraTal and progreso.disponible and libres ~= 0 and not (progreso.tope and not libres))
   -- 9.7.9.1 (captura de Quini): con «Poner talentos» oculto (Guía clara) las ramas ocupan todo el ancho; si aun así
   -- no cabe el nombre, la rama se reconoce por su icono y su color, enseña solo los puntos y el nombre va en la ayuda.
   Repartir(ui.ramas, ancho - ((not claraTal and ui.ponerTal) and (ANCHO_PONER_TAL + 6) or 0))
@@ -2234,7 +2364,7 @@ local function RefrescarTalentos()
     Ayuda(chip, "|cff" .. r.color .. r.nombre .. FIN, ayuda)
   end
   if claraTal then
-    local yy, abierto = GL.PintarTalentoAhora(ui.panelTal, -y, ancho, RefrescarTalentos)
+    local yy, abierto = GL.PintarTalentoAhora(ui.panelTal, -y, ancho, RefrescarTalentos, progreso)
     y = -yy
     if not abierto then
       for i = 1, #ui.filasTal do ui.filasTal[i]:Hide() end
@@ -2251,19 +2381,19 @@ local function RefrescarTalentos()
   local disponible = alto + y - 22 - 22
   local real = GL.EstadoTalentosReal and GL.EstadoTalentosReal() or nil
   finTal = LlenarLista(ui.filasTal, disponible, inicioTal, total, function(fila, i)
-    return RellenarTalento(fila, i, ancho, nivel, real)
+    return RellenarTalento(fila, i, ancho, nivel, real, progreso.adelanto)
   end)
-  ui.talPagina:SetText(GRIS .. GL.L"Talentos " .. Rango(inicioTal, finTal) .. GL.L" de " .. total .. GL.L" (rueda del ratón)" .. FIN)
+  ui.talPagina:SetText(GRIS .. GL.L"Talentos " .. Rango(inicioTal, finTal) .. GL.L" de " .. total .. FIN)
 end
 
 -- Cuantos tienes de un objeto en las bolsas para fabricar ahora.
-local function ContarObjeto(id)
+function ContarObjeto(id)
   if GL.BolsasProfesion975 then return GL.BolsasProfesion975(id) end
   return nil
 end
 
 -- Línea de materiales del tramo: cantidades estimadas, agrupadas por objeto; ? si no están confirmadas.
-local function MaterialesPaso(paso, nivel)
+function MaterialesPaso(paso, nivel)
   if not paso.mat or #paso.mat == 0 then return nil end
   local partes = {}
   local materiales, incompleto = GL.MaterialesTramo975(paso,nivel)
@@ -2279,6 +2409,9 @@ local function MaterialesPaso(paso, nivel)
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local Refrescar, ProgramarRefresco   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- 6.3: preparación antes de dejar una zona. Solo con datos de la guía o del juego: misiones del diario con algo
 -- que hacer aquí, hechizos que puedes aprender y el instructor de la ruta más cercano, materiales que faltan
 -- para el paso actual de tus profesiones y misiones de la guía que quedan en la zona.
@@ -2313,6 +2446,12 @@ Preparacion = function(zona, zonaSig, ancho)
     end
     table.insert(lineas, { #diario .. (#diario == 1 and GL.L" misión" or GL.L" misiones") .. GL.L" del diario por acabar aquí: " ..
       table.concat(partes, ", ") .. (#diario > 2 and (" y " .. (#diario - 2) .. GL.L" más") or ""), diario[1].wp })
+  end
+  -- 10.1.1 (C17 P-01): en ciudad o posada, reparar (el aviso «equipo» de Mejoras.lua), antes de lo demás para
+  -- que no quede fuera de las 8 líneas; los hechizos salen justo debajo, con su instructor
+  if GL.LineasCiudadP01 then
+    local okC, ciudad = pcall(GL.LineasCiudadP01, zona, true)
+    if okC and type(ciudad) == "table" then for _, l in ipairs(ciudad) do table.insert(lineas, { l[1] }) end end
   end
   -- hechizos que puedes aprender ya y el instructor de clase de la ruta en esta zona (el más cercano)
   local n = GL.HechizosParaAprender and GL.HechizosParaAprender() or 0
@@ -2361,6 +2500,7 @@ Preparacion = function(zona, zonaSig, ancho)
   end
   if resumen then table.insert(lineas, 1, { resumen }) end
 
+  GL._prep103 = { zona = zona, siguiente = zonaSig, lineas = lineas }   -- 10.2.4: lo pinta Guía › Más (VistaGuia103.lua)
   -- pintar
   local c = ui.prep
   local cosas = 0
@@ -2517,7 +2657,7 @@ local function RefrescarOficios()
   finOfi = LlenarLista(ui.filasOfi, disponible, inicioOfi, total, function(fila, i)
     return RellenarPasoOficio(fila, i, ancho, prof, nivel)
   end)
-  ui.ofiPagina:SetText((total > 0) and (GRIS .. GL.L"Pasos " .. Rango(inicioOfi, finOfi) .. GL.L" de " .. total .. GL.L" (rueda del ratón)" .. FIN) or "")   -- 9.6: sin «Pasos 1-0 de 0»
+  ui.ofiPagina:SetText((total > 0) and (GRIS .. GL.L"Pasos " .. Rango(inicioOfi, finOfi) .. GL.L" de " .. total .. FIN) or "")   -- 9.6: sin «Pasos 1-0 de 0»
 end
 
 -- R10: los paneles se crean una vez, al abrirlos o tras inicializar los módulos.
@@ -2574,10 +2714,24 @@ function GL.PrepararModoR10(modo)
   return false
 end
 
-local function Refrescar()
+function Refrescar()
   if not frame or GL._iniciandoPanelesR10 or GL._creandoPanelR10 or GL._refrescandoR10 then return end
   local db = GuiaAventureroDB
-  if GL.RepintarLeveo and not GL._lecturasLeveo and GL.MisionesManualesLeveo() then
+  -- 10.1.1 (C15-H01): una sección o un paso que no existen en la ruta (escritos durante la sesión con /run u otro
+  -- addon) dejaban la ventana sin paso hasta recargar. Se reparan como al cargar (RepararIndicesRutaR35) y se anota
+  -- en las incidencias. Coste: tres consultas a tablas por repintado.
+  if RUTA and type(db) == "table" and type(RUTA.secciones) == "table" then
+    local sec = RUTA.secciones[db.seccion]
+    if type(sec) ~= "table" or type(sec.pasos) ~= "table" or type(sec.pasos[db.paso]) ~= "table" then
+      local ok, err = pcall(GL.RepararIndicesRutaR35, db)
+      GL.Fallo(GL.ingles and "saved data" or "guardados", ok and (GL.ingles and "missing section or step during the session: repaired as on load"
+        or "sección o paso inexistente durante la sesión: reparado como al cargar") or err)
+    end
+  end
+  -- 10.1.1 (C14): las lecturas del diario por repintado (R58) valen también a nivel 60 y en rutas propias: un
+  -- repintado de la guía consultaba unas 560 veces el índice del diario y 230 el historial de las mismas misiones.
+  -- GL.SinLecturasC14 = true vuelve a limitarlo a la ruta oficial de leveo, como en 10.1.0.
+  if GL.RepintarLeveo and not GL._lecturasLeveo and (not GL.SinLecturasC14 or GL.MisionesManualesLeveo()) then
     return GL.RepintarLeveo(Refrescar)
   end
   -- R5: omitir únicamente huecos filtrados aunque el avance de misiones esté desactivado.
@@ -2607,7 +2761,7 @@ local function Refrescar()
     local objetivo, actualizar = GL.PanelModoR10(modo)
     if not objetivo then return false, GL.L"no se ha podido crear el panel." end
     local function Ocultar(p)
-      if p and p ~= objetivo and p:IsShown() then p:Hide() end
+      if p and p ~= objetivo and not p.incrustado103 and p:IsShown() then p:Hide() end
     end
     for _, p in pairs({ui.panelGuia, ui.panelTal, ui.panelOfi}) do Ocultar(p) end
     for _, extra in pairs(GL.modos) do if type(extra) == "table" then Ocultar(extra.panel) end end
@@ -2637,6 +2791,7 @@ local function Refrescar()
     end
   end
   if ui.botonOpciones then ui.botonOpciones:SetActivo(grupo == "opciones") end
+  if GL.PintarSeccion103 then pcall(GL.PintarSeccion103, db.modo, grupo) end   -- 10.2.4 (C6)
   for i = 1, #GL.trasRefrescar do
     local ok, err = pcall(GL.trasRefrescar[i])
     if not ok and GL.Fallo(GL.L"tras refrescar", err) then Mensaje(GL.L"error: " .. tostring(err)) end
@@ -2668,21 +2823,27 @@ function GL.NuevoTemporizadorR14()
   end }
 end
 GL._refrescoR14 = GL.NuevoTemporizadorR14()
-local function ProgramarRefresco()
+function ProgramarRefresco()
   GL._refrescoR14.programar(0.05, Refrescar)
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local Siguiente, Anterior, CambiarSeccion, PaginaTal, PaginaOfi, RuedaTal, RuedaOfi, TalentosDeMiNivel, ProfesionDeMiNivel, AbrirModo, Sincronizar, ProgramarSync, IrAMiNivel, PrimerPendiente, AlternarAuto   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Navegacion
 ------------------------------------------------------------------------
 -- rc2 (Q16): deshacer un avance manual. Siguiente apunta dónde estabas; si lo siguiente que pulsas es Atrás y la
 -- guía sigue en el paso al que te llevó, vuelves exactamente a ese sitio (sección, paso y destino). Solo mueve la
 -- posición: no toca misiones, entregas, pasos marcados ni datos del servidor. Se guarda solo en memoria.
-function GL.DeshacerAvanceRC2() return GL._deshacerR16 end   -- pruebas (en GL: el archivo está al límite de 200 locales y hay pruebas que extraen estas funciones)
-local function Siguiente()
+function GL.DeshacerAvanceRC2() return GL._deshacerR16 end   -- pruebas (en GL: hay pruebas que extraen estas funciones; 10.1.1 C10: el bloque principal ya no está al límite de 200 locales)
+function Siguiente()
   local db = GuiaAventureroDB
-  local origen = { ruta = RUTA, seccion = db.seccion, paso = db.paso, destino = db.destino, destinoR36 = db.destinoR36 }
-  local s, p = GL.BuscarPasoAplicableR5(RUTA, db.seccion, db.paso, 1, false)
+  local origen = { ruta = RUTA, seccion = db.seccion, paso = db.paso, destino = db.destino, destinoR36 = db.destinoR36,
+    itinerario = GL.FotoItinerario and GL.FotoItinerario() }
+  local s, p, cadena
+  if GL.ItinerarioActivo and GL.ItinerarioActivo() then s, p, cadena = GL.SaltarItinerario()
+  else s, p = GL.BuscarPasoAplicableR5(RUTA, db.seccion, db.paso, 1, false) end
   if s then db.seccion, db.paso = s, p
   else Mensaje(GL.L"Has llegado al final de la guía. ¡Enhorabuena!") end
   db.destino = 1
@@ -2695,7 +2856,11 @@ local function Siguiente()
     origen.llegada = { db.seccion, db.paso }
     origen.t = GetTime and GetTime() or 0
     GL._deshacerR16 = origen
-    if not GL._avisoDeshacerR16 and GL.QoL then
+    local dependen = cadena and GL.DependientesItinerario(cadena) or 0
+    if dependen > 0 and GL.QoL then
+      GL.QoL.Aviso(GL.ingles and (dependen .. (dependen == 1 and " step depends" or " steps depend") .. " on the one you skipped. «< Back» returns to it; otherwise the guide offers it again before you leave the zone.") or
+        (dependen .. (dependen == 1 and " paso depende" or " pasos dependen") .. " del que has saltado. «< Atrás» te devuelve a él; si no, la guía te lo ofrece otra vez antes de salir de la zona."), "deshacer")
+    elseif not GL._avisoDeshacerR16 and GL.QoL then
       GL._avisoDeshacerR16 = true
       GL.QoL.Aviso(GL.L"Has pasado de paso a mano. «< Atrás» te devuelve justo donde estabas.", "deshacer")
     end
@@ -2703,7 +2868,7 @@ local function Siguiente()
   if GL.ProgramarSync then GL.ProgramarSync() end
 end
 
-local function Anterior()
+function Anterior()
   local db = GuiaAventureroDB
   local u = GL._deshacerR16
   GL._deshacerR16 = nil
@@ -2715,6 +2880,7 @@ local function Anterior()
     local s, p = u.llegada[1], u.llegada[2]
     local n, despues = 0, GL.PasoDespues
     while not (s == db.seccion and p == db.paso) do
+      if u.itinerario then valido = false; break end   -- con itinerario, los avances solos ya mueven «llegada» (Itinerario.lua)
       n = n + 1
       if n > 500 or not s or not despues or not PuedeSaltar(s, p) then valido = false; break end
       s, p = despues(s, p)
@@ -2724,12 +2890,15 @@ local function Anterior()
     db.seccion, db.paso = u.seccion, u.paso
     db.destino = u.destino or 1
     db.destinoR36 = u.destinoR36
+    if u.itinerario then GL.RestaurarItinerario(u.itinerario) end
     GL.BloqueoPasoR09(PuedeSaltar(db.seccion, db.paso) and (db.seccion .. ":" .. db.paso) or false)
     Refrescar()
     if GL.QoL then GL.QoL.Aviso(GL.L"Avance deshecho: vuelves al paso en el que estabas.", "deshacer") end
     return
   end
-  local s, p = GL.BuscarPasoAplicableR5(RUTA, db.seccion, db.paso, -1, false)
+  local s, p
+  if GL.ItinerarioActivo and GL.ItinerarioActivo() then s, p = GL.RetrocederItinerario()
+  else s, p = GL.BuscarPasoAplicableR5(RUTA, db.seccion, db.paso, -1, false) end
   if s then db.seccion, db.paso = s, p end
   db.destino = 1
   db.destinoR36=nil
@@ -2738,13 +2907,16 @@ local function Anterior()
   -- A12-08: el aviso contextual se conserva en Asistente97, sin inundar el chat.
 end
 
-local function CambiarSeccion(delta)
+function CambiarSeccion(delta)
   local db = GuiaAventureroDB
   GL._deshacerR16 = nil
-  local nueva = db.seccion + delta
+  local nueva = select(2, GL.TramoActual()) + delta
+  -- Un cambio pedido por el jugador lleva a esa sección, no a recuperar una misión de otra anterior.
+  local paso
+  if GL.EntradaSeccion then nueva, paso = GL.EntradaSeccion(nueva, delta) end
   if nueva >= 1 and nueva <= NumSecciones() then
     db.seccion = nueva
-    db.paso = 1
+    db.paso = paso or 1
     db.destino = 1
     db.destinoR36=nil
   end
@@ -2753,7 +2925,7 @@ local function CambiarSeccion(delta)
 end
 
 -- Paginas de Talentos y Profesiones
-local function PaginaTal(delta)
+function PaginaTal(delta)
   if delta > 0 then
     if finTal < #RUTA.talentos then
       table.insert(pilaTal, inicioTal)
@@ -2767,7 +2939,7 @@ local function PaginaTal(delta)
   Refrescar()
 end
 
-local function PaginaOfi(delta)
+function PaginaOfi(delta)
   local prof = RUTA.profesiones[GuiaAventureroDB.profesion] or RUTA.profesiones[1]
   if delta > 0 then
     if finOfi < #prof.pasos then
@@ -2783,14 +2955,14 @@ local function PaginaOfi(delta)
 end
 
 -- 9.4.2: rueda del ratón, de una fila en una (como en el resto de pestañas)
-local function RuedaTal(delta)
+function RuedaTal(delta)
   if delta < 0 and finTal >= #RUTA.talentos then return end
   pilaTal = {}
   inicioTal = math.max(1, inicioTal - delta)
   Refrescar()
 end
 
-local function RuedaOfi(delta)
+function RuedaOfi(delta)
   local prof = RUTA.profesiones[GuiaAventureroDB.profesion] or RUTA.profesiones[1]
   if delta < 0 and finOfi >= #prof.pasos then return end
   pilaOfi = {}
@@ -2799,17 +2971,18 @@ local function RuedaOfi(delta)
 end
 
 -- Al abrir Talentos o Profesiones, la lista empieza en lo que toca a tu nivel.
-local function TalentosDeMiNivel()
+function TalentosDeMiNivel()
   local nivel = GL.NivelJugadorR14()
   if not nivel then return end
   inicioTal, pilaTal = 1, {}
+  nivel = nivel + 10 - GL.NivelPrimerTalento(nivel)
   for i = 1, #RUTA.talentos do
     if RUTA.talentos[i].h >= nivel then inicioTal = i; return end
   end
   inicioTal = #RUTA.talentos
 end
 
-local function ProfesionDeMiNivel()
+function ProfesionDeMiNivel()
   local prof = RUTA.profesiones[GuiaAventureroDB.profesion] or RUTA.profesiones[1]
   local nivel = NivelProfesion(prof)
   inicioOfi, pilaOfi = 1, {}
@@ -2828,15 +3001,18 @@ local function RecortarPaneles()
   end
 end
 
-local function AbrirModo(modo)
+function AbrirModo(modo)
   local db = GuiaAventureroDB
   if type(db) ~= "table" or type(modo) ~= "string" or GL._iniciandoPanelesR10 or GL._creandoPanelR10 or GL._refrescandoR10 then return false end
+  -- 10.2.4: los accesos que solo dicen «equipo» abren Equipo JcE, que es donde se comparan las mejoras de la guía
+  if modo == "equipo" then modo = "equipojce" end
   if modo == "personaje" then
     local sub = db.subPersonaje
     modo = type(sub) == "string" and GRUPOS[sub] == "personaje" and sub ~= "estadisticas" and sub or "talentos"
   end
   local estadisticas = modo == "estadisticas"
   if estadisticas then modo = "cuenta" end
+  local foto = GL.Foto103 and GL.Foto103()   -- 10.2.4: para el botón Atrás
   if not GL.PrepararModoR10(modo) then return false end
   RecortarPaneles() -- también el panel recién creado
   if estadisticas then db.vistaCuenta, db.hoyModo = "hoy", "nivel" end
@@ -2853,11 +3029,12 @@ local function AbrirModo(modo)
       (not GL.PanelModoR10(db.modoGuia) and not (GL.perezosos and type(GL.perezosos[db.modoGuia]) == "function")) then
     db.modoGuia = "guia"
   end
+  if foto then GL.Recordar103(foto) end
   return true
 end
 
 -- Avanza solo mientras las misiones del paso ya esten hechas, y lleva la flecha al primer destino que falte.
-local function Sincronizar()
+function Sincronizar()
   local db = GuiaAventureroDB
   if not RUTA or not frame then return end
   local vivo = GL.PersonajeVivoR14()
@@ -2865,13 +3042,16 @@ local function Sincronizar()
   if vivo and db.auto ~= false and not (bloqueo and bloqueo == db.seccion .. ":" .. db.paso) then
     local saltados, aplazados = 0, 0
     while saltados < 500 and PuedeSaltar(db.seccion, db.paso) do
-      local s, p = PasoDespues(db.seccion, db.paso)
-      if not s then break end
       local _, previo = PasoActual(true)
+      local s, p
+      if GL.ItinerarioActivo and GL.ItinerarioActivo() then s, p = GL.AvanzarItinerario()
+      else s, p = PasoDespues(db.seccion, db.paso) end
+      if not s then break end
       if previo.aplazado then aplazados = aplazados + 1 end
       db.seccion, db.paso, db.destino = s, p, 1
       saltados = saltados + 1
     end
+    if GL.DesvioItinerario then GL.DesvioItinerario() end
     local _, paso = PasoActual(true)
     if GL.ReconciliarDestinoR36 then GL.ReconciliarDestinoR36(db,RUTA,paso) end
     if paso and paso.wp and not paso.wp[db.destino] and (#paso.wp>0 or not db.destinoR36) then db.destino = 1 end
@@ -2909,7 +3089,7 @@ local function Sincronizar()
     if saltados == 1 then
       Mensaje(GL.L"paso hecho: pasas al siguiente.")
     elseif saltados > 1 then
-      Mensaje(saltados .. GL.L" pasos ya hechos: sigues en " .. RUTA.secciones[db.seccion].titulo .. GL.L", paso " .. db.paso .. ".")
+      Mensaje(saltados .. GL.L" pasos ya hechos: sigues en " .. GL.TituloTramo(RUTA.secciones[db.seccion]) .. GL.L", paso " .. db.paso .. ".")
     end
   end
   Refrescar()
@@ -2927,7 +3107,7 @@ function GL.ProgramarRefrescoDatosR32()
     if not GL._syncR14.pendiente() and not GL._refrescoR14.pendiente() then Refrescar() end
   end)
 end
-local function ProgramarSync()
+function ProgramarSync()
   GL._syncR14.programar(0.5, function()
     local ok, err = pcall(Sincronizar)
     if not ok then
@@ -2939,8 +3119,9 @@ local function ProgramarSync()
 end
 
 -- 9.8.2 (Quini): «Mi nivel» te lleva al siguiente paso pendiente de la sección de tu nivel, no a su paso 1.
-local IrAMiNivel
-local function PrimerPendiente(seccion, desde)
+-- (declarada antes del do) local IrAMiNivel
+function PrimerPendiente(seccion, desde)
+  if GL.ItinerarioActivo and GL.ItinerarioActivo() then return GL.PendienteItinerario(seccion, desde) or nil end
   local pasos = RUTA.secciones[seccion] and RUTA.secciones[seccion].pasos or {}
   for i = math.max(1, desde or 1), #pasos do
     local ok, saltar = pcall(PuedeSaltar, seccion, i)
@@ -2992,8 +3173,13 @@ IrAMiNivel = function()
   local nivel=GL.NivelJugadorR14()
   local seccion=SeccionPorNivel(nivel)
   if not seccion then return end
+  -- Desde una opcional se cuenta a partir del paso de la ruta al que se vuelve, no de su puesto en la lista.
+  local enSeccion,enPaso=db.seccion,GL.EnteroGuardado(db.paso)
+  local crudo=GL.ItinerarioActivo and GL.ItinerarioActivo() and enPaso and RUTA.secciones[enSeccion] and RUTA.secciones[enSeccion].pasos[enPaso]
+  if crudo and crudo.extra then enSeccion,enPaso=GL.BaseDespues(enSeccion,enPaso) end
+  if GL.OlvidarOmitidosItinerario then GL.OlvidarOmitidosItinerario() end
   local pasos=RUTA.secciones[seccion].pasos
-  local desde=(db.seccion==seccion and GL.EnteroGuardado(db.paso)) or 1
+  local desde=(enSeccion==seccion and enPaso) or 1
   if desde<1 or desde>#pasos then desde=1 end
   local vista=GL.PasoDisponibleNavegacionR29 or GL.PasoDisponible
   local paso=PrimerPendiente(seccion,desde)
@@ -3028,13 +3214,18 @@ IrAMiNivel = function()
   db.destino=elegido or DestinoPendienteR35(vista(RUTA.secciones[seccion].pasos[paso]))
   db.destinoR36=nil
   db.modo="guia"
+  -- Una cadena empezada en secciones anteriores: primero la misión que la desbloquea, si se coge en esta zona.
+  if not elegido and GL.PreviaItinerario then
+    local previa,espera=GL.PreviaItinerario(seccion)
+    if previa then GL.IrAPreviaItinerario(previa,espera);todoHecho=false end
+  end
   GL.BloqueoPasoR09(false)
   if todoHecho then Refrescar() else Sincronizar() end
 end
 
 end -- R35: ámbito privado de los auxiliares de Mi nivel
 
-local function AlternarAuto()
+function AlternarAuto()
   local db = GuiaAventureroDB
   if db.auto == false then
     db.auto = true
@@ -3048,6 +3239,9 @@ local function AlternarAuto()
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local PosicionJugador, Vector, CrearFlecha, AlternarFlecha   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Flecha
 ------------------------------------------------------------------------
 local function OrientacionJugador()
@@ -3069,7 +3263,7 @@ function GL.CoordenadasDestinoR10(d)
   return m ~= nil and m > 0 and m % 1 == 0 and x ~= nil and y ~= nil and x >= 0 and x <= 100 and y >= 0 and y <= 100
 end
 
-local function PosicionJugador()
+function PosicionJugador()
   if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
   local ok, mapa, x, y = pcall(function()
     local m = GL.MapaUnidadR14()
@@ -3128,7 +3322,7 @@ end
 -- 10.0.1 (C4): la posición en el mundo de un destino no cambia: se calcula una vez (solo si sale bien) y se reutiliza
 -- mientras sus coordenadas sigan siendo las mismas. La del jugador se reutiliza dentro del mismo fotograma
 -- (mismo GetTime), cuando la flecha, el minimapa y la compacta piden varios destinos seguidos. Mismo resultado.
-local Vector
+-- (declarada antes del do) local Vector
 do   -- 10.0.1: en un bloque, para no pasar del límite de 200 variables locales del archivo
   -- Como mucho 64 destinos (los del paso y los cercanos): si una pestaña recorre toda la ruta, se vacía y no crece.
   local mundoDestino, enCache = setmetatable({}, { __mode = "k" }), 0
@@ -3257,10 +3451,19 @@ do
     return (GL.ingles and en or es)[math.floor(angulo / (math.pi / 4) + 0.5) % 8 + 1]
   end
 end
+-- 10.2.4: sin destino, la flecha no estorba: se vuelve transparente y deja pasar el ratón. No se usa Hide porque así
+-- su reloj sigue y vuelve sola en cuanto el paso tiene adónde ir.
+function GL.OcultarFlecha103(si)
+  if (flecha.sinDestino103 or false) == si then return end
+  flecha.sinDestino103 = si
+  flecha:SetAlpha(si and 0 or 1)
+  flecha:EnableMouse(not si)
+end
 local function ActualizarFlecha()
   flecha.estado = nil   -- 8.8: lo que necesita Graficos.lua (anillo y estilos de flecha)
   flecha.dist:SetText("")
   if flecha.rumbo then flecha.rumbo:Hide() end
+  GL.OcultarFlecha103(false)
   BordeFlecha(COLOR.flechaBorde)
   local cadaver, d = false, nil
   if not GL.PersonajeVivoR14() then
@@ -3275,6 +3478,7 @@ local function ActualizarFlecha()
   if not GL.CoordenadasDestinoR10(d) then
     flecha.tex:Hide()
     flecha.texto:SetText(GRIS .. GL.L"Sin destino en este paso" .. FIN)
+    GL.OcultarFlecha103(not cadaver)
     return
   end
   local nombre = Seguro(d.n)
@@ -3376,7 +3580,7 @@ local function FlechaAlPixel()
 end
 GL.FlechaAlPixel = function() if flecha then flecha.alPixel = false end end
 
-local function CrearFlecha()
+function CrearFlecha()
   flecha = CreateFrame("Frame", "GuiaAventureroFlecha", UIParent, PLANTILLA)
   flecha:SetWidth(190)
   flecha:SetHeight(134)
@@ -3441,7 +3645,7 @@ local function CrearFlecha()
       local okP, hecho = pcall(FlechaAlPixel); flecha.alPixel = okP and hecho
       if not okP then GL.Fallo("FlechaAlPixel", hecho) end
     end
-    local ok, err = pcall(ActualizarFlecha)
+    local ok, err = GL.EnRelojA04(ActualizarFlecha)   -- 10.1.1 A-04: caché del paso en este fotograma
     if not ok then GL.Fallo("ActualizarFlecha", err) end
     if GL.TrasFlecha then
       local okT, errT = pcall(GL.TrasFlecha, flecha)
@@ -3458,7 +3662,7 @@ local function CrearFlecha()
   if db.flecha == false then flecha:Hide() end
 end
 
-local function AlternarFlecha()
+function AlternarFlecha()
   if flecha:IsShown() then
     flecha:Hide(); GuiaAventureroDB.flecha = false
   else
@@ -3468,6 +3672,9 @@ local function AlternarFlecha()
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local CrearVentana   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Ventana principal
 ------------------------------------------------------------------------
 local function NuevoPanel()
@@ -3492,7 +3699,7 @@ local function CrearPanelGuia()
   UnaLinea(ui.niveles)
   -- 9.1: < y > abren la vista previa de la sección (no mueven tu progreso); con Mayús cambian de sección como antes
   local function VerSeccion(delta)
-    if GL.VistaPrevia and not (IsShiftKeyDown and IsShiftKeyDown()) then GL.VistaPrevia(GuiaAventureroDB.seccion + delta) else CambiarSeccion(delta) end
+    if GL.VistaPrevia and not (IsShiftKeyDown and IsShiftKeyDown()) then GL.VistaPrevia(select(2, GL.TramoActual()) + delta) else CambiarSeccion(delta) end
   end
   local secSig = CrearBoton(p, ">", function() VerSeccion(1) end)
   secSig:SetWidth(26)
@@ -3702,6 +3909,7 @@ local function CrearPanelGuia()
     ui.prepForzada = nil
     Refrescar()
   end, nil, 18)
+  GL.CerrarPreparacion103 = function() prep.entendido:Click() end
   prep.entendido:SetWidth(80)
   prep.entendido:SetPoint("BOTTOMRIGHT", prep, "BOTTOMRIGHT", -8, 6)
   Ayuda(prep.entendido, GL.L"Entendido", GL.L"Cierra este aviso hasta que vayas a dejar otra zona.")
@@ -4001,17 +4209,19 @@ function GL.RepartirLateral()
   local Y0, SEP = 40, 8
   local abajo = 6 + 2 * GL.LAT_PASO + GL.LAT_ALTO + 10   -- encima de Buscar, que va sobre tamaño y opciones
   local paso = (alto - abajo - Y0 - SEP - GL.LAT_ALTO) / (n - 1)
-  paso = math.floor(math.max(GL.LAT_PASO, math.min(GL.LAT_PASO_MAX, paso)))
+  -- 10.2.4: con dos botones más, en la ventana más baja se juntan un poco y se encogen lo justo para no pisarse
+  paso = math.floor(math.max(GL.LAT_PASO_MIN, math.min(GL.LAT_PASO_MAX, paso)))
+  local altoB = math.min(GL.LAT_ALTO, paso - 1)
   -- con los botones separados, el primero también se aparta un poco del retrato de arriba
   local y = -Y0 - (paso >= 34 and 4 or 0)
   for i = 1, n do
     local b = botones[i]
-    b:ClearAllPoints(); b:SetPoint("TOPLEFT", f, "TOPLEFT", GL.LAT_X, y)
+    b:ClearAllPoints(); b:SetPoint("TOPLEFT", f, "TOPLEFT", GL.LAT_X, y); b:SetHeight(altoB)
     if i == nModos then
-      local hueco = paso + SEP - GL.LAT_ALTO
+      local hueco = paso + SEP - altoB
       if ui.separadorLateral then
         ui.separadorLateral:ClearAllPoints()
-        ui.separadorLateral:SetPoint("TOPLEFT", f, "TOPLEFT", (GL.RAIL - 24) / 2, y - GL.LAT_ALTO - math.floor(hueco / 2))
+        ui.separadorLateral:SetPoint("TOPLEFT", f, "TOPLEFT", (GL.RAIL - 24) / 2, y - altoB - math.floor(hueco / 2))
       end
       y = y - paso - SEP
     else
@@ -4031,8 +4241,8 @@ local function Disponer()
   Repartir(ui.info, ancho)
   Repartir(ui.ramas, ancho - (ui.ponerTal and (ANCHO_PONER_TAL + 6) or 0))
   -- 9.5: cada fila (principales y secundarias) se reparte el ancho que queda tras su título
-  Repartir(ui.ofiPri or ui.oficios, ancho - GL.OFI.titulo)
-  Repartir(ui.ofiSec or {}, ancho - GL.OFI.titulo)
+  Repartir(ui.ofiPri or ui.oficios, ancho - GL.OFI.titulo, true)   -- 10.1.1 (C16 U-01)
+  Repartir(ui.ofiSec or {}, ancho - GL.OFI.titulo, true)
   -- 9.7.9.1 (Quini: «falta el icono de las profesiones secundarias»): el icono sale siempre que quepa él con algo de
   -- texto; antes se quitaba por debajo de 100 y en la fila de tres secundarias nunca salía. El nombre largo se corta
   -- y entero va en la ayuda del botón.
@@ -4113,7 +4323,7 @@ function GL.EscalaVisibleR10(f, preferida)
   return escala
 end
 
-local function CrearVentana()
+function CrearVentana()
   local db = GuiaAventureroDB
   frame = CreateFrame("Frame", "GuiaAventureroFrame", UIParent, PLANTILLA)
   -- 10.0.1: una sola vez, el tamaño guardado se reduce en la misma proporción que el de serie
@@ -4196,6 +4406,10 @@ local function CrearVentana()
   titulo:SetText(BLANCO .. GL.L"Guía del " .. FIN .. AMARILLO .. GL.L"Aventurero" .. FIN)
   titulo:Hide()
   ui.titulo = titulo
+  -- 10.2.4 (C6): en la cabecera vacía, el nombre de la sección
+  ui.seccion = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  ui.seccion:SetJustifyH("LEFT")
+  UnaLinea(ui.seccion)
 
   local cerrar = CrearBoton(frame, "×", function()
     -- 9.7.9.8: abierta desde la compacta, cerrar vuelve a la compacta
@@ -4214,6 +4428,7 @@ local function CrearVentana()
 
   ui.botonFlecha = CrearBoton(frame, "", AlternarFlecha, nil, 22)
   ui.botonFlecha:SetWidth(22)
+  ui.botonFlecha.marcaTema = true
   ui.botonFlecha:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -34, -8)
   local dibujo = ui.botonFlecha:CreateTexture(nil, "ARTWORK")
   dibujo:SetTexture(RUTA_FLECHA)
@@ -4273,9 +4488,11 @@ local function CrearVentana()
   local claseJ = UnitClass and select(2, UnitClass("player"))
   local ICONO_CLASE = type(claseJ) == "string" and ("Interface\\Icons\\ClassIcon_" .. claseJ:sub(1, 1) .. claseJ:sub(2):lower()) or nil
   local ICONO_HECHIZOS = "Interface\\Icons\\INV_Misc_Book_09"
+  local equipo = GL.CrearLateralEquipo103()
   local modos = {
     { "guia", GL.L"Guía", ICONO_LUGAR, GL.L"El paso actual de tu ruta y lo que viene." },
-    { "personaje", GL.L"Personaje", ICONO_CLASE or (primeraRama and primeraRama.icono) or "Interface\\Icons\\INV_Misc_Head_Gnome_01", GL.L"Talentos, hechizos, equipo y estadísticas." },
+    { "personaje", GL.L"Personaje", ICONO_CLASE or (primeraRama and primeraRama.icono) or "Interface\\Icons\\INV_Misc_Head_Gnome_01", GL.ingles and "Talents, spells and class." or "Talentos, hechizos y clase." },
+    equipo[1], equipo[2],
     { "oficios", GL.L"Profesiones", RUTA.profesiones[1] and RUTA.profesiones[1].icono, GL.L"Lo que toca fabricar ahora y los materiales." },
     { "exploracion", GL.L"Exploración", "Interface\\Icons\\INV_Misc_Spyglass_03", GL.L"Cerca de ti, misiones de la zona y tu viaje." },   -- el panel lo hace Exploracion.lua
   }
@@ -4301,7 +4518,7 @@ local function CrearVentana()
 
   -- subpestañas: selector segmentado (un fondo oscuro y la opción elegida más clara)
   local subs = {
-    personaje = { { "talentos", GL.L"Talentos" }, { "hechizos", GL.L"Hechizos" }, { "equipo", GL.L"Equipo" }, { "clase", GL.L"Clase" } },   -- 9.4: Clase; 9.0: Estadísticas pasa a Cuenta › Hoy › Por nivel
+    personaje = { { "talentos", GL.L"Talentos" }, { "hechizos", GL.L"Hechizos" }, { "clase", GL.L"Clase" } },   -- 9.4: Clase; 9.0: Estadísticas pasa a Cuenta › Hoy › Por nivel
     opciones = { { "opciones", GL.L"Ajustes" }, { "automatismos", GL.L"Automatismos" }, { "novedades", GL.L"Novedades" } },
   }
   ui.fondosSub = {}
@@ -4368,7 +4585,7 @@ local function CrearVentana()
   autor:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -22, 3)   -- 10.0.1: 5 -> 3   -- 9.4.2: más abajo, para no pisar los pies de las listas
   autor:SetJustifyH("RIGHT")
   autor:SetText(GRIS .. AUTOR .. FIN)
-  autor:SetAlpha(0.6)
+  autor:SetAlpha(0.6)   -- 10.2.4: la prueba 03 lo había quitado; Quini lo quiere siempre abajo
   ui.autor = autor
 
   local agarre = CreateFrame("Button", nil, frame)
@@ -4446,6 +4663,9 @@ local function CrearVentana()
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local ESQUEMA, RevisarRuta   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Eventos
 ------------------------------------------------------------------------
 ------------------------------------------------------------------------
@@ -4453,7 +4673,7 @@ end
 -- no se mezclan con las de otros. db.esquema dice qué migraciones tiene ya; cada una se hace una sola vez,
 -- en orden, y nunca borra datos que no conoce (atascos, posiciones, notas...).
 ------------------------------------------------------------------------
-local ESQUEMA = 2
+ESQUEMA = 2
 GL.ESQUEMA_GUARDADOS = ESQUEMA
 -- Incrementar al cambiar el orden/identidad de pasos (p.ej. las dos rutas generales).
 -- No depende de la versión comercial; el respaldo captura los datos antes de migrar.
@@ -4463,7 +4683,7 @@ local MIGRACIONES = {
   function(db, legado)
     if db.automatismos602 == true then return end
     for _, k in ipairs(AUTOMATISMOS) do
-      if db[k] == nil then db[k] = legado and k ~= "autoVender" end
+      if db[k] == nil then db[k] = legado and k ~= "autoVender" and k ~= "autoReparar" end
     end
   end,
   -- 2 (6.9): vender lo gris requiere activación expresa.
@@ -4476,8 +4696,7 @@ local function Migrar(db)
   local original = db.esquema
   local desde = tonumber(original)
   local valido = desde and desde == desde and desde >= 0 and desde < math.huge and desde % 1 == 0
-  GL.GuardadosEsquemaPosterior = valido and desde > ESQUEMA or false
-  if GL.GuardadosEsquemaPosterior then return true end -- no rebajar el esquema ni marcarlo como migrado
+  if GL.GuardadosEsquemaPosterior or GL.EsquemaFuturo(db) then return false end
   if not valido then desde = 0 end
   local marca = db.automatismos602
   local marcaValida = marca == nil or type(marca) == "boolean"
@@ -4516,7 +4735,7 @@ end
 
 -- Revisa los datos de la ruta cargada: destinos sin mapa o sin coordenadas, mapas que el juego no conoce y
 -- pasos sin forma de darse por hechos. Lo usa /ga depurar.
-local function RevisarRuta()
+function RevisarRuta()
   local r = { pasos = 0, destinos = 0, sinCoord = {}, mapasRaros = {}, sinFin = {} }
   if not RUTA or not RUTA.secciones then return r end
   local mapasVistos = {}
@@ -4629,7 +4848,7 @@ function GL.PrepararGuardadosR09(db)
   for _, k in ipairs({ "modo", "modoGuia", "subPersonaje", "pestana", "ruta", "rutaElegida" }) do
     if db[k] ~= nil and (type(db[k]) ~= "string" or db[k] == "") then reparar(k, nil) end
   end
-  for _, k in ipairs({ "autoReparar", "autoSeguimiento", "modoPesca", "rangosBarras", "rangosAuto" }) do
+  for _, k in ipairs({ "autoSeguimiento", "modoPesca", "rangosBarras", "rangosAuto" }) do
     if db[k] ~= nil and type(db[k]) ~= "boolean" then reparar(k, false) end
   end
   for _, k in ipairs({ "oculto", "ocultoCompacto", "ocultoFranja", "compacto", "franja", "bloqueada", "flecha", "alphaRaton", "minimapa", "discretoCombate" }) do
@@ -4750,7 +4969,7 @@ local function Iniciar()
   end
   GuiaAventureroDB = GL.PrepararGuardadosR09(GuiaAventureroDB)
   local db = GuiaAventureroDB
-  if not Migrar(db) then return end
+  if not Migrar(db) then GL.MarcarInicioR12("fallo"); return end
   if GL.ResolverTraspasoPendienteR6 and not GL.GuardadosEsquemaPosterior then GL.ResolverTraspasoPendienteR6() end
   GL.MarcarInicioR12("guardados")
   GL.temaActivo = AplicarTema(db.tema).id
@@ -4761,6 +4980,15 @@ local function Iniciar()
     return
   end
   if not CargarRuta(RUTA) then RUTA = nil; GL.MarcarInicioR12("fallo"); return end
+  -- 10.1.1 C05: si al cargar se descartó un identificador de ruta que no era texto
+  -- (número, tabla...), es un daño del archivo y no otra ruta: se conserva la
+  -- posición, que después validan el sello L31 (si existe) y RepararIndicesRutaR35.
+  -- El valor dañado ya quedó anotado en reparacionesR09. Un texto desconocido sigue
+  -- tratándose como otra ruta (se archiva su progreso).
+  if GL.rutaDanadaC05 and db.ruta == nil and not RUTA.propia
+    and not (type(db.progresoR09) == "table" and db.progresoR09[RUTA.id] ~= nil) then
+    db.ruta = RUTA.id
+  end
   -- L31: únicamente perfiles con sello previo o realmente nuevos. No
   -- construir índices en cada refresco ni atribuir procedencia a un legado.
   if db.version=="10.0.1" and db.revisionRutasR6==2 and db.ruta==RUTA.id and not RUTA.propia
@@ -4799,14 +5027,15 @@ local function Iniciar()
     end
     if estado=="bloqueado" then
       -- A191-020: decir qué hacer. El progreso no se ha tocado y el respaldo previo se conserva.
-      Mensaje(GL.ingles and "Saved route layout has changed or cannot be verified, so the guide was not loaded. Your progress was not modified and a backup was kept. Report it with /ga incidencia (it includes the diagnosis) before restoring anything." or
-        "La estructura de la ruta guardada ha cambiado o no se puede acreditar, así que la guía no se ha cargado. Tu progreso no se ha modificado y se conserva la copia. Avísalo con /ga incidencia (incluye el diagnóstico) antes de restaurar nada.")
+      Mensaje(GL.ingles and "Saved route layout has changed or cannot be verified, so the guide was not loaded. Your progress was not modified and a backup was kept. Report it with /ga incidencia (it includes the diagnosis) before restoring anything. Check your backup with /ga restaurar." or
+        "La estructura de la ruta guardada ha cambiado o no se puede acreditar, así que la guía no se ha cargado. Tu progreso no se ha modificado y se conserva la copia. Avísalo con /ga incidencia (incluye el diagnóstico) antes de restaurar nada. Consulta la copia con /ga restaurar.")
       GL.estadoIdentidadesL31=detalle;RUTA=nil;GL.MarcarInicioR12("fallo");return
     end
     if estado=="nuevo" then selloL31=detalle end
   end
   AdaptarARaza(RUTA)
   if GL.TraducirRuta then GL.TraducirRuta(RUTA) end   -- 9.3.5: en inglés (Idioma.lua)
+  if GL.RetocarRuta then GL.RetocarRuta(RUTA) end   -- Rutas/Retoques.lua: después de comprobar el guardado
   GL.TextosRuta(RUTA)
   if GL.ProfesionesDelPersonaje then pcall(GL.ProfesionesDelPersonaje, RUTA) end   -- 9.5: las que has aprendido (Secundarias.lua)
   local primerInicio = not db.ruta and not (db.progresoR09 and db.progresoR09[RUTA.id]) and not RUTA.propia
@@ -4862,7 +5091,9 @@ local function Iniciar()
   pcall(GL.RepartirLateral)   -- Alpha 17: con todos los botones ya creados
   GL.MarcarInicioR12("modulos")
   GL._iniciandoPanelesR10 = nil
+  if GL.EquipoRecomendaciones and GL.EquipoRecomendaciones.MigrarSecciones then pcall(GL.EquipoRecomendaciones.MigrarSecciones) end   -- 10.2.4
   if not AbrirModo(db.modo) then AbrirModo("guia") end
+  if GL.Reanudar103 then pcall(GL.Reanudar103) end   -- 10.2.4: la pestaña y lo elegido antes de desconectar
   Mensaje(GL.L"cargada la ruta " .. RUTA.nombre .. " (" .. AUTOR .. GL.L"). /ga muestra u oculta la ventana." ..
     (db.auto == false and "" or GL.L" La guía avanza sola cuando ya tienes hechas las misiones de un paso (se quita en Ajustes)."))
   ProgramarSync()
@@ -4923,13 +5154,14 @@ eventos:SetScript("OnEvent", function(self, event, ...)
     if GL.ModoDiscretoCombate then GL.ModoDiscretoCombate(false) end
     return
   elseif event == "PLAYER_LOGIN" then
-    if GL.InicializarGuardadosR13 then GL.InicializarGuardadosR13() end
+    if GL.InicializarGuardadosR13 and not GL.InicializarGuardadosR13() then return end
     if GL.EventoBancoProfesion975 then
       local ok, err = pcall(GL.EventoBancoProfesion975, event)
       if not ok then GL.Fallo("Banco/PLAYER_LOGIN", err) end
     end
     if GL.EventoMaterialesRutaR3 then pcall(GL.EventoMaterialesRutaR3, event) end
     Iniciar()
+    if GL.FinalizarRespaldoInicio then GL.FinalizarRespaldoInicio(GL.frame ~= nil) end
   elseif event == "TAXIMAP_OPENED" then
     pcall(GuardarVuelos)
     if RUTA and frame then ProgramarSync() end
@@ -4942,7 +5174,7 @@ eventos:SetScript("OnEvent", function(self, event, ...)
     if RUTA and frame and db and (event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE") then
       local sec = RUTA.secciones and RUTA.secciones[db.seccion]
       local paso = sec and sec.pasos and sec.pasos[db.paso]
-      local individual = destinoExtra and destinoExtra.objetivoItemR22
+      local individual = destinoExtra and destinoExtra.objetivoItemR22 or paso and paso.comprobar and paso.comprobar.objetos
       if not individual then
         for _, d in ipairs(paso and paso.wp or {}) do
           if d.objetivoItemR22 then individual = true; break end
@@ -4959,7 +5191,8 @@ eventos:SetScript("OnEvent", function(self, event, ...)
     local okE, entreno = pcall(function() return GL.MensajeEntrenamiento and GL.MensajeEntrenamiento(nivel) end)
     if okE and entreno then
       Mensaje(entreno)
-    elseif nivel % 2 == 0 then
+    elseif nivel % 2 == 0 and not (okE and RUTA.entrenamiento and #RUTA.entrenamiento > 0) then
+      -- con datos del instructor, «nada nuevo» es la respuesta: no se manda a nadie de viaje para nada
       Mensaje(GL.L"Nivel " .. nivel .. GL.L": visita a tu " .. (RUTA.instructor or GL.L"instructor de clase") .. GL.L" para aprender hechizos nuevos.")
     end
     -- con los talentos automáticos (Talentos.lua) ya se avisa de lo que se pone
@@ -4975,7 +5208,9 @@ eventos:SetScript("OnEvent", function(self, event, ...)
     end
     local s = RUTA.secciones[GuiaAventureroDB.seccion]
     if s and nivel >= s.max and GuiaAventureroDB.seccion < NumSecciones() then
-      Mensaje(GL.L"Ya tienes nivel para la siguiente sección. Pulsa 'Mi nivel' o '>'.")
+      -- saltar deja sin hacer lo pendiente de esta: se dice, y se deja a elección
+      Mensaje(GL.ingles and "You are already high enough for the next section. Finish this one, the guide moves on by itself, or press 'My level' or '>' to skip what is left." or
+        "Ya tienes nivel para la siguiente sección. Termina esta y la guía seguirá sola, o pulsa 'Mi nivel' o '>' para saltarte lo que queda.")
     end
     if GuiaAventureroDB.modo == "talentos" then TalentosDeMiNivel() end
     Refrescar()
@@ -5000,6 +5235,9 @@ eventos:SetScript("OnEvent", function(self, event, ...)
 end)
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local MostrarInforme, SiNo, InformeDiagnostico, Depurar   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Diagnostico (/ga depurar): un informe para copiar y pegar cuando algo no va
 ------------------------------------------------------------------------
 local informe   -- ventana con el texto del informe
@@ -5009,7 +5247,7 @@ local informe   -- ventana con el texto del informe
 GL.alCrearInforme = GL.alCrearInforme or {}
 GL.alMostrarInforme = GL.alMostrarInforme or {}
 
-local function MostrarInforme(texto, opciones)
+function MostrarInforme(texto, opciones)
   if not informe then
     local f = CreateFrame("Frame", "GuiaAventureroInforme", UIParent, PLANTILLA)
     f:SetWidth(520)
@@ -5032,6 +5270,7 @@ local function MostrarInforme(texto, opciones)
     local ayuda = Texto(f, "GameFontHighlightSmall")
     ayuda:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -36)
     ayuda:SetText(GRIS .. GL.L"Pulsa Ctrl+C para copiarlo y pégalo donde te lo pidan." .. FIN)
+    if GL.Cabecera103 then GL.Cabecera103(f, { icono = "Interface\\Icons\\INV_Letter_15", titulo = titulo, sub = ayuda, alto = 48, margen = 12 }) end   -- 10.2.4
 
     local caja = CreateFrame("Frame", nil, f, PLANTILLA)
     caja:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -56)
@@ -5106,9 +5345,9 @@ local function MostrarInforme(texto, opciones)
   editor:HighlightText()
 end
 
-local function SiNo(v) return v and GL.L"sí" or "no" end
+function SiNo(v) return v and GL.L"sí" or "no" end
 
-local function InformeDiagnostico()
+function InformeDiagnostico()
   local L = {}
   local function Linea(t) table.insert(L, t) end
   -- Cada bloque va protegido: si una consulta falla, el informe sigue y lo dice.
@@ -5163,7 +5402,7 @@ local function InformeDiagnostico()
     local t = {}
     for i = 1, #AUTOMATISMOS do
       local k = AUTOMATISMOS[i]
-      table.insert(t, k .. "=" .. (((k == "autoVender" and db[k] == true) or (k ~= "autoVender" and db[k] ~= false)) and GL.L"sí" or "no"))
+      table.insert(t, k .. "=" .. (db[k] == true and GL.L"sí" or "no"))
     end
     Linea(GL.L"Automatismos: " .. table.concat(t, ", "))
     Linea(GL.L"Guardado de este personaje: esquema " .. tostring(db.esquema) .. GL.L" de " .. ESQUEMA ..
@@ -5173,18 +5412,19 @@ local function InformeDiagnostico()
     Linea(GL.L"Tema: elegido " .. tostring(BuscarTema(db.tema).id) .. GL.L", activo " .. tostring(GL.temaActivo))
   end)
   Bloque(GL.L"Opciones", function()
-    -- todo lo guardado que no es una tabla (las posiciones y tamaños de las ventanas van aparte)
-    local claves = {}
-    for k, v in pairs(db) do
-      local t = type(v)
-      if t == "string" or t == "number" or t == "boolean" then table.insert(claves, tostring(k)) end
-    end
-    table.sort(claves)
+    -- Una copia de traspaso también es una cadena y puede contener notas.
+    -- Incluir solo ajustes técnicos conocidos, nunca texto libre ni claves nuevas.
+    local claves = { "ahorro", "autoSeguimiento", "avisos", "compacto", "comparador",
+      "escala", "flecha", "franja", "grupo", "instructor", "minimapa", "modoPesca",
+      "oculto", "paso", "rangosAuto", "rangosBarras", "revisionRutasR6", "seccion" }
     local datos = {}
-    for i = 1, #claves do
-      local v = db[claves[i]]
-      if type(v) == "number" then v = string.format("%.3g", v) end
-      table.insert(datos, claves[i] .. "=" .. tostring(v))
+    for _, k in ipairs(claves) do
+      local v = db[k]
+      if type(v) == "boolean" then
+        datos[#datos + 1] = k .. "=" .. tostring(v)
+      elseif type(v) == "number" and v == v and math.abs(v) < math.huge then
+        datos[#datos + 1] = k .. "=" .. string.format("%.3g", v)
+      end
     end
     Linea(GL.L"Datos guardados: " .. (#datos > 0 and table.concat(datos, ", ") or "ninguno"))
   end)
@@ -5230,7 +5470,7 @@ local function InformeDiagnostico()
     end
     Linea(GL.L"Módulos del addon que faltan: " .. (#faltan > 0 and table.concat(faltan, ", ") or "ninguno"))
     local sinPantalla = {}
-    for _, m in ipairs({ "equipo", "hechizos", "estadisticas" }) do
+    for _, m in ipairs({ "equipojce", "equipojcj", "hechizos", "estadisticas" }) do
       if not GL.modos[m] then table.insert(sinPantalla, m) end
     end
     Linea(GL.L"Pantallas que no se han creado: " .. (#sinPantalla > 0 and table.concat(sinPantalla, ", ") or "ninguna"))
@@ -5262,7 +5502,7 @@ local function InformeDiagnostico()
   return table.concat(L, "\n")
 end
 
-local function Depurar(orden)
+function Depurar(orden)
   if orden == "errores" then
     GL.depurar = not GL.depurar
     Mensaje(GL.L"avisos de error en el chat " .. (GL.depurar and GL.L"activados" or GL.L"desactivados") .. ".")
@@ -5283,12 +5523,15 @@ local function Depurar(orden)
 end
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
+local FotoPaso, TextoAtascos   -- 10.1.1 (C10): se usan fuera de la sección
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Pasos que no avanzan (/ga atascado [nota]): guarda una foto del paso actual por personaje
 -- (GuiaAventureroDB.atascos, las 30 últimas) para revisarlo después. "ver" las enseña y "borrar" las quita.
 ------------------------------------------------------------------------
 local MAX_ATASCOS = 30
 
-local function FotoPaso(nota)
+function FotoPaso(nota)
   local db = GuiaAventureroDB
   local s, p = PasoActual()
   local L = {}
@@ -5300,7 +5543,7 @@ local function FotoPaso(nota)
   local mapa = (C_Map and C_Map.GetBestMapForUnit) and C_Map.GetBestMapForUnit("player") or nil
   Linea(GL.L"Nivel " .. tostring(UnitLevel("player")) .. " · " .. tostring(zona) .. GL.L" (mapa " .. tostring(mapa) .. ")")
   if nota and nota ~= "" then Linea(GL.L"Nota: " .. nota) end
-  if s then Linea(GL.L"Sección: " .. tostring(s.titulo)) end
+  if s then Linea(GL.L"Sección: " .. GL.TituloTramo(s) .. " (" .. GL.TextoZonas(db.seccion) .. ")") end
   if p then
     local t = tostring(p.t or "")
     if string.len(t) > 160 then t = string.sub(t, 1, 160) .. "..." end
@@ -5337,7 +5580,7 @@ local function FotoPaso(nota)
   return table.concat(L, "\n")
 end
 
-local function TextoAtascos()
+function TextoAtascos()
   local lista = GuiaAventureroDB.atascos or {}
   if #lista == 0 then return nil end
   local partes = { GL.L"GUÍA DEL AVENTURERO · PASOS QUE NO AVANZARON (" .. #lista .. ")" }
@@ -5375,6 +5618,7 @@ GL.comandos = GL.comandos or {}
 GL.comandos["atascado"] = Atascado
 
 ------------------------------------------------------------------------
+end   -- 10.1.1 (C10): fin del ámbito de la sección
 -- Comandos
 ------------------------------------------------------------------------
 -- R10: los accesos explícitos a la guía deben cambiar de tamaño, no superponer ventanas.
@@ -5394,6 +5638,7 @@ SLASH_GUIAAVENTURERO1 = "/ga"
 SLASH_GUIAAVENTURERO2 = "/guialeveo"   -- 9.5: el de antes sigue valiendo
 SLASH_GUIAAVENTURERO3 = "/gleveo"
 SlashCmdList["GUIAAVENTURERO"] = function(msg)
+  if GL.GuardadosEsquemaPosterior then Mensaje(GL.avisoEsquema); return end
   msg = string.lower(msg or "")
   -- el diagnóstico va antes de comprobar que la guía cargó: es justo cuando más falta hace
   if msg == "depurar" or string.match(msg, "^depurar%s") then
@@ -5487,6 +5732,7 @@ function GL.RestablecerVentanaRC2()
   return true
 end
 ------------------------------------------------------------------------
+do   -- 10.1.1 (C10): ámbito de la sección
 -- Lo que usan los demas archivos del addon
 ------------------------------------------------------------------------
 -- Modo discreto: oculta temporalmente la guia y la flecha durante combate.
@@ -5553,6 +5799,7 @@ function GL.Desplazable(panel)
   barra:Hide()
 
   local d = { sf = sf, barra = barra, necesario = 0, pos = 0 }
+  panel.desp103 = d   -- 10.2.4: la vista nueva mueve el panel entero, con su barra
   local function Rango() return math.max(0, d.necesario - (sf:GetHeight() or 0)) end
   local function Colocar()
     local h, r = sf:GetHeight() or 0, Rango()
@@ -5782,5 +6029,14 @@ GL.NumSecciones, GL.PosicionEnRuta = NumSecciones, PosicionEnRuta
 GL.ClaveDestino, GL.PasoDespues = ClaveDestino, PasoDespues   -- 8.8
 GL.Refrescar, GL.ProgramarRefresco, GL.ProgramarSync = Refrescar, ProgramarRefresco, ProgramarSync
 GL.Siguiente, GL.Anterior, GL.IrAMiNivel, GL.AbrirModo = Siguiente, Anterior, IrAMiNivel, AbrirModo
+function GL.HechosSeccion103(n)   -- pasos hechos y pasos de una sección (lo ya calculado por PasosHechos)
+  local ini, h = cachePasos.inicios and cachePasos.inicios[n], cachePasos.prefijoH
+  local sec = RUTA.secciones[n]
+  if not (ini and h and sec) then return nil end
+  local fin = ini + #sec.pasos
+  return (h[fin] or 0) - (h[ini] or 0), #sec.pasos
+end
 GL.PasosHechos = PasosHechos   -- 10.0.1: barra de la ruta de la ventana compacta
 GL.AlternarFlecha, GL.AlternarAuto = AlternarFlecha, AlternarAuto
+
+end   -- 10.1.1 (C10): fin del ámbito de la sección

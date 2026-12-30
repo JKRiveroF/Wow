@@ -28,12 +28,10 @@ local function Datos(n)
   local R = GL.RUTA
   local s = R and R.secciones[n]
   if not s then return nil end
-  local d = { n = n, s = s, zonas = {}, vuelos = {}, mazmorras = {}, pasos = #s.pasos }
-  local vistas = {}
-  for _, p in ipairs(s.pasos) do
-    for _, w in ipairs(p.wp or {}) do
-      if w.z and not vistas[w.z] then vistas[w.z] = true; table.insert(d.zonas, w.z) end
-    end
+  local d = { n = n, s = s, zonas = {}, vuelos = {}, mazmorras = {}, pasos = #GL.PasosDeSeccion(n) }
+  d.zonas = GL.ZonasTramo(n)
+  for _, i in ipairs(GL.PasosDeSeccion(n)) do
+    local p = s.pasos[i]
     local t = string.lower(Limpio(p.t))
     if t:find("vuelo", 1, true) then table.insert(d.vuelos, (p.wp and p.wp[1] and p.wp[1].z) or "?") end
   end
@@ -42,7 +40,7 @@ local function Datos(n)
   for _, v in pairs(g) do if type(v) == "table" and type(v.t) == "number" then suma, n2 = suma + v.t, n2 + 1 end end
   local media = n2 >= 3 and suma / n2 or MIN_PASO
   local total = 0
-  for i = 1, #s.pasos do
+  for _, i in ipairs(GL.PasosDeSeccion(n)) do
     local v = g[n .. ":" .. i]
     if type(v) == "table" and type(v.t) == "number" then total = total + v.t; conocido = conocido + 1 else total = total + media end
   end
@@ -70,98 +68,100 @@ local function Datos(n)
 end
 GL.DatosSeccion = Datos
 
-local ven, ui, actual = nil, {}, nil
-local Pintar
+-- 10.2.4: la ventana se pinta con las piezas comunes (Vista103.lua). Los pasos salen todos, cada uno con el dibujo de lo que
+-- es (coger, hacer, entregar, vuelo...), y debajo de la ficha lo que trae la sección de un vistazo.
+local ven, vista, actual = nil, nil, nil
+local function I(n) return "Interface\\Icons\\" .. n end
+local function Total() return GL.NumSecciones and GL.NumSecciones() or 0 end
+local function Ir(delta)
+  actual = math.max(1, math.min((actual or 1) + delta, Total()))
+  vista.s.px = {}
+end
+-- La primera frase del paso; si acaba en dos puntos no dice nada, así que sigue con lo que viene detrás
+local function Corto(t)
+  local uno = t:match("^(.-[%.;])%s") or t
+  if #uno > 170 then uno = uno:match("^(.-:)%s") or uno end
+  return uno
+end
+local function Cuerpo(_, c)
+  local V, T = GL.V103, GL.V103.T
+  local d = Datos(actual)
+  if not d then c:Parrafo(L"No hay nada que mostrar."); return end
+  local mia = select(2, GL.TramoActual())
+  local ritmo = d.estimado and T("Calculado: 4 minutos por paso.", "Estimate: 4 minutes per step.") or T("A tu ritmo.", "At your pace.")
+  if not d.estimado and d.cuenta and d.factor then
+    ritmo = T("La cuenta tarda ", "Your account takes ") .. Duracion(d.cuenta) .. " · " .. (d.factor < 1 and T("vas más rápido", "you are faster") or T("vas más lento", "you are slower"))
+  end
+  c:Fila({ icono = I("INV_Misc_PocketWatch_01"), ladoIcono = 26, nombre = L"unos " .. Duracion(d.tiempo), detalle = C.GRIS .. ritmo .. C.FIN, dato = C.AMARILLO .. d.pasos .. L" pasos" .. C.FIN })
+  if #d.vuelos > 0 then
+    c:Fila({ icono = I("Ability_Mount_Wyvern_01"), ladoIcono = 26, nombre = T("Vuelos", "Flights"), detalle = C.GRIS .. table.concat(d.vuelos, " · ") .. C.FIN, dato = tostring(#d.vuelos),
+      ayudaTexto = table.concat(d.vuelos, "\n") })
+  end
+  if #d.mazmorras > 0 then
+    c:Fila({ icono = I("INV_Misc_Key_03"), ladoIcono = 26, nombre = T("Mazmorras de estos niveles", "Dungeons for these levels"), detalle = C.GRIS .. table.concat(d.mazmorras, " · ") .. C.FIN, dato = tostring(#d.mazmorras),
+      ayudaTexto = table.concat(d.mazmorras, "\n"), alPulsar = GL.AbrirModo and function() GL.AbrirModo("mazmorras") end or nil })
+  end
+  local pasos = GL.PasosDeSeccion(actual)   -- en el orden en que se visitan
+  c:Grupo(T("Pasos", "Steps"), tostring(#pasos), nil, nil, nil, nil, I("INV_Misc_Note_01"))
+  for k, i in ipairs(pasos) do
+    local p = d.s.pasos[i]
+    local t = Limpio(p.t)
+    local _, tipo = GL.TipoPaso(p)
+    local aqui = actual == mia and i == DB().paso
+    c:Fila({ icono = tipo and tipo.icono, ladoIcono = 20, nombre = C.GRIS .. k .. "  " .. C.FIN .. Corto(t), activa = aqui, dato = aqui and (C.VERDE .. T("aquí", "here") .. C.FIN) or nil,
+      ayudaTitulo = tipo and tipo.n or nil, ayudaTexto = t })
+  end
+end
 local function Crear()
   ven = CreateFrame("Frame", "GuiaAventureroVistaPrevia", UIParent, PLANTILLA)
-  ven:SetSize(400, 420)
+  ven:SetSize(400, 480)
   ven:SetPoint("CENTER", UIParent, "CENTER", -260, 20)
   ven:SetFrameStrata("DIALOG")
   ven:SetMovable(true); ven:EnableMouse(true); ven:SetClampedToScreen(true)
   ven:RegisterForDrag("LeftButton")
   ven:SetScript("OnDragStart", function(self) self:StartMoving() end)
   ven:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-  GL.Caja(ven, GL.COLOR.fondo, GL.COLOR.borde)
+  GL.PorTema(function() GL.Caja(ven, GL.COLOR.fondo, GL.COLOR.borde) end)
   if GL.Sombra then GL.Sombra(ven) end
-  if GL.Acento then GL.Acento(ven, 2) end
   if UISpecialFrames then GL.RegistrarCierreEscapeR13("GuiaAventureroVistaPrevia") end
-  ui.etq = GL.Texto(ven, "GameFontDisableSmall")
-  ui.etq:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -10)
-  ui.titulo = GL.Texto(ven, "GameFontNormalLarge")
-  ui.titulo:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -24)
-  ui.titulo:SetPoint("RIGHT", ven, "RIGHT", -90, 0)
-  local x = GL.CrearBoton(ven, "", function() ven:Hide() end, nil, 20, "cerrar")
-  x:SetWidth(20); x:SetPoint("TOPRIGHT", ven, "TOPRIGHT", -8, -8)
-  ui.sig = GL.CrearBoton(ven, ">", function() if actual then actual = actual + 1; Pintar() end end, nil, 20)
-  ui.sig:SetWidth(24); ui.sig:SetPoint("RIGHT", x, "LEFT", -6, 0)
-  ui.ant = GL.CrearBoton(ven, "<", function() if actual then actual = actual - 1; Pintar() end end, nil, 20)
-  ui.ant:SetWidth(24); ui.ant:SetPoint("RIGHT", ui.sig, "LEFT", -4, 0)
-  ui.texto = GL.Texto(ven, "GameFontHighlightSmall")
-  ui.texto:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -52)
-  ui.texto:SetPoint("RIGHT", ven, "RIGHT", -14, 0)
-  if ui.texto.SetJustifyH then ui.texto:SetJustifyH("LEFT") end
-  ui.ir = GL.CrearBoton(ven, L"Ir a esta sección", function()
-    if actual and GL.IrAPaso then GL.IrAPaso(actual, 1, 1) end
-    ven:Hide()
-  end, nil, 22, "accion")
-  ui.ir:SetWidth(150)
-  ui.ir:SetPoint("BOTTOMRIGHT", ven, "BOTTOMRIGHT", -14, 12)
-  if GL.Ayuda then GL.Ayuda(ui.ir, L"Ir a esta sección", L"Mueve tu progreso al primer paso de esta sección.") end
-  ui.cerrar = GL.CrearBoton(ven, L"Cerrar", function() ven:Hide() end, nil, 22)
-  ui.cerrar:SetWidth(90)
-  ui.cerrar:SetPoint("RIGHT", ui.ir, "LEFT", -6, 0)
-  ui.nota = GL.Texto(ven, "GameFontDisableSmall")
-  ui.nota:SetPoint("BOTTOMLEFT", ven, "BOTTOMLEFT", 14, 42)
-  ui.nota:SetPoint("RIGHT", ven, "RIGHT", -14, 0)
-  if ui.nota.SetJustifyH then ui.nota:SetJustifyH("LEFT") end
-end
-
-Pintar = function()
-  local total = GL.NumSecciones and GL.NumSecciones() or 0
-  if total == 0 then return end
-  actual = math.max(1, math.min(actual or 1, total))
-  local d = Datos(actual)
-  if not d then return end
-  local mia = DB().seccion
-  ui.etq:SetText(L"VISTA PREVIA · SECCIÓN " .. actual .. L" DE " .. total .. (actual == mia and L"  ·  LA TUYA" or ""))
-  ui.titulo:SetText(C.BLANCO .. Limpio(d.s.titulo) .. C.FIN .. C.GRIS .. L"  niv. " .. tostring(d.s.min) .. "-" .. tostring(d.s.max) .. C.FIN)
-  local l = {}
-  table.insert(l, C.AMARILLO .. L"Zonas: " .. C.FIN .. (#d.zonas > 0 and table.concat(d.zonas, ", ") or "—"))
-  table.insert(l, C.AMARILLO .. L"Pasos: " .. C.FIN .. d.pasos .. "  ·  " .. C.AMARILLO .. L"Tiempo: " .. C.FIN .. L"unos " .. Duracion(d.tiempo) ..
-    C.GRIS .. (d.estimado and L" (media de 4 min por paso)" or L" a tu ritmo") .. C.FIN)
-  if not d.estimado and d.cuenta and d.factor then
-    table.insert(l, C.GRIS .. L"   Media de la cuenta: " .. Duracion(d.cuenta) .. L" · vas un " .. math.floor(math.abs(1 - d.factor) * 100 + 0.5) .. L" % más " ..
-      (d.factor < 1 and L"rápido" or "lento") .. C.FIN)
-  end
-  table.insert(l, C.AMARILLO .. L"Vuelos: " .. C.FIN .. (#d.vuelos > 0 and (#d.vuelos .. (#d.vuelos == 1 and L" paso" or L" pasos") .. L" con vuelo (" .. table.concat(d.vuelos, ", ", 1, math.min(#d.vuelos, 4)) .. ")") or "ninguno"))
-  table.insert(l, C.AMARILLO .. L"Mazmorras de estos niveles: " .. C.FIN .. (#d.mazmorras > 0 and table.concat(d.mazmorras, ", ", 1, math.min(#d.mazmorras, 5)) or "ninguna"))
-  table.insert(l, "")
-  table.insert(l, C.GRIS .. L"PRIMEROS PASOS" .. C.FIN)
-  for i = 1, math.min(8, #d.s.pasos) do
-    local t = Limpio(d.s.pasos[i].t)
-    local frase = t:match("^(.-[%.:;])%s") or t
-    if #frase > 90 then frase = frase:sub(1, 90) .. "…" end
-    local marca = (actual == mia and i == DB().paso) and GL.Icono("▶") .. " " or ""
-    if GL.IconoTipo and DB().iconosPaso ~= false then marca = marca .. GL.IconoTipo(d.s.pasos[i], 11) .. " " end
-    table.insert(l, marca .. C.BLANCO .. i .. ". " .. C.FIN .. frase)
-  end
-  if #d.s.pasos > 8 then table.insert(l, C.GRIS .. "… y " .. (#d.s.pasos - 8) .. L" más" .. C.FIN) end
-  ui.texto:SetText(table.concat(l, "\n"))
-  ui.nota:SetText(L"Mirar no cambia tu progreso. Con Mayús, < y > de la Guía cambian de sección como antes.")
-  GL.Mostrar(ui.ir, actual ~= mia)
-  ui.ant:SetEnabled(actual > 1)
-  ui.sig:SetEnabled(actual < total)
-  local h = (ui.texto.GetStringHeight and tonumber(ui.texto:GetStringHeight())) or 280
-  ven:SetHeight(math.max(260, 52 + h + 80))
+  ven.titulo = GL.Texto(ven, "GameFontNormal")
+  ven.cerrar = GL.CrearBoton(ven, "X", function() ven:Hide() end, nil, 20, "cerrar")
+  ven.cerrar:SetWidth(20); ven.cerrar:SetPoint("TOPRIGHT", ven, "TOPRIGHT", -7, -7)
+  local T = GL.V103.T
+  GL.Cabecera103(ven, { icono = I("INV_Misc_Spyglass_03"), titulo = ven.titulo, alto = 34 })
+  ven.titulo:SetText(T("Ver una sección", "Look at a section"))
+  local p = CreateFrame("Frame", nil, ven)
+  p:SetPoint("TOPLEFT", ven, "TOPLEFT", 8, -40); p:SetPoint("BOTTOMRIGHT", ven, "BOTTOMRIGHT", -8, 10)
+  vista = GL.CrearVista103(p, {
+    ficha = function()
+      local s = GL.RUTA.secciones[actual]
+      local mia = select(2, GL.TramoActual())
+      local h, t
+      if GL.HechosSeccionItinerario then h, t = GL.HechosSeccionItinerario(actual) end
+      if not h and GL.HechosSeccion103 then h, t = GL.HechosSeccion103(actual) end
+      return { lado = 50, icono = I(actual == mia and "INV_Misc_Map_01" or "INV_Misc_Map02"), titulo = GL.TituloTramo(s),
+        info = C.GRIS .. T("Sección ", "Section ") .. actual .. T(" de ", " of ") .. Total() .. C.FIN .. (actual == mia and ("  " .. C.VERDE .. T("estás aquí", "you are here") .. C.FIN) or ""),
+        gris = table.concat(GL.ZonasTramo(actual), " · "), ayudaTexto = table.concat(GL.ZonasTramo(actual), "\n"), barra = h and t and t > 0 and { h, t } or nil }
+    end,
+    cuerpo = Cuerpo,
+    pie = function()
+      local mia = select(2, GL.TramoActual())
+      return { { "<", function() Ir(-1) end, L"Sección anterior", actual <= 1, 34 },
+        { T("Ir a esta sección", "Go to this section"), function() if GL.IrAPaso then GL.IrAPaso(actual, 1, 1) end; ven:Hide() end, L"Mueve tu progreso al primer paso de esta sección.", actual == mia },
+        { ">", function() Ir(1) end, L"Sección siguiente", actual >= Total(), 34 } }
+    end })
+  vista.modo = "vista previa"
 end
 
 GL.VistaPrevia = function(n)
-  if not GL.RUTA then return end
+  if not GL.RUTA or Total() == 0 then return end
   if not ven then Crear() end
-  actual = n or DB().seccion or 1
-  Pintar()
+  actual = math.max(1, math.min(tonumber(n) or select(2, GL.TramoActual()) or 1, Total()))
+  vista.s.px = {}
   ven:Show()
+  vista.Refrescar()
 end
+GL._vistaPrevia = function() return ven, vista, actual end   -- pruebas
 
 GL.comandos = GL.comandos or {}
 GL.comandos["vista"] = function(orden) GL.VistaPrevia(tonumber(orden)) end

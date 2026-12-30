@@ -221,7 +221,7 @@ GL.DevolverPesca = Devolver
 ------------------------------------------------------------------------
 -- Eventos: solo para terminar una devolución pendiente
 ------------------------------------------------------------------------
-local ev = CreateFrame("Frame")
+local ev = GL.MarcoInicio(CreateFrame("Frame"))
 local function Registrar(e) pcall(ev.RegisterEvent, ev, e) end
 for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "PLAYER_ALIVE", "PLAYER_UNGHOST", "UNIT_SPELLCAST_CHANNEL_STOP" }) do Registrar(e) end
 

@@ -12,7 +12,7 @@ local L = GL.L
 
 local N = GL.N60 or {}
 GL.N60 = N
-N.VERSION = "10.1.0-rc1"
+N.VERSION = GL.VERSION
 N.NIVEL_MAX = 60              -- WoW Forever: tope 60. No se toma de GetMaxPlayerLevel (solo se anota en el diagnóstico).
 N.ESQUEMA = 1
 N.alCambiar = N.alCambiar or {}   -- funciones (nuevo, anterior) al cambiar de estado
@@ -42,7 +42,7 @@ end
 -- Tabla guardada del personaje; se repara sin perder nada que sea válido. Devuelve nil si aún no hay guardados.
 function N.Datos()
   local db = GuiaAventureroDB
-  if type(db) ~= "table" then return nil end
+  if type(db) ~= "table" or GL.GuardadosEsquemaPosterior or GL.EsquemaFuturo(db) then return nil end
   local t = db.n60
   if type(t) ~= "table" then
     if t ~= nil then db.n60Reparado = tostring(t) end
@@ -137,7 +137,7 @@ local function AlSubir(nuevoNivel)
   Avisar("subida")
 end
 
-local f = CreateFrame("Frame")
+local f = GL.MarcoInicio(CreateFrame("Frame"))
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterEvent("PLAYER_LOGIN")
 f:RegisterEvent("PLAYER_LEVEL_UP")

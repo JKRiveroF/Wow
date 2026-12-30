@@ -4,10 +4,21 @@ if type(GL) ~= "table" then return end
 local L = GL.L or function(x) return x end
 local function DB() return type(GuiaAventureroDB)=="table" and GuiaAventureroDB or nil end
 local function trim(s) return tostring(s or ""):match("^%s*(.-)%s*$") end
+-- 10.1.1 (C14): las doce tildes en una sola pasada (mismo resultado que doce gsub seguidos) y memoria de los textos
+-- ya normalizados: Buscar976 (el informe de /ga buscar cuando no se puede abrir la ventana) normaliza unas 23 000
+-- veces los mismos nombres y contextos. Se vacía a los 4 096.
+local TILDES={["á"]="a",["é"]="e",["í"]="i",["ó"]="o",["ú"]="u",["Á"]="a",["É"]="e",["Í"]="i",["Ó"]="o",["Ú"]="u",["Ñ"]="n",["ñ"]="n"}
+local PATRON_TILDES="\195[\129\137\141\145\147\154\161\169\173\177\179\186]"
+local normalizados,nNormalizados={},0
 local function norm(s)
-  s=trim(s):lower()
-  for a,b in pairs({["á"]="a",["é"]="e",["í"]="i",["ó"]="o",["ú"]="u",["Á"]="a",["É"]="e",["Í"]="i",["Ó"]="o",["Ú"]="u",["Ñ"]="n",["ñ"]="n"}) do s=s:gsub(a,b) end
-  return s
+  local memo=type(s)=="string" and normalizados[s]
+  if memo then return memo end
+  local r=trim(s):lower():gsub(PATRON_TILDES,TILDES)
+  if type(s)=="string" then
+    if nNormalizados>=4096 then normalizados,nNormalizados={},0 end
+    normalizados[s]=r; nNormalizados=nNormalizados+1
+  end
+  return r
 end
 local function call(f,...)
   if type(f)~="function" then return nil end
@@ -80,12 +91,39 @@ function GL.CargaQuestie976(nombre)
     call(C_Timer.After,0,function() GL.SincronizarQuestie976() end)
   end
 end
+-- 10.1.1 (C17 P-06, Alpha 8): abre la pestaña de un resultado de búsqueda. destino = {modo=..., y su clave}:
+-- mazmorras (zona, jefe, npc), oficios (skill) o guia (s, p, i: el paso de la ruta, como «Ir al paso»). Usa las
+-- mismas funciones que los clics del buscador. Devuelve false, sin abrir nada, si la clave no lleva a ningún sitio
+-- (mazmorra desconocida, profesión sin aprender o paso que no existe): quien llama conserva lo que hacía antes.
+-- Un destino sin clave abre solo la pestaña (AbrirModo).
+local function ProfesionAprendida(skill)
+  for _,prof in ipairs(GL.RUTA and GL.RUTA.profesiones or {}) do if prof.skill==skill and not prof.vacia then return true end end
+  return false
+end
+function GL.AbrirDestino976(d)
+  if type(d)~="table" or type(d.modo)~="string" or not GL.AbrirModo or not GL.frame then return false end
+  local function Ventana() if GL.MostrarVentanaCompletaR10 then call(GL.MostrarVentanaCompletaR10) end end
+  if d.zona then
+    if d.modo~="mazmorras" or not GL.AbrirMazmorra then return false end
+    Ventana(); return call(GL.AbrirMazmorra,d.zona,d.jefe,d.npc)==true
+  elseif d.skill then
+    if d.modo~="oficios" or not ProfesionAprendida(d.skill) then return false end
+    Ventana(); return call(GL.AbrirProfesion976,d.skill)==true
+  elseif d.s or d.p then
+    local sec=GL.RUTA and GL.RUTA.secciones and GL.RUTA.secciones[d.s]
+    if d.modo~="guia" or not GL.IrAPaso or not (sec and sec.pasos and sec.pasos[d.p]) then return false end
+    return pcall(GL.IrAPaso,d.s,d.p,d.i) and true or false
+  end
+  Ventana(); return pcall(GL.AbrirModo,d.modo) and true or false
+end
 -- No periodic search: traverse data only on explicit request. Search both the original and translated names.
+-- 10.1.1 (C17 P-06): la segunda respuesta es el destino de cada línea (destinos[i] para out[i], nil si no tiene).
+-- Las líneas no cambian: quien solo lee la primera respuesta (el informe de /ga buscar) ve lo mismo que antes.
 function GL.Buscar976(query,limit)
   local q=norm(query); limit=math.min(100,math.max(1,tonumber(limit) or 40))
-  if #q<2 then return {L"Escribe al menos dos letras."} end
-  local out,seen={},{}; local idq=tonumber(q)
-  local function add(kind,name,id,context)
+  if #q<2 then return {L"Escribe al menos dos letras."},{} end
+  local out,seen={},{}; local idq=tonumber(q); local destinos={}
+  local function add(kind,name,id,context,destino)
     if #out>=limit then return end
     name=tostring(name or ""); context=tostring(context or "")
     if name=="" and not id then return end
@@ -96,43 +134,47 @@ function GL.Buscar976(query,limit)
     end
     if coincide then
       local key=kind..":"..tostring(id or name)..":"..context
-      if not seen[key] then seen[key]=true; out[#out+1]="["..L(kind).."] "..L(name)..(id and (" #"..id) or "")..(context~="" and (" — "..L(context)) or "") end
+      if not seen[key] then seen[key]=true; out[#out+1]="["..L(kind).."] "..L(name)..(id and (" #"..id) or "")..(context~="" and (" — "..L(context)) or ""); destinos[#out]=destino; return true end
     end
   end
   local wh=GL.WH or {}
   local names={}; for k in pairs(wh.jefes or {}) do names[#names+1]=k end; table.sort(names)
   for _,zone in ipairs(names) do
-    add("Mazmorra o banda",zone)
+    add("Mazmorra o banda",zone,nil,nil,{modo="mazmorras",zona=zone})
     for _,b in ipairs(GL.JefesVisibles976(zone)) do
-      add("Jefe",b.n,b.npc,zone)
+      local destinoJefe={modo="mazmorras",zona=zone,jefe=b.n,npc=b.npc}
+      add("Jefe",b.n,b.npc,zone,destinoJefe)
       for _,o in ipairs(b.botin or {}) do
-        local id=tonumber(o.id); local name=o.n or (id and call(GetItemInfo,id)) or (id and (L"Objeto".." "..id))
-        add("Botín",name,id,zone.." / "..tostring(b.n))
+        local id=tonumber(o.id); local name=o.n or (id and call(GL.NombreObjetoCliente or GetItemInfo,id)) or (id and (L"Objeto".." "..id))
+        add("Botín",name,id,zone.." / "..tostring(b.n),destinoJefe)
       end
     end
     if #out>=limit then break end
   end
   for _,p in ipairs(wh.profesiones or {}) do
-    add("Profesión",p.n,p.skill)
+    local destinoOficio={modo="oficios",skill=p.skill}
+    add("Profesión",p.n,p.skill,nil,destinoOficio)
     for _,mode in ipairs(call(GL.ModalidadesProfesion975,p.skill) or {"referencia"}) do
       local plan=call(GL.PlanProfesion975,p.skill,mode) or p
       for _,t in ipairs(plan.tramos or {}) do
-        add("Receta",t.r,t.sp,p.n)
-        for _,m in ipairs(t.mat or {}) do add("Material",m[3],m[1],p.n) end
+        add("Receta",t.r,t.sp,p.n,destinoOficio)
+        for _,m in ipairs(t.mat or {}) do add("Material",m[3],m[1],p.n,destinoOficio) end
       end
     end
   end
   for _,d in ipairs(call(GL.DatosMazmorras) or {}) do
-    for _,m in ipairs(d.misiones or {}) do add("Misión",m.n,m.q,d.n); add("Destino",m.d,nil,m.n) end
+    local destinoMazmorra={modo="mazmorras",zona=d.clave or d.n}
+    for _,m in ipairs(d.misiones or {}) do add("Misión",m.n,m.q,d.n,destinoMazmorra); add("Destino",m.d,nil,m.n,destinoMazmorra) end
   end
   local r=GL.RUTA or {}
-  for _,s in ipairs(r.secciones or {}) do
+  for si,s in ipairs(r.secciones or {}) do
     if #out>=limit then break end
-    for _,p in ipairs(s.pasos or {}) do
-      for _,w in ipairs(p.wp or {}) do
-        add("Destino",w.n,w.q,w.z)
+    for pi,p in ipairs(s.pasos or {}) do
+      for wi,w in ipairs(p.wp or {}) do
+        -- el destino del paso solo se crea si la línea entra (la ruta tiene miles de destinos)
+        if add("Destino",w.n,w.q,w.z) then destinos[#out]={modo="guia",s=si,p=pi,i=wi} end
         local npc=type(w.n)=="string" and w.n:match("%(([^()]*)%)%s*$")
-        if npc then add("PNJ (texto de ruta)",npc,nil,w.z) end
+        if npc and add("PNJ (texto de ruta)",npc,nil,w.z) then destinos[#out]={modo="guia",s=si,p=pi,i=wi} end
       end
       if #out>=limit then break end
     end
@@ -147,7 +189,7 @@ function GL.Buscar976(query,limit)
     end
   end
   if #out==0 then out[1]=L"No hay coincidencias. Los nombres de objetos sin caché pueden requerir una consulta por ID." end
-  return out
+  return out,destinos
 end
 -- Offer only same-step active quests/turn-ins in the current map. Never reorder or autoaccept future quests.
 function GL.ViajeLocal976()
@@ -181,20 +223,6 @@ function GL.Coste976(lista,precios)
     end
   end
   return total,faltan
-end
-local function compraActual()
-  local db=DB() or {}; local prof=GL.RUTA and GL.RUTA.profesiones and GL.RUTA.profesiones[db.profesion or 1]
-  if not prof then return {L"Abre Profesiones y selecciona una profesión aprendida."} end
-  local nivel=call(GL.NivelProfesion,prof); if not nivel then return {L"No tienes esta profesión."} end
-  local lista,sinDatos,desconocido=call(GL.ComprasProfesion975,prof,nivel)
-  if not lista then return {L"No hay datos de materiales para esta profesión."} end
-  local coste,sinPrecio=GL.Coste976(lista,db.precios976)
-  local out={prof.nombre or "?", L"Coste parcial estimado (cobre): "..coste, L"Materiales sin precio: "..sinPrecio, L"Tramos sin datos: "..tostring(sinDatos or "?")}
-  if GL.AmbitoCompraProfesion975 then out[#out+1]=GL.AmbitoCompraProfesion975() end
-  for _,m in ipairs(lista) do if m.falta>0 then out[#out+1]=L(m.nombre or tostring(m.id)).." #"..m.id.." x"..m.falta..(m.tengo==nil and " (?)" or "") end end
-  if desconocido then out[#out+1]=L"Inventario incompleto; comprueba las existencias." end
-  out[#out+1]=L"Introduce precios por unidad en cobre: /ga precio ID PRECIO. No se consulta la subasta ni se compran objetos."
-  return out
 end
 local function personaje()
   local out={L"Resumen del personaje", (call(UnitLevel,"player") or "?").." / 60"}
@@ -235,7 +263,7 @@ local consejos={
   ["Marduz Pozonegro"]="Mantén a los lanzadores alejados de su aura y controla los enemigos cercanos. Referencia Classic; pendiente de validar en Forever.",
   ["Vectus"]="Prepara el evento del Gambito del Alba y evita el fuego de área. Referencia Classic; pendiente de validar en Forever.",
   ["Ras Levescarcha"]="Mantén espacio para reaccionar al control de masas y protege al sanador. Si haces la misión, usa el objeto antes de matarlo. Referencia Classic; pendiente de validar en Forever.",
-  ["Instructor Malicia"]="Interrumpe las curaciones y disipa los efectos mágicos cuando sea posible. Referencia Classic; pendiente de validar en Forever.",
+  ["Instructora Malicia"]="Interrumpe las curaciones y disipa los efectos mágicos cuando sea posible. Referencia Classic; pendiente de validar en Forever.",
   ["Doctor Theolen Krastinov"]="Despeja la sala y reserva defensivos para el daño intenso al tanque. Referencia Classic; pendiente de validar en Forever.",
   ["Tradicionalista Polkelt"]="Separa a los jugadores afectados por enfermedades y disípalas si es posible. Referencia Classic; pendiente de validar en Forever.",
   ["El Devorador"]="Despeja la sala y deja espacio para reaccionar a los ataques cuerpo a cuerpo. Referencia Classic; pendiente de validar en Forever.",
@@ -307,10 +335,10 @@ local consejos={
   ["Taragaman el Hambriento"]="Tanquea lejos del borde de lava; los lanzadores deben evitar su nova de fuego.",
   ["Jergosh el Conjurador"]="Controla las dos patrullas que lo acompañan; disipa Inmolar y la maldición de debilidad cuando sea posible.",
   ["Bazzalan"]="Controla a sus dos acompañantes y prioriza al jefe; vigila el veneno sobre el tanque.",
-  ["Faldrim Anvilmar"]="Despeja las apariciones cercanas, interrumpe su ataque mental y vigila la reducción de velocidad de ataque del tanque.",
+  ["Faldrim Yunquemar"]="Despeja las apariciones cercanas, interrumpe su ataque mental y vigila la reducción de velocidad de ataque del tanque.",
   ["Magmatus"]="Prioriza al invocador Hierro Negro y separa al jefe del grupo para evitar la nova de fuego.",
-  ["Plunder"]="Lleva al jefe a una zona despejada para evitar atraer enemigos con su empujón.",
-  ["Durgen Dirgehammer"]="Limpia la sala y mata los dos gólems antes del jefe; prepara curas para el sangrado y el miedo.",
+  ["Saqueo"]="Lleva al jefe a una zona despejada para evitar atraer enemigos con su empujón.",
+  ["Durgen Martillo Funesto"]="Limpia la sala y mata los dos gólems antes del jefe; prepara curas para el sangrado y el miedo.",
   ["Lady Anacondra"]="Interrumpe sus curas y sueño; controla las patrullas adicionales.",
   ["Kresh"]="Reduce su elevada armadura si dispones de habilidades para ello.",
   ["Lord Cobrahn"]="Elimina las pitones, interrumpe sueño y prepara curas cuando se transforme en serpiente.",
@@ -322,10 +350,10 @@ local consejos={
   ["Mutanus el Devorador"]="Derrota a los cuatro druidas y escolta al discípulo de Naralex; controla oleadas y evita el daño de área del jefe.",
   ["Zul'Alai"]="Reserva defensivos para su enfurecimiento; disipa la ralentización del tanque.",
   ["Var'Taka"]="Elimina primero a las sacerdotisas; orienta el frontal lejos del grupo.",
-  ["Primeval Elemental"]="Prepara respiración acuática; elimina las ofrendas para invocarlo.",
+  ["Elemental primigenio"]="Prepara respiración acuática; elimina las ofrendas para invocarlo.",
   ["Capitán Alzapavor"]="Interrumpe las descargas y rompe la burbuja que atrapa al aliado.",
   ["Deathless Marrow"]="Controla las oleadas; prioriza guardianes y alterna daño al jefe y esbirros.",
-  ["Min'loth the Serpent"]="Interrumpe la descarga de área; en forma de serpiente limpia veneno y prepara miedo.",
+  ["Min'loth la Serpiente"]="Interrumpe la descarga de área; en forma de serpiente limpia veneno y prepara miedo.",
   ["Umbra"]="Raro: elimina sus múrlocs antes de que saturen al tanque.",
   ["Branquia"]="Raro: limpia enemigos cercanos y vigila la dinamita.",
   ["\"Pyromancer\" Braxton"]="Raro: el tanque debe prever el aturdimiento.",
@@ -337,14 +365,14 @@ local consejos={
   ["Rath'mael"]="Interrumpe fogonazo y cura el daño de área cercano.",
   ["Capitán de Lordaeron (raro, Horda)"]="Raro de la Horda tras los demás jefes; cuidado con su patrulla.",
 
-  ["Atrexis the Grave Knight"]="El tanque recibe desarme; recoge los esqueletos invocados y evita quitarle la amenaza.",
-  ["Lyn the Ignored"]="Invócalo con el tomo de Dalaran: libro de Arugal, foco de Molino Ámbar, runas de las alcantarillas. Disipa la maldición y cura la descarga de sombras.",
-  ["Arcane Anomaly"]="Esquiva el rayo giratorio cerca del centro, interrumpe descargas arcanas y controla los esbirros.",
-  ["Mana Devourer"]="Limpia los enemigos cercanos antes de atraerlo. Prioriza el daño antes de que el grupo se quede sin maná.",
-  ["Fel Ancient"]="Sal de los charcos y reserva habilidades para liberar a los aliados enraizados.",
-  ["Unstable Sentinel"]="Elimina los tomos hostiles cercanos. Aléjate durante su descarga de área (25 yardas).",
+  ["Atrexis el Caballero de la Tumba"]="El tanque recibe desarme; recoge los esqueletos invocados y evita quitarle la amenaza.",
+  ["Lyn el Ignorado"]="Invócalo con el tomo de Dalaran: libro de Arugal, foco de Molino Ámbar, runas de las alcantarillas. Disipa la maldición y cura la descarga de sombras.",
+  ["Anomalía Arcana"]="Esquiva el rayo giratorio cerca del centro, interrumpe descargas arcanas y controla los esbirros.",
+  ["Devorador de maná"]="Limpia los enemigos cercanos antes de atraerlo. Prioriza el daño antes de que el grupo se quede sin maná.",
+  ["Anciano vil"]="Sal de los charcos y reserva habilidades para liberar a los aliados enraizados.",
+  ["Centinela inestable"]="Elimina los tomos hostiles cercanos. Aléjate durante su descarga de área (25 yardas).",
   ["Arcanic Enigma"]="Mata primero los dos fantasmas de maná, evita el silencio y disipa Manamorph.",
-  ["Shade of the Archmage"]="Accede mediante el portal de Modera. Separa al grupo, esquiva Bounding Mana y mantén distancia de la explosión arcana.",
+  ["Sombra del archimago"]="Accede mediante el portal de Modera. Separa al grupo, esquiva Bounding Mana y mantén distancia de la explosión arcana.",
 
   ["Espinasal"]="Si eres lanzador, mantente fuera del alcance de la tormenta de polvo. El tanque debe prever ralentizaciones.",
   ["Sombradiente"]="Limpia las criaturas cercanas antes del combate. Controla o elimina los dos acompañantes; guarda aturdimientos para el enfurecimiento.",
@@ -365,7 +393,7 @@ function GL.Jefes976(query)
         if b.npc and (z=="La Ciudad Sumergida" or z=="Ruinas de Lordaeron" or z=="Ciudad de Dalaran") then out[#out+1]=L"Referencia contrastada: Icy Veins Forever (tasas observadas, no garantizadas)." end
         out[#out+1]=GL.ConsejoJefe976(b.n) or L"Estrategia de Forever pendiente de verificar."
         for _,o in ipairs(b.botin or {}) do
-          local name=o.n or (o.id and call(GetItemInfo,o.id)) or (L"Objeto".." #"..tostring(o.id or "?"))
+          local name=o.n or (o.id and call(GL.NombreObjetoCliente or GetItemInfo,o.id)) or (L"Objeto".." #"..tostring(o.id or "?"))
           local tag=""; if o.id and GL.BotinUtil then local usable,better=call(GL.BotinUtil,o.id); if better and not o.mision977 then tag=" — "..L"posible mejora" elseif usable then tag=" — "..L"utilizable" end end
           out[#out+1]="  "..name..(o.p and (" ~"..o.p.."%") or "")..tag..(o.origen977 and (" — "..L(o.origen977)) or "")..(o.mision977 and (" — "..L"Objeto de misión") or "")..(o.fuente977 and o.fuente977~=b.fuente977 and (" — "..o.fuente977) or "")..(o.pendiente977 and (" — "..L"Asociación pendiente de contraste") or "")
         end
@@ -377,12 +405,6 @@ function GL.Jefes976(query)
   if #out==0 then out[1]=L"No hay coincidencias." end
   out[#out+1]=L"Botín orientativo: los porcentajes son observaciones y los datos heredados de Classic pueden cambiar."
   return out
-end
-local function openMode(mode)
-  if GL.MostrarVentanaCompletaR10 then GL.MostrarVentanaCompletaR10() else
-    if GL.frame then GL.frame:Show(); local db=DB(); if db then db.oculto=false end end
-  end
-  if GL.AbrirModo then GL.AbrirModo(mode) end
 end
 GL.comandos=GL.comandos or {}; local cmd=GL.comandos
 cmd.buscar=function(q) if GL.AbrirBuscador976 and GL.AbrirBuscador976(q) then return end; return show(GL.Buscar976(q)) end

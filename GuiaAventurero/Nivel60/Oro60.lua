@@ -254,6 +254,7 @@ local function Fila(i)
   f.texto = GL.Texto(f, "GameFontHighlightSmall")
   if f.texto.SetJustifyH then f.texto:SetJustifyH("LEFT") end
   f.b1 = GL.CrearBoton(f, L"Ver", function(self) if self.accion then self.accion() end end, nil, 18); f.b1:SetWidth(44)
+  if GL.Ayuda then GL.Ayuda(f.b1, L"Ver", L"Abre la pestaña con el detalle de esta fila. No cambia nada del personaje.") end   -- 10.1.1 (C16 U-06)
   f.b1:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
   f.b2 = GL.CrearBoton(f, L"Fijar", function(self) if self.accion then self.accion(); if GL.Refrescar then pcall(GL.Refrescar) end end end, nil, 18); f.b2:SetWidth(44)
   f.b2:SetPoint("RIGHT", f.b1, "LEFT", -4, 0)

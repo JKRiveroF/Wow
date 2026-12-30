@@ -445,6 +445,10 @@ local function Refrescar()
   local vista = Vista()
   if ui.vistas then for _, b in ipairs(ui.vistas) do b:SetActivo(b.vista == vista) end end
   if ui.hoy then GL.Mostrar(ui.hoy, vista == "hoy") end
+  -- 10.1.1 (RC3-REAL-001): la raya separa el pie (total de oro y nota) de Personajes y Buscar objeto. Hoy no tiene pie
+  -- y su contenido se desplaza hasta abajo: con la raya fija a 38 px del borde, la raya cruzaba lo desplazado (las
+  -- tres filas del oro neto) y parecía moverse al cambiar el tamaño. En Hoy no sale.
+  if ui.raya then GL.Mostrar(ui.raya, vista ~= "hoy") end
   if vista == "hoy" and ui.hoy and GL.PintarHoy then
     for i = 1, MAX_FILAS do ui.filas[i]:Hide() end
     for i = 1, #ui.iconos do ui.iconos[i]:Hide() end
@@ -480,7 +484,7 @@ local function Refrescar()
   if busqueda ~= "" then   -- 7.5.2: resultados en lugar de la lista de personajes
     for i = 1, MAX_FILAS do ui.filas[i]:Hide() end
     local res = Buscar(busqueda)
-    local l = { C.GRIS .. L"RESULTADOS DE «" .. string.upper(busqueda) .. "»" .. C.FIN }
+    local l = { C.GRIS .. L"RESULTADOS DE «" .. GL.Mayusculas(busqueda) .. "»" .. C.FIN }
     for i = 1, math.min(#res, 12) do
       local partes = {}
       for cl, n in pairs(res[i].donde) do
@@ -491,7 +495,7 @@ local function Refrescar()
       table.insert(l, (res[i].i and ("|T" .. res[i].i .. ":14|t ") or "") .. res[i].n .. ":  " .. table.concat(partes, "  ·  "))
     end
     if #res == 0 then table.insert(l, C.GRIS .. L"Ningún personaje lo tiene (o aún no se ha visto su banco)." .. C.FIN) end
-    if #res > 12 then table.insert(l, C.GRIS .. "Y " .. (#res - 12) .. L" objetos más: escribe más letras." .. C.FIN) end
+    if #res > 12 then table.insert(l, C.GRIS .. L"Y " .. (#res - 12) .. L" objetos más: escribe más letras." .. C.FIN) end
     ui.resultados:SetText(table.concat(l, "\n"))
     lista = {}   -- 9.2: la cuenta de personajes de abajo sigue siendo la de todos (nGuardados)
   end
@@ -567,7 +571,8 @@ local function Refrescar()
         b:SetPoint("TOPLEFT", ui.det, "TOPLEFT", 8 + col * (LADO_ICONO + 3), -46 - fila * (LADO_ICONO + 3))
         b.link = m[j].l
         local icono = m[j].i
-        if not icono and GetItemIcon then icono = GetItemIcon(m[j].l) end
+        local fIcono = C_Item and C_Item.GetItemIconByID or GetItemIcon   -- 10.2.4 (EQ-REAL-001)
+        if not icono and fIcono then icono = fIcono(m[j].l) end
         b.tex:SetTexture(icono or 134400)
         b.num:SetText((m[j].c or 1) > 1 and m[j].c or "")
         b:Show()
@@ -591,6 +596,9 @@ local function Refrescar()
   ui.nota:SetText(C.GRIS .. nGuardados .. (nGuardados == 1 and L" personaje" or L" personajes") .. L". Conecta una vez con cada uno para que salga." .. C.FIN)
 end
 
+-- 10.2.4: lo que usa la vista nueva (VistaCuenta103.lua)
+GL.Cuenta103 = { Lista = Ordenados, Orden = Orden, ORDENES = ORDENES, Color = ColorClase, Duracion = Duracion, Yo = ClavePersonaje, Guardar = function() pcall(Guardar, false) end }
+
 local function CrearPanel()
   local frame = GL.frame
   if panel or not frame then return end
@@ -604,7 +612,7 @@ local function CrearPanel()
   local seg = CreateFrame("Frame", nil, frame, PLANTILLA)
   seg:SetFrameLevel((panel:GetFrameLevel() or 1) + 2)
   seg:Hide()
-  panel:HookScript("OnShow", function() seg:Show() end)
+  panel:HookScript("OnShow", function() if not panel.incrustado103 then seg:Show() end end)   -- 10.2.4: la vista nueva ya trae sus pestañas
   panel:HookScript("OnHide", function() seg:Hide() end)
   seg:SetHeight(GL.ALTO_SUB - 4)   -- 10.0.1
   seg:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", 0, 4)
@@ -677,14 +685,14 @@ local function CrearPanel()
   ui.cab:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -26); GL.UnaLinea(ui.cab)   -- 7.6.1: dentro del marco
   ui.cabOro = GL.Texto(panel, "GameFontHighlightSmall", "RIGHT")
   ui.cabOro:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -2, -26)
-  ui.cabOro:SetText(C.GRIS .. "ORO" .. C.FIN)
+  ui.cabOro:SetText(C.GRIS .. L"ORO" .. C.FIN)
   for i = 1, MAX_FILAS do
     local f = CreateFrame("Button", nil, panel)
     f:SetHeight(ALTO_FILA)
     f.par = f:CreateTexture(nil, "BACKGROUND")
     f.par:SetAllPoints(); f.par:SetColorTexture(1, 1, 1, 0.035)
     f.marca = f:CreateTexture(nil, "BACKGROUND", nil, 1)
-    f.marca:SetAllPoints(); f.marca:SetColorTexture(1, 0.82, 0, 0.12)
+    f.marca:SetAllPoints(); GL.PorTema(function() local a = GL.COLOR.acento; f.marca:SetColorTexture(a[1], a[2], a[3], 0.18) end)
     local brillo = f:CreateTexture(nil, "HIGHLIGHT")
     brillo:SetAllPoints(); brillo:SetColorTexture(1, 1, 1, 0.06)
     f.flecha = GL.Texto(f, "GameFontHighlightSmall")
@@ -761,6 +769,7 @@ local function CrearPanel()
   raya:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 38)
   raya:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 38)
   raya:SetColorTexture(1, 1, 1, 0.12)
+  ui.raya = raya   -- 10.1.1 (RC3-REAL-001)
   ui.total = GL.Texto(panel, "GameFontNormal")
   ui.total:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 2, 20)
   ui.total:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 20); GL.UnaLinea(ui.total)   -- 7.6.1: dentro del marco
@@ -819,7 +828,7 @@ end
 -- Para las pruebas
 GL._cuenta = { Ordenados = Ordenados, Guardar = Guardar, Refrescar = Refrescar, Abrir = function(k) abierto = k end, Buscar = Buscar,
   Banco = function() bancoAbierto = true; GuardarBanco() end, VerBanco = function(v) verBanco = v end,
-  Busqueda = function(t) busqueda = t or "" end, Identidad=Identidad, Cuenta=Cuenta }
+  Busqueda = function(t) busqueda = t or "" end, Identidad=Identidad, Cuenta=Cuenta, UI = function() return ui end }   -- 10.1.1: UI (pruebas)
 
 -- rc2: textos nuevos (Q28/Q29)
 if GL.AnadirIngles then GL.AnadirIngles({

@@ -29,6 +29,7 @@ local function Entero(v) return type(v) == "number" and v == v and v >= 0 and v 
 
 -- true (lo tienes), false (no) o nil (el cliente no lo dice)
 local function Tengo(id)
+  local IsEquippedItem = IsEquippedItem or C_Item and C_Item.IsEquippedItem   -- 10.2.4 (EQ-REAL-001)
   local eq = IsEquippedItem and Seguro(IsEquippedItem, id)
   if eq == true then return true end
   local n = GL.InventarioProfesion975 and Seguro(GL.InventarioProfesion975, id)
@@ -188,6 +189,7 @@ local function Abrir(modo, antes)
   end
 end
 local function NombreObjeto(o)
+  local GetItemInfo = GetItemInfo or C_Item and C_Item.GetItemInfo   -- A11-D22
   local n = GetItemInfo and Seguro(GetItemInfo, o.id)
   if type(n) == "string" and n ~= "" then return n end
   return GL.ingles and (o.ing or o.n) or o.n or ("#" .. tostring(o.id))
@@ -209,7 +211,7 @@ function P.Filas()
       ayuda2 = sig and (L"Fija como objetivo: " .. NombreObjeto(sig) .. (sig.fuente and (" (" .. sig.fuente .. ")") or "")) or nil })
   else
     table.insert(filas, { etiqueta = L"EQUIPO", texto = GRIS .. L"Sin lista de antes de banda para tu clase en la guía." .. "|r",
-      boton = L"Ver", accion = Abrir("equipo") })
+      boton = L"Ver", accion = function() if GL.AbrirEquipo103 then GL.AbrirEquipo103("plan") end end })
   end
   -- hechizos
   local h = P.RangosMaximos()
@@ -276,6 +278,7 @@ local function Fila(i)
   f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -15)
   if f.texto.SetJustifyH then f.texto:SetJustifyH("LEFT") end
   f.b1 = GL.CrearBoton(f, L"Ver", function(self) if self.accion then self.accion() end end, nil, 18); f.b1:SetWidth(44)
+  if GL.Ayuda then GL.Ayuda(f.b1, L"Ver", L"Abre la pestaña con el detalle de esta fila. No cambia nada del personaje.") end   -- 10.1.1 (C16 U-06)
   f.b1:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
   f.b2 = GL.CrearBoton(f, L"Fijar", function(self) if self.accion then self.accion(); if GL.Refrescar then pcall(GL.Refrescar) end end end, nil, 18); f.b2:SetWidth(44)
   f.b2:SetPoint("RIGHT", f.b1, "LEFT", -4, 0)

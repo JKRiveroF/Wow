@@ -51,6 +51,13 @@ local function Crear()
   av:Hide()
 end
 
+-- 10.1.1 (A11-D18): el destino se llama «Entregar: Misión (PNJ)»; en el aviso basta con quién la recoge
+local function Quien(d)
+  local n = tostring(d.n or "")
+  local pnj = n:match("(%b())$")
+  if pnj and #pnj > 2 then return pnj:sub(2, -2) end
+  return d.n or d.z
+end
 -- Si el paso ya no tiene objetivos por hacer: dónde entregar
 local function DondeEntregar()
   if not GL.PasoActual then return nil end
@@ -59,17 +66,17 @@ local function DondeEntregar()
   local quedan, entrega = false, nil
   for _, d in ipairs(p.wp) do
     if d.a == "C" and GL.DestinoHecho(d) ~= true then quedan = true end
-    if d.a == "T" and not entrega then entrega = d end
+    if d.a == "T" and not entrega and GL.DestinoHecho(d) ~= true then entrega = d end   -- la que falta, no una ya entregada
   end
   if quedan then return nil end
-  if entrega then return entrega.n or entrega.z or L"el siguiente destino" end
-  local R, db = GL.RUTA, DB()
-  local sig = GL.PasoDespues and R and select(2, pcall(function()
-    local s2, p2 = GL.PasoDespues(db.seccion, db.paso)
-    return s2 and GL.PasoDisponible(R.secciones[s2].pasos[p2])
+  if entrega then return Quien(entrega) or L"el siguiente destino" end
+  local R = GL.RUTA
+  local sig = GL.ProximosPasos and R and select(2, pcall(function()
+    local proximo = GL.ProximosPasos(1)[1]
+    return proximo and proximo.paso
   end))
   if type(sig) == "table" then
-    for _, d in ipairs(sig.wp or {}) do if d.a == "T" then return d.n or d.z end end
+    for _, d in ipairs(sig.wp or {}) do if d.a == "T" and GL.MisionEnDiario(d.q) ~= false then return Quien(d) end end   -- solo una que lleves
   end
   return nil
 end
@@ -94,16 +101,16 @@ local function Mostrar(nombre, x, y)
   local revision = revisionAviso
   local ruta = GL.RUTA
   local seccion, paso
-  if GL.PasoActual then seccion, paso = GL.PasoActual() end
+  -- A11-D18: por posición; la tabla del paso se vuelve a crear cuando cambia el diario
+  if GL.PasoActual and GL.PasoActual() then seccion, paso = DB().seccion, DB().paso end
   local function Mirar()
     if revision ~= revisionAviso or Modo() ~= "grande" or not av:IsShown() then return end
     if not ruta or not paso or GL.RUTA ~= ruta or not GL.PasoActual then return end
-    local s, p = GL.PasoActual()
-    if s ~= seccion or p ~= paso then return end
+    if not GL.PasoActual() or DB().seccion ~= seccion or DB().paso ~= paso then return end
     local ok, donde = pcall(DondeEntregar)
     if ok and donde then
       -- La flecha puede estar en otro destino (o pertenecer a Questie).
-      av.pie.texto:SetText(L"Misión lista: entrégala en " .. C.AZUL .. tostring(donde) .. C.FIN)
+      av.pie.texto:SetText(L"Misión lista. Entrega: " .. C.AZUL .. tostring(donde) .. C.FIN)
       av.pie:SetWidth((av.pie.texto:GetStringWidth() or 300) + 28)
       av.pie:Show()
     end

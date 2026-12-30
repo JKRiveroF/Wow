@@ -53,7 +53,7 @@ GL.AvisoReserva = function(precio)
   local ahora = (GetTime and GetTime()) or 0
   if ahora - avisado < 30 then return end
   avisado = ahora
-  local txt = GetMoneyString and GetMoneyString(r) or (math.floor(r / 10000) .. " o")
+  local txt = GetMoneyString and GetMoneyString(r) or (math.floor(r / 10000) .. L" o")
   GL.Mensaje(L"no compro solo: guardas " .. txt .. L" para el 40 (Ajustes › Avisos › Reservar oro). Pulsa «Aprender» en el panel para comprar igual.")
 end
 

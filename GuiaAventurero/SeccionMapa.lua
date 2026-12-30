@@ -61,7 +61,7 @@ end
 local function Corto(t)
   t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%[(.-)%]", "«%1»")
   t = t:match("^(.-)[%.:;]%s") or t
-  if #t > 60 then t = t:sub(1, 60) .. "…" end
+  if #t > 60 then t = GL.Cortar(t, 60) .. "…" end
   return t
 end
 
@@ -80,8 +80,7 @@ local function Dibujar()
   local idMapa, lienzo = mapa:GetMapID(), mapa:GetCanvas()
   if type(lienzo) ~= "table" or not lienzo.GetWidth then return end
   local db = DB()
-  local sec = GL.RUTA.secciones[db.seccion or 1]
-  if not sec then return end
+  local tramo, puesto = GL.PuestoTramo(); local sec = GL.RUTA.secciones[tramo or 1]; if not sec then return end
   if not capa or capa:GetParent() ~= lienzo then
     if capa then capa:Hide() end
     capa = CreateFrame("Frame", nil, lienzo)
@@ -97,16 +96,17 @@ local function Dibujar()
   local cuenta = GL.TiemposCuentaRuta and GL.TiemposCuentaRuta() or {}
   -- un punto por paso: su primer destino en este mapa
   local lista = {}
-  for i, p in ipairs(sec.pasos) do
+  local enBase = tramo == db.seccion and not (sec.pasos[db.paso] or {}).extra; local pasos = sec.pasos
+  for i, j in ipairs(GL.PasosDeSeccion(tramo)) do local p = pasos[j]   -- i: puesto en el orden de visita
     for _, d in ipairs(p.wp or {}) do
-      if d.m == idMapa and d.x and d.y then table.insert(lista, { i = i, p = p, x = d.x, y = d.y }); break end
+      if d.m == idMapa and d.x and d.y then table.insert(lista, { i = i, j = j, p = p, x = d.x, y = d.y }); break end
     end
   end
   local nl, np = 0, 0
   for k, e in ipairs(lista) do
     local ok, est = pcall(GL.EstadoPaso, e.p)
-    e.hecho = (ok and est == "hecho") or e.i < (db.paso or 1)
-    e.color = (e.i == db.paso) and ac or (e.hecho and VERDE or GRIS)
+    e.hecho = (ok and est == "hecho") or e.i < puesto
+    e.color = (enBase and e.i == puesto) and ac or (e.hecho and VERDE or GRIS)
     e.px, e.py = e.x / 100 * ancho, -e.y / 100 * alto
     local n = Nodo(k)
     n:ClearAllPoints()
@@ -115,7 +115,7 @@ local function Dibujar()
   for k, e in ipairs(lista) do
     if k > 1 then
       local a = lista[k - 1]
-      local col = (a.hecho and e.hecho) and VERDE or ((e.i <= (db.paso or 1)) and ac or GRIS)
+      local col = (a.hecho and e.hecho) and VERDE or ((e.i <= puesto) and ac or GRIS)
       local l = Linea(k)
       if l then
         nl = nl + 1
@@ -145,19 +145,19 @@ local function Dibujar()
   end
   for k, e in ipairs(lista) do
     local n = Nodo(k)
-    local tam = ((e.i == db.paso) and 24 or 19) / escala
+    local tam = ((e.i == puesto) and 24 or 19) / escala
     n:SetSize(tam, tam)
     n:ClearAllPoints()
     n:SetPoint("CENTER", lienzo, "TOPLEFT", e.px, e.py)
     n.disco:SetVertexColor(e.color[1], e.color[2], e.color[3], 1)
-    n.num:SetText(e.hecho and e.i ~= db.paso and "" or tostring(e.i))
+    n.num:SetText(e.hecho and e.i ~= puesto and "" or tostring(e.i))
     if n.num.SetScale then n.num:SetScale(1 / escala) end
     n.i, n.paso, n.titulo, n.hecho = e.i, e.p, Corto(e.p.t), e.hecho
     n.tipo = GL.TipoPaso and select(2, GL.TipoPaso(e.p)).n or nil
-    n.t = GL.EstimarPaso and select(1, GL.EstimarPaso(db.seccion, e.i)) or nil
-    local v = cuenta and cuenta[db.seccion .. ":" .. e.i]
+    n.t = GL.EstimarPaso and select(1, GL.EstimarPaso(tramo, e.j)) or nil
+    local v = cuenta and cuenta[tramo .. ":" .. e.j]
     n.xp = type(v) == "table" and type(v.xp) == "number" and v.xp > 0 and v.xp or nil
-    n:SetFrameLevel(capa:GetFrameLevel() + ((e.i == db.paso) and 3 or 1))
+    n:SetFrameLevel(capa:GetFrameLevel() + ((e.i == puesto) and 3 or 1))
     n:Show()
   end
 end

@@ -1,9 +1,9 @@
 -- Mascotas.lua (9.3): botón Mascotas de la barra lateral. Solo lo ven los cazadores y los brujos.
 --  · Cazador: Familias (las 18 familias (Zorro nuevo, Búho renombrado Ave rapaz) y sus bestias por nivel), Mis mascotas (la activa y las del establo) y
 --    Establos, con dos subpestañas: Mascotas guardadas y Maestros de establos (con los instructores de mascotas
---    de tu facción, con Llevarme).
+--    de tu facción, con Llévame).
 --  · Brujo: Demonios (cada demonio, su misión y sus habilidades), Mis demonios (el activo y los que sabes invocar)
---    e Instructores (instructores de demonios de tu facción, con Llevarme).
+--    e Instructores (instructores de demonios de tu facción, con Llévame).
 -- Datos de bestias y PNJ en Bestias.lua. Creado por JKRiveroF.
 local _, GL = ...
 if type(GL) ~= "table" or not GL.colores then return end
@@ -19,6 +19,7 @@ local function Clase() return UnitClass and select(2, UnitClass("player")) end
 local function EsCazador() return Clase() == "HUNTER" end
 local function EsBrujo() return Clase() == "WARLOCK" end
 local function Lado() return (UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "H" or "A" end
+local NIVEL_DOMA = 10   -- la misión de la primera doma (MisionesClase.lua)
 local function NivelJugador() return (UnitLevel and UnitLevel("player")) or 1 end
 local function DB() if type(GuiaAventureroDB) ~= "table" then return {} end return GuiaAventureroDB end
 
@@ -282,7 +283,7 @@ local function TextoFicha(e)
   return table.concat(l, "\n")
 end
 
--- Destino de Llevarme para la ficha
+-- Destino de Llévame para la ficha
 local function DestinoFicha(e)
   if pest == "demonios" then
     local c = ComoDemonio(e)
@@ -335,7 +336,7 @@ local function Cabecera()
     else
       table.insert(l, C.GRIS .. L"No tienes ninguna mascota fuera." .. C.FIN)
     end
-    table.insert(l, C.GRIS .. L"Puedes domesticar bestias hasta tu nivel (" .. NivelJugador() .. L"). Tus mascotas:" .. C.FIN)
+    if NivelJugador() >= NIVEL_DOMA then table.insert(l, C.GRIS .. L"Puedes domesticar bestias hasta tu nivel (" .. NivelJugador() .. L"). Tus mascotas:" .. C.FIN) end
   elseif pest == "mias" then
     if hay then
       table.insert(l, C.AMARILLO .. L"Activo: " .. C.FIN .. ((UnitName and UnitName("pet")) or "?") .. C.GRIS .. " · " .. (FamiliaMascota() or "?") .. C.FIN)
@@ -344,6 +345,7 @@ local function Cabecera()
     else
       table.insert(l, C.GRIS .. L"No tienes ningún demonio fuera." .. C.FIN)
     end
+    local GetItemCount = GetItemCount or C_Item and C_Item.GetItemCount   -- A11-D22
     local frag = GetItemCount and GetItemCount(6265) or 0
     table.insert(l, C.AMARILLO .. L"Fragmentos de alma: " .. C.FIN .. (frag or 0) .. C.GRIS .. TxtBrujo(" (abisario, sayaad y manáfago: comprueba los reactivos; infernal y fatalidad usan otros)"," (Voidwalker, Sayaad and Felhunter: check reagents; Inferno and Doom use others)") .. C.FIN)
     table.insert(l, C.GRIS .. L"Demonios que sabes invocar:" .. C.FIN)
@@ -353,9 +355,9 @@ local function Cabecera()
     table.insert(l, C.AMARILLO .. L"Establo: " .. C.FIN .. (huecos and (n .. L" de " .. huecos .. L" huecos ocupados") or L"abre el establo una vez para verlo") .. C.GRIS .. L" (hasta 2 huecos en Classic)" .. C.FIN)
     table.insert(l, C.GRIS .. L"Se actualiza cada vez que abres el establo con un maestro de establos." .. C.FIN)
   elseif pest == "establos" then
-    table.insert(l, C.GRIS .. L"Maestros de establos de tu facción (clic: Llevarme). Primero los de tu zona:" .. C.FIN)
+    table.insert(l, C.GRIS .. L"Maestros de establos de tu facción (clic: Llévame). Primero los de tu zona:" .. C.FIN)
   elseif pest == "instructores" then
-    table.insert(l, C.GRIS .. L"Instructores de demonios de tu facción: venden los grimorios con los rangos nuevos de las habilidades de tus demonios (clic: Llevarme)." .. C.FIN)
+    table.insert(l, C.GRIS .. L"Instructores de demonios de tu facción: venden los grimorios con los rangos nuevos de las habilidades de tus demonios (clic: Llévame)." .. C.FIN)
   end
   return table.concat(l, "\n")
 end
@@ -385,11 +387,12 @@ local function Filas()
   local r = {}
   if pest == "mias" and EsCazador() then
     local actual = UnitExists and UnitExists("pet") and UnitName and UnitName("pet")
-    if actual then table.insert(r, { t = actual, d = C.VERDE .. "activa" .. C.FIN .. " · " .. (FamiliaMascota() or ""), marca = true, icono = (GetPetIcon and GetPetIcon()) }) end
+    if actual then table.insert(r, { t = actual, d = C.VERDE .. L"activa" .. C.FIN .. " · " .. (FamiliaMascota() or ""), marca = true, icono = (GetPetIcon and GetPetIcon()) }) end
     for _, p in ipairs(DB().establo or {}) do
       if p.n ~= actual then table.insert(r, { t = p.n, d = L"en el establo · " .. (p.f or "?") .. (p.nv and (L" · nivel " .. p.nv) or ""), marca = true, icono = p.icono }) end
     end
-    if #r == 0 then table.insert(r, { t = C.GRIS .. L"Ninguna todavía" .. C.FIN, d = L"Domestica una bestia (pestaña Familias) o abre el establo para apuntar las tuyas." }) end
+    if #r == 0 then table.insert(r, { t = C.GRIS .. L"Ninguna todavía" .. C.FIN, d = NivelJugador() < NIVEL_DOMA and TxtBrujo("Al nivel 10, tu instructor te da la misión para domesticar la primera.", "At level 10, your trainer gives you the quest to tame your first one.")
+      or L"Domestica una bestia (pestaña Familias) o abre el establo para apuntar las tuyas." }) end
   elseif pest == "mias" then
     for _, d in ipairs(GL.demonios) do
       local sabe = ConoceInvocacion(d)
@@ -444,7 +447,7 @@ local function RefrescarRejilla()
   ui.altoFicha = ALTO_FICHA
   local ficha = sel or (pest == "familias" and fam and familiaDe[fam]) or nil
   if ficha then
-    ui.fichaTitulo:SetText(string.upper(NombreEntrada(ficha) or "?") .. ((ficha.ing and ficha.ing ~= ficha.n) and (C.GRIS .. "  (" .. (GL.ingles and ficha.n or ficha.ing) .. ")" .. C.FIN) or ""))
+    ui.fichaTitulo:SetText(GL.Mayusculas(NombreEntrada(ficha) or "?") .. ((ficha.ing and ficha.ing ~= ficha.n) and (C.GRIS .. "  (" .. (GL.ingles and ficha.n or ficha.ing) .. ")" .. C.FIN) or ""))
     ui.fichaTexto:SetText(TextoFicha(ficha))
     local destino = DestinoFicha(ficha)
     ui.destino = destino
@@ -456,7 +459,8 @@ local function RefrescarRejilla()
     ui.ficha:Hide()
   end
   local alto = (panel:GetHeight() or 400) - 54 - (ficha and ui.altoFicha or 0) - 8
-  local filas = math.max(1, math.floor(alto / ALTO_CELDA))
+  local paso = ALTO_CELDA + ((pest == "familias" and fam) and 10 or 0)   -- los nombres de las bestias ocupan dos líneas
+  local filas = math.max(1, math.floor(alto / paso))
   local total = math.ceil(#lista / COLUMNAS)
   desde = math.max(0, math.min(desde, total - filas))
   local ancho = (panel:GetWidth() or 400) / COLUMNAS
@@ -471,7 +475,7 @@ local function RefrescarRejilla()
         celda.e = e
         celda:SetWidth(ancho - 4)
         celda:ClearAllPoints()
-        celda:SetPoint("TOPLEFT", panel, "TOPLEFT", c * ancho + 2, -54 - f * ALTO_CELDA)
+        celda:SetPoint("TOPLEFT", panel, "TOPLEFT", c * ancho + 2, -54 - f * paso)
         celda.icono:SetTexture(Icono(e))
         local vivo = Vivo(e)
         if celda.icono.SetDesaturated then celda.icono:SetDesaturated(not vivo) end
@@ -502,9 +506,10 @@ local function RefrescarRejilla()
   ui.pie:ClearAllPoints()
   ui.pie:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, (ficha and ui.altoFicha or 0) + 8)
   ui.pie:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-  ui.pie:SetText(total > filas and (C.GRIS .. L"Filas " .. (desde + 1) .. "-" .. math.min(total, desde + filas) .. L" de " .. total .. L" (rueda del ratón)" .. C.FIN) or "")
+  ui.pie:SetText(total > filas and (C.GRIS .. L"Filas " .. (desde + 1) .. "-" .. math.min(total, desde + filas) .. L" de " .. total .. C.FIN) or "")
 end
 
+local function Detalle(d) return C.GRIS .. (d.d or "") .. C.FIN .. (d.destino and (C.AMARILLO .. L"  · Llévame" .. C.FIN) or "") end
 local function RefrescarLista()
   ui.ficha:Hide()
   ui.cab:SetText(Cabecera())
@@ -513,34 +518,49 @@ local function RefrescarLista()
   ui.cab:ClearAllPoints()
   ui.cab:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -ArribaLista())
   ui.cab:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-  local caben = math.max(1, math.floor(((panel:GetHeight() or 400) - ArribaLista() - altoCab - 20) / ALTO_FILA))
-  desde = math.max(0, math.min(desde, #filas - caben))
-  local n = 0
-  for i = 1, caben do
+  -- cada fila mide lo que su detalle: si no cabe en una línea, ocupa dos (antes salía cortado)
+  local sitio = math.max(ALTO_FILA, (panel:GetHeight() or 400) - ArribaLista() - altoCab - 20)
+  local anchoTexto = math.max(100, (panel:GetWidth() or 320) - 34)
+  ui.medida:SetWidth(anchoTexto)
+  local function Alto(d)
+    ui.medida:SetText(Detalle(d))
+    return math.max(ALTO_FILA, 15 + math.ceil(ui.medida:GetStringHeight() or 12) + 5)
+  end
+  local tope, resto = #filas, sitio   -- hasta dónde se puede bajar: la última página, llena
+  while tope > 0 and resto >= Alto(filas[tope]) do resto = resto - Alto(filas[tope]); tope = tope - 1 end
+  desde = math.max(0, math.min(desde, math.min(tope, #filas - 1)))
+  local n, y = 0, 0
+  for i = 1, #filas - desde do
     local d = filas[desde + i]
-    if d then
+    local alto = Alto(d)
+    if n > 0 and y + alto > sitio then break end
+    do
       n = n + 1
       local f = ui.filas[n]
       if not f then f = ui.CrearFila(); ui.filas[n] = f end
       f.d = d
       f:ClearAllPoints()
-      f:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -ArribaLista() - altoCab - (i - 1) * ALTO_FILA)
+      f:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -ArribaLista() - altoCab - y)
+      f:SetHeight(alto - 2)
+      y = y + alto
       f:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
       f.icono:SetTexture(d.icono)
       GL.Mostrar(f.icono, d.icono ~= nil)
       PonerMarca(f.marca, d.marca)
       f.texto:SetText(d.t or "")
-      f.detalle:SetText(C.GRIS .. (d.d or "") .. C.FIN .. (d.destino and (C.AMARILLO .. L"  · Llevarme" .. C.FIN) or ""))
+      f.detalle:SetWidth(anchoTexto)
+      f.detalle:SetText(Detalle(d))
       f:Show()
     end
   end
   for i = n + 1, #ui.filas do ui.filas[i]:Hide() end
+  local caben = n
   local titulos = { mias = EsCazador() and L"tus mascotas" or L"tus demonios", establos = L"establos", instructores = L"instructores de demonios" }
   ui.titulo:SetText(L"Mascotas" .. C.GRIS .. "  · " .. (titulos[pest] or "") .. C.FIN)
   ui.pie:ClearAllPoints()
   ui.pie:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, 4)
   ui.pie:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
-  ui.pie:SetText(#filas > caben and (C.GRIS .. (desde + 1) .. "-" .. math.min(#filas, desde + caben) .. L" de " .. #filas .. L" (rueda del ratón)" .. C.FIN) or "")
+  ui.pie:SetText(#filas > caben and (C.GRIS .. (desde + 1) .. "-" .. math.min(#filas, desde + caben) .. L" de " .. #filas .. C.FIN) or "")
 end
 
 local function Refrescar()
@@ -550,7 +570,10 @@ local function Refrescar()
   for _, t in ipairs(tabs) do if t[1] == pest then ok = true end end
   if not ok then pest = tabs[1][1] end
   for i = 1, #ui.pest do ui.pest[i]:SetActivo(ui.pest[i].clave == pest) end
-  GL.Mostrar(ui.volver, pest == "familias" and fam ~= nil)
+  -- las pestañas se reparten el ancho: con la ventana estrecha, la cuarta se salía por la derecha
+  local ancho = math.min(110, ((panel:GetWidth() or 320) - 4 * (#ui.pest - 1)) / math.max(1, #ui.pest))
+  for i = 1, #ui.pest do ui.pest[i]:SetWidth(ancho) end
+  if ui.pest[1].clave == "familias" then ui.pest[1].texto:SetText(fam and L"< Familias" or L"Familias") end   -- dentro de una familia, la pestaña vuelve
   for i = 1, #ui.subs do GL.Mostrar(ui.subs[i], pest == "establos"); ui.subs[i]:SetActivo(ui.subs[i].clave == subEst) end
   local rejilla = Rejilla()
   GL.Mostrar(ui.cab, not rejilla)
@@ -630,8 +653,7 @@ local function CrearFila()
   f.texto:SetPoint("RIGHT", f, "RIGHT", -4, 0)
   f.detalle = GL.Texto(f, "GameFontHighlightSmall")
   f.detalle:SetPoint("TOPLEFT", f, "TOPLEFT", 30, -15)
-  f.detalle:SetPoint("RIGHT", f, "RIGHT", -4, 0)
-  if GL.UnaLinea then GL.UnaLinea(f.texto); GL.UnaLinea(f.detalle) end
+  if GL.UnaLinea then GL.UnaLinea(f.texto) end
   local brillo = f:CreateTexture(nil, "HIGHLIGHT")
   brillo:SetAllPoints()
   brillo:SetColorTexture(1, 1, 1, 0.05)
@@ -662,7 +684,6 @@ local function CrearPanel()
       if clave == "rangos" then if GL.AbrirRangosMascota then GL.AbrirRangosMascota() end return end   -- 9.4: CazadorBrujo94.lua
       pest, fam, sel, desde = clave, nil, nil, 0; Refrescar()
     end, nil, 20)
-    b:SetWidth(#tabs > 3 and 84 or 96)
     b.clave = clave
     if i == 1 then b:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -22) else b:SetPoint("LEFT", ui.pest[i - 1], "RIGHT", 4, 0) end
     ui.pest[i] = b
@@ -677,10 +698,9 @@ local function CrearPanel()
     b:Hide()
     ui.subs[i] = b
   end
-  ui.volver = GL.CrearBoton(panel, L"< Familias", function() fam, desde, sel = nil, 0, nil; Refrescar() end, nil, 20)
-  ui.volver:SetWidth(84)
-  ui.volver:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -22)
-  ui.volver:Hide()
+  ui.medida = GL.Texto(panel, "GameFontHighlightSmall")   -- solo para medir cuánto ocupa un detalle
+  ui.medida:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, 0)
+  ui.medida:SetAlpha(0)
   ui.cab = GL.Texto(panel, "GameFontHighlightSmall")
   ui.cab:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -54)
   ui.cab:SetPoint("RIGHT", panel, "RIGHT", 0, 0)
@@ -705,7 +725,7 @@ local function CrearPanel()
   ui.fichaTexto:SetPoint("TOPLEFT", ficha, "TOPLEFT", 12, -24)
   ui.fichaTexto:SetPoint("RIGHT", ficha, "RIGHT", -8, 0)
   if ui.fichaTexto.SetSpacing then ui.fichaTexto:SetSpacing(2) end
-  ui.llevar = GL.CrearBoton(ficha, L"Llevarme", function()
+  ui.llevar = GL.CrearBoton(ficha, L"Llévame", function()
     if ui.destino and GL.SeguirDesvio then GL.SeguirDesvio(ui.destino) end
   end, nil, 20, "accion")
   ui.llevar:SetWidth(110)
@@ -747,7 +767,7 @@ table.insert(GL.alIniciar, function()
 end)
 
 do
-  local f = CreateFrame and CreateFrame("Frame")
+  local f = CreateFrame and GL.MarcoInicio(CreateFrame("Frame"))
   if f then
     for _, ev in ipairs({ "PLAYER_ENTERING_WORLD", "UNIT_PET", "PET_STABLE_SHOW", "PET_STABLE_UPDATE" }) do pcall(f.RegisterEvent, f, ev) end
     f:SetScript("OnEvent", function(_, ev, unidad)
@@ -759,6 +779,9 @@ do
   end
 end
 
+-- 10.2.4: lo que usa la vista nueva (VistaMascotas103.lua)
+GL.Mascotas103 = { Bestias = Bestias, FamiliaDe = function(id) Bestias(); return familiaDe[id] end, LaTengo = LaTengo, EsRara = EsRara, PNJ = PNJDeMiLado, Nombre = NombreEntrada,
+  Habilidades = HabilidadesMascota, Familia = FamiliaMascota, Conoce = ConoceInvocacion, Como = ComoDemonio, Rangos = rangosDemonios, Nivel = NivelJugador, EsCazador = EsCazador, NIVEL_DOMA = NIVEL_DOMA }
 -- Para las pruebas
 GL._mascotas = { Abrir = function(p, f, e, s) pest, fam, sel, desde = p, f, e, 0; if s then subEst = s end; Refrescar() end, Rejilla = function() return ListaRejilla() end,
   Filas = function() return Filas() end, Cabecera = function() return Cabecera() end, Ficha = function(e) return TextoFicha(e) end,

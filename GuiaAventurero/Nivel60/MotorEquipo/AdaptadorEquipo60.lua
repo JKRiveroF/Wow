@@ -21,6 +21,7 @@ function M.Nuevo(util,api,elegibilidad,evidencias,sellos,build)
     if idlink(i.enlace)~=id or (type(obj)=='string' and i.enlace~=obj) then return res('pendiente','identidad') end
     if not texto(i.nombre) or not entero(i.nivelReq) or not entero(i.nivel) or not entero(i.clase) or not entero(i.subclase) or type(i.ranura)~="string" then return res('pendiente','metadatos') end
     local d={id=id,nombre=i.nombre,enlace=i.enlace,nivel=i.nivelReq,ilvl=i.nivel,claseObjeto=i.clase,subclase=i.subclase,tipoRanura=i.ranura,fuente='cliente'}
+    if entero(i.calidad) then d.calidad=i.calidad end
     if i.ranura=='INVTYPE_NON_EQUIP' or i.ranura=='' then return res('noaplica','noequipable',d) end
     if not slots[i.ranura] or (i.clase~=2 and i.clase~=4) then return res('pendiente','tipo_ranura',d) end
     d.equipable=true;d.ranuras={};for _,s in ipairs(slots[i.ranura]) do d.ranuras[s]=true end
@@ -45,7 +46,7 @@ function M.Nuevo(util,api,elegibilidad,evidencias,sellos,build)
     if not ok or not entero(n) or not c or not texto(cl) or not f or (fac~='Alliance' and fac~='Horde') or not texto(especializacion) then return res('pendiente','perfil') end
     local p={nivel=n,clase=cl,faccion=fac,especializacion=especializacion};local q,dual=call(api.CanDualWield);if q and type(dual)=='boolean' then p.dual=dual end
     -- No se deduce competencia, rango ni ampliación Artisan por clase o reputación.
-    if type(extra)=='table' then for _,k in ipairs({'competencias','rangoPvP','artisanAmpliado'}) do p[k]=cloneRule(extra[k]) end end
+    if type(extra)=='table' then for _,k in ipairs({'competencias','rangoPvP','artisanAmpliado','requiereDosDagas','copiasDisponibles'}) do p[k]=cloneRule(extra[k]) end end
     return res('ok','perfil',p)
   end
   function A.ConfiguracionActual()
@@ -64,6 +65,14 @@ function M.Nuevo(util,api,elegibilidad,evidencias,sellos,build)
     local final={};for s,i in pairs(piezas) do final[s]=i end;final[destino]=r.datos
     if destino==16 and r.datos.dosManos then final[17]=nil end
     local v=elegibilidad.Configuracion(final,p);if v.estado~='elegible' then return v end
+    -- Un anillo, abalorio o arma ya equipado no acredita una segunda copia.
+    for s,i in pairs(final) do
+      if s~=destino and i.id==r.datos.id then
+        local n=type(p.copiasDisponibles)=='table' and p.copiasDisponibles[i.id]
+        if not entero(n) then return res('pendiente','copias') end
+        if n<2 then return res('noaplica','copias') end
+      end
+    end
     local o=elegibilidad.Obtencion(origen,p,modo);if o.estado~='elegible' then return o end
     return res('elegible','candidato',{item=r.datos,final=final})
   end

@@ -27,8 +27,8 @@ local function Oro(c)
   local signo = c < 0 and "-" or "+"
   c = math.abs(c)
   local o, p = math.floor(c / 10000), math.floor((c % 10000) / 100)
-  if o > 0 then return signo .. o .. " o " .. p .. " p" end
-  return signo .. p .. " p " .. (c % 100) .. " c"
+  if o > 0 then return signo .. o .. L" o" .. " " .. p .. L" p" end
+  return signo .. p .. L" p" .. " " .. (c % 100) .. " c"
 end
 
 -- XP total desde el nivel 1 (para restar aunque subas de nivel)
@@ -42,7 +42,15 @@ local function Dinero() return Num(GetMoney and GetMoney()) or 0 end
 
 -- Lo que se está midiendo de la sección en la que estás (se guarda: sobrevive a salir del juego)
 local marca = nil   -- GetTime() desde el que se cuenta el tiempo de esta sesión
-local function Actual() return DB().resumenActual end
+local CUENTAS = { "paso", "seg", "nivel", "xp", "oro", "muertes", "misiones" }
+-- A11-D11: con un campo dañado en el guardado, el aviso «resumen de sección» salía en cada repintado. Lo que no es un
+-- número se descarta; si lo dañado es la sección, se empieza a medir de nuevo.
+local function Actual()
+  local a = DB().resumenActual
+  if type(a) ~= "table" or type(a.s) ~= "number" then return nil end
+  for _, k in ipairs(CUENTAS) do if a[k] ~= nil and type(a[k]) ~= "number" then a[k] = nil end end
+  return a
+end
 local function Empezar(s)
   DB().resumenActual = { s = s, seg = 0, nivel = Num(UnitLevel and UnitLevel("player")) or 1, xp = XPTotal(), oro = Dinero(), muertes = 0, misiones = 0 }
   marca = Ahora()
@@ -60,7 +68,7 @@ local function Comparar(s)
   local sec = GL.RUTA and GL.RUTA.secciones[s]
   if not sec then return nil end
   local media, todos, peor, peorT = 0, true, nil, 0
-  for i = 1, #sec.pasos do
+  for _, i in ipairs(GL.PasosDeSeccion(s)) do
     local v = cuenta[s .. ":" .. i]
     if type(v) == "table" and Num(v.t) and (Num(v.n) or 1) >= 2 then media = media + v.t else todos = false end
     local t = Num(mios[s .. ":" .. i])
@@ -72,7 +80,7 @@ end
 local function Corto(t)
   t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%[(.-)%]", "«%1»")
   t = t:match("^(.-)[%.:;]%s") or t
-  if #t > 50 then t = t:sub(1, 50) .. "…" end
+  if #t > 50 then t = GL.Cortar(t, 50) .. "…" end
   return t
 end
 
@@ -81,9 +89,9 @@ local function Cerrar(a)
   local s = a.s
   local r = {
     s = s, titulo = GL.RUTA and GL.RUTA.secciones[s] and GL.RUTA.secciones[s].titulo, seg = math.floor(a.seg or 0),
-    nivel0 = a.nivel, nivel1 = Num(UnitLevel and UnitLevel("player")) or a.nivel, xp = math.max(0, XPTotal() - (a.xp or 0)),
+    nivel0 = a.nivel or Num(UnitLevel and UnitLevel("player")), nivel1 = Num(UnitLevel and UnitLevel("player")) or a.nivel, xp = math.max(0, XPTotal() - (a.xp or 0)),
     oro = Dinero() - (a.oro or 0), muertes = a.muertes or 0, misiones = a.misiones or 0,
-    pasos = GL.RUTA and GL.RUTA.secciones[s] and #GL.RUTA.secciones[s].pasos or 0,
+    pasos = GL.RUTA and GL.RUTA.secciones[s] and #GL.PasosDeSeccion(s) or 0,
     fecha = tostring((date and date("%d-%m-%Y")) or "?"),
   }
   local media, peor, peorT = Comparar(s)
@@ -106,7 +114,7 @@ local function Caja(padre, x, y, w, etiqueta)
   GL.Caja(f, GL.COLOR.caja, GL.COLOR.cajaBorde)
   f.etq = GL.Texto(f, "GameFontDisableSmall")
   f.etq:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -5)
-  f.etq:SetText(string.upper(etiqueta))
+  f.etq:SetText(GL.Mayusculas(etiqueta))
   f.valor = GL.Texto(f, "GameFontHighlight")
   f.valor:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -19)
   return f
@@ -126,13 +134,19 @@ local function Crear()
   if GL.Acento then GL.Acento(ven, 3) end
   if UISpecialFrames then GL.RegistrarCierreEscapeR13("GuiaAventureroResumen") end
   ui.icono = ven:CreateTexture(nil, "ARTWORK")
-  ui.icono:SetSize(30, 30)
-  ui.icono:SetPoint("TOP", ven, "TOP", 0, -12)
+  -- 10.2.4: cabecera de ficha, como en el resto de las vistas (icono a la izquierda y los datos a su lado)
+  local ficha = CreateFrame("Frame", nil, ven, PLANTILLA)
+  ficha:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -14); ficha:SetPoint("TOPRIGHT", ven, "TOPRIGHT", -14, -14); ficha:SetHeight(76)
+  GL.Caja(ficha, GL.COLOR.caja, GL.COLOR.cajaBorde)
+  ui.icono:SetParent(ficha)
+  ui.icono:SetSize(60, 60)
+  ui.icono:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  ui.icono:SetPoint("LEFT", ficha, "LEFT", 8, 0)
   ui.icono:SetTexture("Interface\\Icons\\INV_Misc_Map02")
-  ui.etq = GL.Texto(ven, "GameFontNormalSmall")
-  ui.etq:SetPoint("TOP", ui.icono, "BOTTOM", 0, -4)
-  ui.titulo = GL.Texto(ven, "GameFontHighlightLarge")
-  ui.titulo:SetPoint("TOP", ui.etq, "BOTTOM", 0, -2)
+  ui.etq = GL.Texto(ficha, "GameFontNormalSmall")
+  ui.etq:SetPoint("BOTTOMLEFT", ui.icono, "RIGHT", 10, 6)
+  ui.titulo = GL.Texto(ficha, "GameFontHighlightLarge")
+  ui.titulo:SetPoint("TOPLEFT", ui.icono, "RIGHT", 10, 2); ui.titulo:SetPoint("RIGHT", ficha, "RIGHT", -8, 0); GL.UnaLinea(ui.titulo)
   local w = (400 - 28 - 12) / 3
   ui.c = {}
   local nombres = { L"Tiempo", L"Niveles", L"XP ganada", L"Misiones", L"Muertes", L"Oro" }
@@ -156,10 +170,12 @@ local function Pintar(r)
   local R = GL.RUTA
   local total = R and #R.secciones or 0
   ui.etq:SetText(L"SECCIÓN " .. r.s .. L" DE " .. total .. L" TERMINADA" .. (r.fecha and (C.GRIS .. "  ·  " .. r.fecha .. C.FIN) or ""))
-  ui.titulo:SetText(tostring(r.titulo or "?"))
+  -- los resúmenes guardados antes llevan el título antiguo: se rehace si es de esta ruta
+  local sec = R and R.secciones[r.s]
+  ui.titulo:SetText(sec and sec.titulo == r.titulo and GL.TituloTramo(sec) or tostring(r.titulo or "?"))
   local vals = {
     Duracion(r.seg),
-    "|cffa48cff" .. r.nivel0 .. (r.nivel1 ~= r.nivel0 and (" " .. GL.Icono("→", 164, 140, 255) .. " " .. r.nivel1) or "") .. C.FIN,
+    GL.TonoTexto103() .. r.nivel0 .. (r.nivel1 ~= r.nivel0 and (" " .. GL.Icono("→", 164, 140, 255) .. " " .. r.nivel1) or "") .. C.FIN,
     Miles(r.xp),
     C.VERDE .. r.misiones .. C.FIN,
     (r.muertes > 0 and "|cfff87171" or C.VERDE) .. r.muertes .. C.FIN,
@@ -182,8 +198,8 @@ local function Pintar(r)
   ui.sig = sig and (r.s + 1) or nil
   if sig then
     local t = GL.EstimarSeccion and select(2, pcall(GL.EstimarSeccion, r.s + 1, 1))
-    table.insert(l, C.GRIS .. "SIGUIENTE" .. C.FIN)
-    table.insert(l, C.BLANCO .. tostring(sig.titulo) .. C.FIN .. C.GRIS .. L"  niv. " .. tostring(sig.min) .. "-" .. tostring(sig.max) .. " · " .. #sig.pasos .. L" pasos" ..
+    table.insert(l, C.GRIS .. L"SIGUIENTE" .. C.FIN)
+    table.insert(l, C.BLANCO .. GL.TituloTramo(sig) .. C.FIN .. C.GRIS .. " · " .. GL.TextoZonas(r.s + 1) .. " · " .. #GL.PasosDeSeccion(r.s + 1) .. L" pasos" ..
       (type(t) == "number" and (L" · unos " .. Duracion(t)) or "") .. C.FIN)
   else
     table.insert(l, C.VERDE .. L"Era la última sección de la ruta." .. C.FIN)
@@ -204,18 +220,24 @@ local function Mirar()
   local db = DB()
   if not GL.RUTA or not db.seccion then return end
   local a = Actual()
-  if not a or not a.s then Empezar(db.seccion); return end
-  if a.s == db.seccion then a.paso = db.paso; return end
-  -- solo si vienes del último paso de la sección (no si saltas a mano o la ruta te recoloca)
-  local secA = GL.RUTA.secciones[a.s]
-  if db.seccion == a.s + 1 and secA and (a.paso or 0) >= #secA.pasos and (db.paso or 1) == 1 and (a.seg or 0) + (marca and (Ahora() - marca) or 0) >= 120 then
+  local tramo = select(2, GL.TramoActual()) or db.seccion
+  if not a or not a.s then Empezar(tramo); return end
+  if a.s == tramo then a.paso = db.paso; return end
+  -- solo si la guía te trae del tramo anterior (no si saltas a mano o la ruta te recoloca)
+  local secA, av = GL.RUTA.secciones[a.s], GL._avanceItinerario
+  local seguido
+  if GL.ItinerarioActivo() then
+    seguido = av and not av.visto and av.tramo == a.s and av.a == db.seccion .. ":" .. db.paso
+    if av then av.visto = true end   -- un avance cuenta una vez: volver y saltar a mano al mismo paso no es acabar la sección
+  else seguido = secA and (a.paso or 0) >= #secA.pasos and (db.paso or 1) == 1 end
+  if tramo == a.s + 1 and seguido and (a.seg or 0) + (marca and (Ahora() - marca) or 0) >= 120 then
     local r = Cerrar(a)
     if db.resumenSeccion ~= false then
       local ok, err = pcall(Pintar, r)
       if not ok and GL.Fallo then GL.Fallo(L"resumen de sección", err) end
     end
   end
-  Empezar(db.seccion)
+  Empezar(tramo)
 end
 
 table.insert(GL.alIniciar, function()

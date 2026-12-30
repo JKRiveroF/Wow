@@ -1,6 +1,6 @@
 -- Coleccion.lua (7.5.16): botón Colección del lateral derecho. Monturas, mascotas y juguetes que se consiguen
 -- subiendo, en una cuadrícula de 4 por fila con el icono del juego: en color si lo tienes y en gris si no.
--- Clic en uno: dónde se consigue, precio, reputación, coordenadas y Llevarme. Datos en DatosWowhead.lua.
+-- Clic en uno: dónde se consigue, precio, reputación, coordenadas y Llévame. Datos en DatosWowhead.lua.
 -- Creado por JKRiveroF.
 local _, GL = ...
 if type(GL) ~= "table" then return end
@@ -329,13 +329,13 @@ local function Refrescar()
   ui.titulo:SetText(L"Colección" .. C.GRIS .. " · " .. tengo .. "/" .. #lista .. " " .. L"aprendidos" .. C.FIN)
   local resumen = objetos > 0 and (objetos .. " " .. L"en posesión") or ""
   if desconocidos > 0 then resumen = resumen .. (resumen ~= "" and " · " or "") .. desconocidos .. " " .. L"sin confirmar" end
-  -- 7.9.2: la ficha crece con su texto (antes Llevarme tapaba las últimas líneas) y la cuadrícula se queda con el resto
+  -- 7.9.2: la ficha crece con su texto (antes Llévame tapaba las últimas líneas) y la cuadrícula se queda con el resto
   local valida = false
   for i = 1, #lista do if lista[i] == sel then valida = true end end
   if not valida then sel = nil end
   ui.altoFicha = ALTO_FICHA
   if sel then
-    ui.fichaTitulo:SetText(string.upper(Nombre(sel, true)))
+    ui.fichaTitulo:SetText(GL.Mayusculas(Nombre(sel, true)))
     ui.fichaTexto:SetText(TextoFicha(sel, estados[sel]))
     local boton = DestinoNavegacion(sel) ~= nil
     GL.Mostrar(ui.llevar, boton)
@@ -383,7 +383,7 @@ local function Refrescar()
   if #lista == 0 then
     ui.vacio:SetText(C.GRIS .. L"No hay " .. nombreTipo .. L" en esta lista." .. C.FIN)
   elseif total > filas then
-    ui.vacio:SetText(C.GRIS .. L"Filas " .. (desde + 1) .. "-" .. math.min(total, desde + filas) .. L" de " .. total .. L" (rueda del ratón)" .. (resumen ~= "" and " · " .. resumen or "") .. C.FIN)
+    ui.vacio:SetText(C.GRIS .. L"Filas " .. (desde + 1) .. "-" .. math.min(total, desde + filas) .. L" de " .. total .. (resumen ~= "" and " · " .. resumen or "") .. C.FIN)
   else
     ui.vacio:SetText(resumen)
   end
@@ -460,7 +460,7 @@ local function CrearPanel()
   ui.fichaTexto:SetPoint("TOPLEFT", ficha, "TOPLEFT", 12, -24)
   ui.fichaTexto:SetPoint("RIGHT", ficha, "RIGHT", -8, 0)
   if ui.fichaTexto.SetSpacing then ui.fichaTexto:SetSpacing(2) end
-  ui.llevar = GL.CrearBoton(ficha, L"Llevarme", function()
+  ui.llevar = GL.CrearBoton(ficha, L"Llévame", function()
     local d = DestinoNavegacion(sel)
     if d and GL.SeguirDesvio then d.n = Nombre(sel); GL.SeguirDesvio(d) end
   end, nil, 20, "accion")
@@ -530,6 +530,11 @@ end
 GL.perezosos = GL.perezosos or {}
 GL.perezosos.coleccion = CrearPanel
 table.insert(GL.alIniciar, function() if type(GuiaAventureroDB) == "table" and GuiaAventureroDB.cargarAlAbrir == false then CrearPanel() end end)
+
+-- 10.2.4: lo que usa la vista nueva (VistaCuenta103.lua)
+GL.Coleccion103 = { Lista = Lista, Estados = EstadosLista, Icono = Icono, Nombre = Nombre, Texto = TextoFicha, Destino = DestinoNavegacion,
+  Tipo = function(t) if t then tipo = t; sel = nil end; return tipo end,
+  Invalidar = function() Invalidar(); nombresSolicitados = {} end }
 
 -- Para las pruebas
 GL._coleccion = { Identidad = Identidad, Icono = Icono, DestinoNavegacion = DestinoNavegacion, EstadoReputacion = EstadoReputacion, Lista = Lista, Destino = DestinoColeccion, Ficha = TextoFicha, Tiene = Tiene, Estado = Estado, Nombre = Nombre, TextoEstado = TextoEstado, Elegir = function(t, e) tipo, sel = t or tipo, e; Refrescar() end, Refrescar = function() Refrescar() end }

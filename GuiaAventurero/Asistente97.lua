@@ -6,7 +6,7 @@ local L = GL.L
 local function DB() return type(GuiaAventureroDB) == "table" and GuiaAventureroDB or nil end
 local function Decir(t) if GL.Mensaje then GL.Mensaje(t) end end
 
-local AUTO = { "auto", "autoDestino", "autoMisiones", "autoHechizos", "autoRecetas", "autoVender", "autoTalentos" }
+local AUTO = { "auto", "autoDestino", "autoMisiones", "autoHechizos", "autoRecetas", "autoVender", "autoReparar", "autoTalentos" }
 local function PonerPerfil(tipo)
   local db = DB()
   if not db then return false, "sin_configuracion" end
@@ -22,10 +22,9 @@ local function PonerPerfil(tipo)
   db.guiaClara = m.guiaClara
   db.estiloRuta = m.estiloRuta
   for _, k in ipairs(AUTO) do
-    db[k] = m.automaticos and k ~= "autoVender"
+    db[k] = m.automaticos and k ~= "autoVender" and k ~= "autoReparar"
     if GL.NotificarAutomatismo then GL.NotificarAutomatismo(k, db[k]) end
   end
-  db.autoVender = false
   db.perfil97 = tipo
   if GL.Refrescar then GL.Refrescar() end
   if GL.ProgramarSync then GL.ProgramarSync() end
@@ -62,7 +61,7 @@ local function TextoComprobacion()
   if not GL.PasoActual then return L"La ruta no está disponible todavía." end
   local s, p = GL.PasoActual()
   if not p then return L"No hay un paso de ruta activo." end
-  local lineas = { L"COMPROBACIÓN DEL PASO", tostring(s and s.titulo or "") .. " · " .. tostring(db.paso or "?") }
+  local lineas = { L"COMPROBACIÓN DEL PASO", GL.TituloTramo(s) .. " · " .. tostring(db.paso or "?") }
   if p.t then lineas[#lineas+1] = tostring(p.t) end
   local datos = type(p.wp) == "table" and p.wp or {}
   local vistos = {}

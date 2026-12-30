@@ -100,7 +100,8 @@ local function Calcular()
   if GL.SeccionPorNivel and GL.RUTA then
     local s = GL.SeccionPorNivel(nv)
     -- si ya vas por delante en la ruta, no te mando atrás
-    if s and DB().seccion and s < DB().seccion then s = DB().seccion end
+    local tramo = select(2, GL.TramoActual())
+    if s and tramo and s < tramo then s = tramo end
     sec = s and GL.RUTA.secciones[s]
   end
   local c = { ritmo = r, fuente = fuente, horas = horas, faltaH = falta / r, faltaXP = falta / r, nivel = nv, pct = pct, seccion = sec }
@@ -113,7 +114,7 @@ local function Calcular()
     end
     local db = DB()
     if GL.EstimarSeccion and db.seccion then
-      local ok2, t2 = pcall(GL.EstimarSeccion, db.seccion, db.paso or 1, true)
+      local ok2, t2 = pcall(function() local s, k = GL.PuestoTramo(); return GL.EstimarSeccion(s, k, true) end)
       if ok2 and type(t2) == "number" then c.seccionH = t2 / 3600 end
     end
     if GL.FiabilidadTiempos then c.fiable, c.medidos = GL.FiabilidadTiempos() end
@@ -212,10 +213,10 @@ local function Tarjeta(panel, y, ancho)
     local c = Calcular()
     if not c then return 0 end
     titulo = C.GRIS .. L"LLEGADA AL 60" .. C.FIN .. "  " .. C.BLANCO .. L"unas " .. Horas(c.faltaH) .. L" de juego" .. C.FIN
-    local donde = c.seccion and (L", en " .. C.AMARILLO .. tostring(c.seccion.titulo) .. C.FIN) or ""
+    local donde = c.seccion and (L", en " .. C.AMARILLO .. GL.TituloTramo(c.seccion) .. C.FIN) or ""
     lineas = {}
     if c.seccionH then
-      table.insert(lineas, C.GRIS .. L"Esta sección: " .. C.FIN .. "|cffa48cff" .. Horas(c.seccionH) .. C.FIN ..
+      table.insert(lineas, C.GRIS .. L"Esta sección: " .. C.FIN .. GL.TonoTexto103() .. Horas(c.seccionH) .. C.FIN ..
         (c.fiable and (C.GRIS .. L"  ·  Fiable: " .. C.FIN .. ((c.fiable == "alta" and C.VERDE) or (c.fiable == "media" and C.AMARILLO) or C.GRIS) .. c.fiable .. C.FIN) or ""))
     end
     for _, e in ipairs({
@@ -230,7 +231,7 @@ local function Tarjeta(panel, y, ancho)
         for _, x in ipairs(lentos) do
           local tt = tostring(x.paso.t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("%[(.-)%]", "%1")
           tt = tt:match("^(.-[%.:;])%s") or tt
-          if #tt > 40 then tt = tt:sub(1, 40) .. "…" end
+          if #tt > 40 then tt = GL.Cortar(tt, 40) .. "…" end
           table.insert(l, tt .. " (" .. math.floor(x.t / 60 + 0.5) .. L" min, media " .. math.floor(x.media / 60 + 0.5) .. ")")
         end
         table.insert(lineas, C.GRIS .. L"Pasos lentos: " .. C.FIN .. table.concat(l, " · "))
@@ -269,7 +270,7 @@ local function Tarjeta(panel, y, ancho)
       for i, x in ipairs(l) do
         local b = barras[i]
         if not b then b = t:CreateTexture(nil, "ARTWORK"); barras[i] = b end
-        b:SetColorTexture(a[1], a[2], a[3], x.s == DB().seccion and 1 or 0.6)
+        b:SetColorTexture(a[1], a[2], a[3], x.s == select(2, GL.TramoActual()) and 1 or 0.6)
         b:SetWidth(anchoB); b:SetHeight(math.max(2, 36 * x.min / max))
         b:ClearAllPoints()
         b:SetPoint("BOTTOMLEFT", t, "TOPLEFT", 10 + (i - 1) * (anchoB + 3), -(h + 38))
@@ -305,7 +306,7 @@ GL.comandos["llegada"] = function()
   local c = Calcular()
   if not c then GL.Mensaje(L"aún no hay bastante tiempo jugado para saber tu ritmo (hacen falta 15 minutos).") return end
   GL.Mensaje(L"al 60 te faltan unas " .. Horas(c.faltaH) .. L" de juego a " .. Miles(c.ritmo) .. L" XP/h. Si juegas " ..
-    TextoHoras(c.horas) .. L" hoy, acabas en el nivel " .. c.nivel .. (c.seccion and (" (" .. tostring(c.seccion.titulo) .. ")") or "") .. ".")
+    TextoHoras(c.horas) .. L" hoy, acabas en el nivel " .. c.nivel .. (c.seccion and (" (" .. GL.TituloTramo(c.seccion) .. ")") or "") .. ".")
 end
 
 GL.ajustesInterfaz = GL.ajustesInterfaz or {}

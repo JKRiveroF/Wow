@@ -70,6 +70,7 @@ end
 
 -- Adaptador para una fila de Reputacion60: { f = lectura del cliente, rango, id, ... }
 local function Contar(id)
+  local GetItemCount = GetItemCount or C_Item and C_Item.GetItemCount   -- A11-D22
   if type(GetItemCount) ~= "function" then return nil end
   local ok, n = pcall(GetItemCount, id)   -- solo bolsas: el banco no es material utilizable
   if ok and Natural(n) then return n end

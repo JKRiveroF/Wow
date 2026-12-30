@@ -44,7 +44,7 @@ end
 GL.TextoMetros = TextoMetros
 
 ------------------------------------------------------------------------
--- 39. Botones con icono (Llevarme, Añadir, Ver, No): más pequeños y con su ayuda al pasar el ratón
+-- 39. Botones con icono (Llévame, Añadir, Ver, No): más pequeños y con su ayuda al pasar el ratón
 ------------------------------------------------------------------------
 GL.ICONOS_BOTON = {
   llevar = GL.RUTA_FLECHA or "Interface\\AddOns\\GuiaAventurero\\flecha",
@@ -148,7 +148,24 @@ local function Chip(i, padre)
   return c
 end
 
-function GL.PintarChips(ui, s, db, ritmo)
+-- 10.1.1 (Alpha 10, U-07): el título de la sección va en una sola línea, encima de las etiquetas. Si no cabe, la letra baja
+-- lo justo para leerlo entero (nunca de 10) y vuelve a su tamaño en cuanto cabe.
+local fuenteTitulo, letraTitulo, opcionesTitulo
+local function AjustarTitulo(ui)
+  local fs = ui.zona
+  local hueco = ui.panelGuia and Num(ui.panelGuia:GetWidth())
+  if not fs or not hueco or hueco <= 58 then return end
+  if not letraTitulo then fuenteTitulo, letraTitulo, opcionesTitulo = fs:GetFont() end
+  if not fuenteTitulo or not Num(letraTitulo) then return end
+  fs:SetFont(fuenteTitulo, letraTitulo, opcionesTitulo)
+  local ancho = Num((fs.GetUnboundedStringWidth or fs.GetStringWidth)(fs))
+  if ancho and ancho > hueco - 58 then
+    fs:SetFont(fuenteTitulo, math.max(10, math.floor(letraTitulo * (hueco - 58) / ancho)), opcionesTitulo)
+  end
+end
+
+function GL.PintarChips(ui, s, db, ritmo, num)
+  if type(ui) == "table" then AjustarTitulo(ui) end
   for i = 1, #chips do chips[i]:Hide() end
   if not Si("chips") or type(ui) ~= "table" or type(s) ~= "table" then return false end
   local panel = ui.panelGuia
@@ -160,9 +177,8 @@ function GL.PintarChips(ui, s, db, ritmo)
     elseif nv > s.max then colNivel = { 0.6, 0.62, 0.7 }  -- ya te queda baja
     else colNivel = { 0.25, 0.85, 0.35 } end              -- de tu nivel
   end
-  table.insert(lista, { L"Niveles " .. tostring(s.min) .. "-" .. tostring(s.max), colNivel })
   local total = (GL.RUTA and GL.RUTA.secciones and #GL.RUTA.secciones) or 0
-  table.insert(lista, { L"Sección " .. tostring(db.seccion) .. "/" .. total, { 0.8, 0.8, 0.86 } })
+  table.insert(lista, { L"Sección " .. tostring(num or db.seccion) .. "/" .. total, colNivel })   -- los niveles ya van en el título
   -- rc2 (Q21): el paso es opcional según la propia ruta (campo extra). Los de la ruta principal no llevan etiqueta.
   local paso = GL.RUTA and GL.RUTA.secciones and GL.RUTA.secciones[db.seccion] and GL.RUTA.secciones[db.seccion].pasos[db.paso]
   if type(paso) == "table" and paso.extra == true then
@@ -187,7 +203,7 @@ function GL.PintarChips(ui, s, db, ritmo)
     c:SetWidth(w)
     if GL.Caja then GL.Caja(c, { e[2][1], e[2][2], e[2][3], 0.10 }, { e[2][1], e[2][2], e[2][3], 0.45 }) end
     c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -20)
+    c:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -20 - (ui.altoZonas or 0))
     c:Show()
     x = x + w + 4
   end
@@ -254,7 +270,7 @@ local function Lugares()
   if lugaresRuta == GL.RUTA and lugares then return lugares end
   local vistos, l = {}, {}
   for _, s in ipairs((GL.RUTA and GL.RUTA.secciones) or {}) do
-    if type(s.titulo) == "string" and not vistos[s.titulo] then vistos[s.titulo] = true; table.insert(l, s.titulo) end
+    if type(s.titulo) == "string" and not vistos[s.titulo] then vistos[s.titulo] = true; table.insert(l, s.titulo) end   -- lugares, no un título que se vea
     for _, p in ipairs(s.pasos or {}) do
       for _, d in ipairs(p.wp or {}) do
         if type(d.z) == "string" and string.len(d.z) > 3 and not vistos[d.z] then vistos[d.z] = true; table.insert(l, d.z) end
@@ -463,7 +479,9 @@ GL.casillasClaridad = {
 
 table.insert(GL.alIniciar, function()
   Probar(CrearBotonLectura, L"botón de lectura")
-  local ev = CreateFrame("Frame")
+  -- 10.1.1 C14: AlPaso solo trabaja con el panel Guía visible; como hijo de la ventana, el reloj
+  -- no se ejecuta mientras la ventana está cerrada.
+  local ev = CreateFrame("Frame", nil, GL.frame)
   local acum = 0
   ev:SetScript("OnUpdate", function(_, dt)
     acum = acum + (dt or 0)

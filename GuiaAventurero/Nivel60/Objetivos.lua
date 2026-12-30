@@ -47,7 +47,7 @@ O.Clave = Clave
 function O.Validar(o)
   if type(o) ~= "table" or not TIPOS[o.tipo] then return nil end
   local c = { tipo = o.tipo, id = nil, creado = Entero(o.creado, 0, 2^31) or Ahora(), hecho = Entero(o.hecho, 0, 2^31),
-    nombre = type(o.nombre) == "string" and o.nombre:sub(1, 120) or nil, nota = type(o.nota) == "string" and o.nota:sub(1, 200) or nil }
+    nombre = type(o.nombre) == "string" and GL.Cortar(o.nombre, 120) or nil, nota = type(o.nota) == "string" and GL.Cortar(o.nota, 200) or nil }
   if o.tipo == "reputacion" then
     c.id = Entero(o.id, 1, 2^31); c.meta = Entero(o.meta, 2, 8)
     if not c.id or not c.meta then return nil end
@@ -61,7 +61,7 @@ function O.Validar(o)
     c.id = Entero(o.id, 1, 2^31)
     if not c.id then return nil end
   else
-    c.texto = type(o.texto) == "string" and o.texto:gsub("^%s+", ""):gsub("%s+$", ""):sub(1, 120) or nil
+    c.texto = type(o.texto) == "string" and GL.Cortar(o.texto:gsub("^%s+", ""):gsub("%s+$", ""), 120) or nil
     if not c.texto or c.texto == "" then return nil end
   end
   return c
@@ -72,7 +72,7 @@ local function Descartar(t, k, o)
   if type(d) ~= "table" then d = {}; t.descartados = d end
   if #d < 20 then
     local resumen = type(o) == "table" and (tostring(o.tipo) .. ":" .. tostring(o.texto or o.id or o.meta)) or tostring(o)
-    d[#d + 1] = { clave = tostring(k), dato = resumen:sub(1, 120) }
+    d[#d + 1] = { clave = tostring(k), dato = GL.Cortar(resumen, 120) }
   end
 end
 local function Normal(o, c)
@@ -161,10 +161,12 @@ local function ProgresoOro(o)
 end
 
 local function ProgresoObjeto(o)
+  local GetItemInfo = GL.NombreObjetoCliente or GetItemInfo   -- 10.2.4 (EQ-REAL-001)
   if GetItemInfo and not o.nombre then
     local ok, n = pcall(GetItemInfo, o.id)
     if ok and type(n) == "string" then o.nombre = n end
   end
+  local IsEquippedItem = IsEquippedItem or C_Item and C_Item.IsEquippedItem   -- 10.2.4 (EQ-REAL-001)
   local equipado = IsEquippedItem and select(2, pcall(IsEquippedItem, o.id))
   if equipado == true then return { estado = "hecho", frac = 1, texto = L"Equipado" } end
   local fn = GetItemCount or (C_Item and C_Item.GetItemCount)

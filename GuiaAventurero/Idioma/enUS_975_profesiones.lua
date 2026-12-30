@@ -1,13 +1,17 @@
 local _, GL = ...
 if type(GL) ~= "table" or not GL.AnadirIngles then return end
 GL.AnadirIngles({
+["Piedra de pulir basta"]="Rough Grinding Stone",
+["Zafiro azul"]="Blue Sapphire",
+-- Integración 3: recetas nuevas de P-R58.3 (hechizos 7817 y 3117), nombre inglés igual en LibForeverProfessions y en ProfessionDB (Forever, enUS).
+["Botas de bronce férreas"]="Rough Bronze Boots",
+["Piedrafuerte pesada"]="Heavy Weightstone",
 ["Tienes los materiales cuantificados necesarios para la fabricación estimada."]="You have the quantified materials needed for the estimated crafting.",
 ["Aprendiz: nivel 5; Oficial: habilidad 50 y nivel 10; Experto: habilidad 125 y nivel 20; Artesano: habilidad 200 y nivel 35. Aprende el rango siguiente antes de alcanzar su límite."]="Apprentice: level 5; Journeyman: skill 50 and level 10; Expert: skill 125 and level 20; Artisan: skill 200 and level 35. Train the next rank before reaching your cap.",
 ["Horda: Roxxik, Orgrimmar (76.2, 25.2), para Experto."]="Horde: Roxxik, Orgrimmar (76.2, 25.2), for Expert.",
 ["Alianza: Springspindle Fizzlegear, Forjaz (68.5, 43.5), para Experto."]="Alliance: Springspindle Fizzlegear, Ironforge (68.5, 43.5), for Expert.",
 ["Artesano: Buzzek Bracketswing, Gadgetzan, Tanaris (52.3, 27.7), ambas facciones. Alternativa: Kaylaena Springwhisper, Monte Hyjal (60.2, 61.4), si tienes acceso. Disponibilidad por confirmar en el cliente."]="Artisan: Buzzek Bracketswing, Gadgetzan, Tanaris (52.3, 27.7), both factions. Alternative: Kaylaena Springwhisper, Mount Hyjal (60.2, 61.4), if accessible. Availability remains to be confirmed in the client.",
 ["Pólvora basta"]="Rough Blasting Powder",
-["Un puñado de tornillos de cobre"]="Handful of Copper Bolts",
 ["Bomba de cobre basta"]="Rough Copper Bomb",
 ["Fabrica 60 pólvoras bastas y 30 puñados de tornillos aunque alcances antes el objetivo de habilidad. Reserva los componentes para las bombas; las cantidades de subida son estimadas."]="Craft 60 Rough Blasting Powder and 30 Handful of Copper Bolts even if you reach the skill target early. Save the components for bombs; leveling quantities are estimates.",
 ["Sin arcanita ni Pexmit"]="No Arcanite or Pexmit",
@@ -258,4 +262,9 @@ GL.AnadirIngles({
 ["Queso suizo de Alterac"]="Alterac Swiss",
 ["Pescado hasta 225 + carne"]="Fish to 225 + meat",
 ["Carne hasta 225 + pescado"]="Meat to 225 + fish",
+["Banco conocido de este personaje: "]="Known bank of this character: ",
+["última vez abierto: "]="last opened: ",
+["No se ha descontado: abre el banco para contarlo."]="Not subtracted: open the bank to count it.",
+["con precio de vendedor: "]="with vendor price: ",
+["Coste en cobre. Tus precios (/ga precio) tienen prioridad; si no hay, se usa el precio de vendedor conocido, nunca uno de subasta inventado."]="Cost in copper. Your prices (/ga precio) come first; otherwise the known vendor price is used, never a made-up auction price.",
 })

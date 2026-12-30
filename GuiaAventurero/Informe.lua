@@ -32,7 +32,7 @@ pcall(EngancharErrores)
 ------------------------------------------------------------------------
 local function Corto(t, max)
   t = tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-  if #t > max then t = t:sub(1, max) .. "..." end
+  if #t > max then t = GL.Cortar(t, max) .. "..." end
   return t
 end
 
@@ -86,7 +86,7 @@ local function TextoInforme()
     Linea(L"Ruta: " .. tostring(R.id) .. L" · sección " .. tostring(db.seccion) .. L", paso " .. tostring(db.paso) ..
       L", destino " .. tostring(db.destino) .. (db.rutaElegida and (L" · elegida a mano: " .. tostring(db.rutaElegida)) or ""))
     local s, p = GL.PasoActual()
-    if s then Linea(L"Sección: " .. Corto(s.titulo, 60) .. " (" .. tostring(s.min) .. "-" .. tostring(s.max) .. ")") end
+    if s then Linea(L"Sección: " .. GL.TituloTramo(s) .. " (" .. Corto(GL.TextoZonas(db.seccion), 160) .. ")") end
     if p then
       Linea(L"Paso: " .. Corto(p.t, 200))
       Linea(L"Estado del paso: " .. tostring(GL.EstadoPaso and GL.EstadoPaso(p)))

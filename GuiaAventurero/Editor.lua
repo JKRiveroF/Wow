@@ -34,16 +34,16 @@ local function Msg(t) if GL.Mensaje then GL.Mensaje(t) end end
 local ACCIONES = { A = true, C = true, T = true }
 local function Limpia(r)
   if type(r) ~= "table" or type(r.pasos) ~= "table" then return nil end
-  local out = { nombre = tostring(r.nombre or L"Ruta sin nombre"):sub(1, 40), autor = r.autor and tostring(r.autor):sub(1, 40) or nil, pasos = {} }
+  local out = { nombre = GL.Cortar(tostring(r.nombre or L"Ruta sin nombre"), 40), autor = r.autor and GL.Cortar(tostring(r.autor), 40) or nil, pasos = {} }
   for i = 1, math.min(#r.pasos, MAX_PASOS) do
     local p = r.pasos[i]
     if type(p) == "table" then
-      local q = { t = tostring(p.t or ""):sub(1, 600):gsub("|", "/"), wp = {} }
+      local q = { t = GL.Cortar(tostring(p.t or ""), 600):gsub("|", "/"), wp = {} }
       for j = 1, math.min(type(p.wp) == "table" and #p.wp or 0, MAX_DESTINOS) do
         local d = p.wp[j]
         if type(d) == "table" and tonumber(d.m) and tonumber(d.x) and tonumber(d.y) then
           local e = { m = tonumber(d.m), x = math.floor(tonumber(d.x) * 10 + 0.5) / 10, y = math.floor(tonumber(d.y) * 10 + 0.5) / 10,
-            z = d.z and tostring(d.z):sub(1, 50) or nil, n = tostring(d.n or (L"Destino " .. j)):sub(1, 80):gsub("|", "/") }
+            z = d.z and GL.Cortar(tostring(d.z), 50) or nil, n = GL.Cortar(tostring(d.n or (L"Destino " .. j)), 80):gsub("|", "/") }
           if tonumber(d.q) and ACCIONES[d.a] then e.q, e.a = math.floor(tonumber(d.q)), d.a end
           table.insert(q.wp, e)
         end
@@ -124,7 +124,12 @@ local function VolverALaGuia()
   local db = DB()
   db.rutaElegida = nil
   local p = db.posNormal
-  if type(p) == "table" and p.ruta then db.ruta, db.seccion, db.paso, db.destino = p.ruta, p.seccion, p.paso, 1; db.destinoR36=nil end
+  -- 10.1.1: la ruta propia sigue cargada hasta /reload. El sitio de la guía no se escribe ya encima del suyo (al repintar,
+  -- como no existe en la ruta propia, se «reparaba» y se perdía): se recupera al recargar, del progreso de cada ruta.
+  if type(p) == "table" and type(p.ruta) == "string" and GL.RUTA and GL.RUTA.propia then
+    if type(db.progresoR09) ~= "table" then db.progresoR09 = {} end
+    if db.progresoR09[p.ruta] == nil then db.progresoR09[p.ruta] = { seccion = p.seccion, paso = p.paso, destino = 1 } end
+  end
   db.posNormal = nil
   Msg(L"vuelves a la ruta de tu facción donde la dejaste. Escribe /reload para cargarla.")
 end
@@ -171,7 +176,7 @@ local function GuardarTexto()
   end
   if actual and ui.nombre then
     local n = tostring(ui.nombre:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
-    if n ~= "" then actual.nombre = n:sub(1, 40) end
+    if n ~= "" then actual.nombre = GL.Cortar(n, 40) end
   end
 end
 
@@ -246,7 +251,8 @@ local function Crear()
   ui.titulo = GL.Texto(ven, "GameFontNormalLarge")
   ui.titulo:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -12)
   ui.titulo:SetText(C.BLANCO .. L"Editor de rutas" .. C.FIN)
-  local x = GL.CrearBoton(ven, "", function() GuardarTexto(); ven:Hide() end, nil, 20, "cerrar")
+  GL.Cabecera103(ven, { icono = "Interface\\Icons\\INV_Misc_Map_01", titulo = ui.titulo, alto = 34 })
+  local x = GL.CrearBoton(ven, "X", function() GuardarTexto(); ven:Hide() end, nil, 20, "cerrar")
   x:SetWidth(20); x:SetPoint("TOPRIGHT", ven, "TOPRIGHT", -8, -8)
 
   -- fila de la ruta
@@ -266,7 +272,7 @@ local function Crear()
     GuardarTexto()
     local s = GL.PasoActual and GL.PasoActual()
     if not s then return end
-    local r = { nombre = tostring(s.titulo):sub(1, 30), pasos = {} }
+    local r = { nombre = GL.Cortar(tostring(s.titulo), 30), pasos = {} }
     for _, p in ipairs(s.pasos or {}) do
       local wp = {}
       for _, d in ipairs(p.wp or {}) do table.insert(wp, { m = d.m, x = d.x, y = d.y, z = d.z, n = d.n, q = d.q, a = d.a }) end
@@ -439,7 +445,7 @@ Pintar = function()
     if p then
       local zona = p.wp[1] and p.wp[1].z or L"sin destino"
       local corto = tostring(p.t):gsub("\n", " ")
-      if #corto > 60 then corto = corto:sub(1, 60) .. "…" end
+      if #corto > 60 then corto = GL.Cortar(corto, 60) .. "…" end
       f.texto:SetText((k == sel and C.AMARILLO or C.BLANCO) .. k .. ". " .. C.FIN .. corto .. C.GRIS .. "  · " .. zona .. " · " .. #p.wp .. C.FIN)
       GL.Caja(f, k == sel and { a[1], a[2], a[3], 0.15 } or { 1, 1, 1, 0.03 }, k == sel and { a[1], a[2], a[3], 0.6 } or { 1, 1, 1, 0.06 })
       f:Show()
@@ -458,7 +464,7 @@ Pintar = function()
     for j, d in ipairs(p.wp) do
       table.insert(l, j .. ". " .. tostring(d.n) .. C.GRIS .. string.format(" (%s %.1f, %.1f)", tostring(d.z or d.m), d.x, d.y) .. C.FIN)
     end
-    ui.destinos:SetText(#l > 0 and table.concat(l, "   ", 1, math.min(#l, 3)) .. (#l > 3 and (C.GRIS .. "  y " .. (#l - 3) .. L" más" .. C.FIN) or "") or (C.GRIS .. L"Sin destinos: el paso se pasa con Siguiente." .. C.FIN))
+    ui.destinos:SetText(#l > 0 and table.concat(l, "   ", 1, math.min(#l, 3)) .. (#l > 3 and (C.GRIS .. " " .. L" y " .. (#l - 3) .. L" más" .. C.FIN) or "") or (C.GRIS .. L"Sin destinos: el paso se pasa con Siguiente." .. C.FIN))
   else
     ui.destinos:SetText("")
   end

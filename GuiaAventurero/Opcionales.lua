@@ -15,8 +15,8 @@ local ALTO_FILA = 32
 
 local ESTILOS = {
   { id = "rapida", n = "Solo ruta", d = "Solo la ruta principal, sin misiones opcionales. Tendrás que matar enemigos para conseguir la experiencia que falte." },
-  { id = "normal", n = "Normal", d = "La ruta principal, y te ofrece las opcionales que tengas cerca." },
-  { id = "completa", n = "Completa", d = "Mete solas en la tarjeta todas las opcionales de la zona." },
+  { id = "normal", n = "Normal", d = "La ruta principal y las opcionales de tu nivel que puedes hacer en solitario, agrupadas por zonas." },
+  { id = "completa", n = "Completa", d = "Todas las opcionales: también las de grupo, las de mazmorra y las que ya te quedan bajas. Es la más larga." },
   { id = "mazmorras", n = "Con mazmorras", d = "Normal, y además las misiones de mazmorra de tu nivel." },
 }
 
@@ -71,6 +71,7 @@ local TIPOS_MISION = {
   [96222] = 1, [98427] = 1,
 }
 
+GL.TiposMisionRuta = TIPOS_MISION   -- Itinerario.lua: qué extras entran en cada estilo
 local cacheEtiqueta = {}
 local function EtiquetaMision(q)
   if not q then return "", nil end
@@ -88,8 +89,8 @@ local function EtiquetaMision(q)
   local t = ""
   if elite then t = t .. L" |cffff8040ÉLITE|r" end
   if grupo then t = t .. L" |cff69ccf0GRUPO" .. ((grupo > 1) and (" " .. grupo) or "") .. "|r" end
-  if tipo == 62 then t = t .. L" |cffa335eeBANDA|r" end
-  if tipo == 81 then t = t .. L" |cffa335eeMAZMORRA|r" end
+  if tipo == 62 then t = t .. L" |cffc27bffBANDA|r" end
+  if tipo == 81 then t = t .. L" |cffc27bffMAZMORRA|r" end
   -- Una vista previa sigue consultando la ficha y el tamaño ofrecidos por el juego.
   if sabe and info.tagID ~= nil and okN and type(n) == "number" then cacheEtiqueta[q] = { t, grupo } end
   return t, grupo
@@ -158,6 +159,7 @@ local function Disponible(o)
   if o.excl then for _, q in ipairs(o.excl) do if Hecha(q) or EnDiario(q) then return false end end end
   return true
 end
+GL.MisionDisponible77 = Disponible   -- MazmorrasLeveo.lua: clase, raza y previas con los mismos campos
 -- 8.7: misiones de clase que enseñan lo mismo que otra: si ya hiciste (o llevas) la otra, no se ofrecen. Sirve sobre todo
 -- al Skyborne, que puede coger las de los orcos, tauren, no-muertos y humanos pero aprende lo mismo en la Isla Zephras.
 local EQUIVALENTES = {}
@@ -403,7 +405,7 @@ end
 
 local function Lejos(m)
   if not m then return nil end
-  if m >= 1000 then return string.format("%.1f km", m / 1000) end
+  if m >= 1000 then return GL.FormatoDecimal(string.format(L"%.1f km", m / 1000)) end   -- A11-D19
   return m .. " m"
 end
 
@@ -415,10 +417,10 @@ local function TarjetaOtras(panel, y, ancho)
   if not otras then CrearOtras(panel) end
   local abierta = DB().otrasAbiertas == true
   otras.signo:SetTexture(abierta and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
-  otras.titulo:SetText("|cffa48cff" .. L"Otras misiones cerca" .. C.FIN .. "  " .. C.GRIS .. "(" .. math.min(#lista, MAX_OTRAS) .. ")" .. C.FIN)
+  otras.titulo:SetText(GL.TonoTexto103() .. L"Otras misiones cerca" .. C.FIN .. "  " .. C.GRIS .. "(" .. math.min(#lista, MAX_OTRAS) .. ")" .. C.FIN)
   otras.der:SetText(C.GRIS .. (abierta and L"no están en tu ruta" or L"pulsa para ver") .. C.FIN)
   if GL.Caja then
-    if abierta then GL.Caja(otras, { 0.64, 0.55, 1, 0.05 }, { 0.64, 0.55, 1, 0.55 })
+    if abierta then GL.Caja(otras, GL.COLOR.caja, GL.COLOR.accionBorde)
     else GL.Caja(otras, { 1, 1, 1, 0.03 }, { 1, 1, 1, 0.10 }) end
   end
   local alto = 26
@@ -439,7 +441,7 @@ local function TarjetaOtras(panel, y, ancho)
         quien = que .. (pnj or tostring(c.w.n or "")) .. (c.w.z and (" · " .. c.w.z) or "")
       end
       f.texto:SetText("|cff8fb8ff[" .. tostring(nombre) .. "]|r" .. EtiquetaMision(c.q))
-      f.der:SetText(C.GRIS .. L"nivel " .. nivel .. ((not c.mazmorra and c.dist) and (" · a " .. Lejos(c.dist)) or "") .. C.FIN)
+      f.der:SetText(C.GRIS .. L"nivel " .. nivel .. ((not c.mazmorra and c.dist) and (L" · a " .. Lejos(c.dist)) or "") .. C.FIN)
       f.det:SetText(C.GRIS .. quien .. C.FIN)
       f:SetHeight(36)
       f:ClearAllPoints()
@@ -480,21 +482,21 @@ local function TarjetaOpcionales(panel, y, ancho)
     if i <= n then
       local etiqueta = EtiquetaMision(c.q)
       if c.mazmorra then
-        local marca = L" |cffa335eeMAZMORRA|r"
+        local marca = L" |cffc27bffMAZMORRA|r"
         if not etiqueta:find(marca, 1, true) then etiqueta = marca .. etiqueta end
         f.texto:SetText(C.AMARILLO .. "[" .. c.mq.n .. "]" .. C.FIN .. etiqueta)
         f.det:SetText(C.GRIS .. c.mazmorra.n .. " (" .. c.mazmorra.min .. "-" .. c.mazmorra.max .. ") · " .. (c.mq.d or "") .. C.FIN)
         f.si.texto:SetText(L"Ver")
         if GL.BotonIcono then GL.BotonIcono(f.si, "ver", L"Ver", L"Abre la ficha de la mazmorra.") end
       else
-        f.texto:SetText(C.AMARILLO .. "[" .. c.o.n .. "]" .. C.FIN .. " " .. C.GRIS .. "OPCIONAL" .. C.FIN .. etiqueta)
-        local que = (c.w.a == "T" and "entregar") or (c.w.a == "C" and "objetivo") or "recoger"
+        f.texto:SetText(C.AMARILLO .. "[" .. c.o.n .. "]" .. C.FIN .. " " .. C.GRIS .. L"OPCIONAL" .. C.FIN .. etiqueta)
+        local que = (c.w.a == "T" and L"entregar") or (c.w.a == "C" and L"objetivo") or L"recoger"
         f.det:SetText(C.GRIS .. (c.dist and (L"a " .. c.dist .. " m · ") or (c.w.z and (L"en " .. c.w.z .. " · ") or "")) ..
           L"nivel " .. (c.o.nivel or "?") .. " · " .. que .. (c.anadida and L" · añadida" or "") ..
           C.FIN)
-        f.si.texto:SetText(c.anadida and L"Llevarme" or L"Añadir")
+        f.si.texto:SetText(c.anadida and L"Llévame" or L"Añadir")
         if GL.BotonIcono then
-          if c.anadida then GL.BotonIcono(f.si, "llevar", L"Llevarme", L"La flecha te lleva a esta misión sin cambiar de paso.")
+          if c.anadida then GL.BotonIcono(f.si, "llevar", L"Llévame", L"La flecha te lleva a esta misión sin cambiar de paso.")
           else GL.BotonIcono(f.si, "anadir", L"Añadir", L"La añade a tu ruta y la flecha te lleva.") end
         end
       end

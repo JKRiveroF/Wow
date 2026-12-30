@@ -51,26 +51,30 @@ local function RefrescarSegmentos()
   local okP, s = pcall(GL.PasoActual)
   if not okP or not s or not s.pasos then m:Hide(); return end
   local ancho = m:GetWidth() or 0
-  local n = math.min(#s.pasos, MAX_SEG)
+  local tramo, puesto = GL.PuestoTramo()
+  local lista = GL.PasosDeSeccion(tramo)
+  local pasos = GL.RUTA.secciones[tramo].pasos
+  local enExtra = s ~= GL.RUTA.secciones[tramo] or (s.pasos[db.paso] or {}).extra
+  local n = math.min(#lista, MAX_SEG)
   if ancho <= 0 or n == 0 then m:Hide(); return end
   m:Show()
   local hueco = (ancho / n >= 6) and 1 or 0
   local w = (ancho - hueco * (n - 1)) / n
   local a, hechos = GL.COLOR.acento, 0
   for i = 1, MAX_SEG do
-    local t = seg.tex[i]
+    local t, k = seg.tex[i], lista[i]
     if i <= n then
-      local okE, est = pcall(GL.EstadoPaso, s.pasos[i])
+      local okE, est = pcall(GL.EstadoPaso, pasos[k])
       est = okE and est or nil
       t:ClearAllPoints()
       t:SetPoint("TOPLEFT", m, "TOPLEFT", (i - 1) * (w + hueco), 0)
       t:SetWidth(math.max(1, w))
-      if i == db.paso then
+      if i == puesto and not enExtra then
         t:SetColorTexture(a[1], a[2], a[3], 1)
-      elseif est == "hecho" or (i < db.paso and est ~= "pendiente") then
+      elseif est == "hecho" or (i < puesto and est ~= "pendiente") then
         t:SetColorTexture(0.30, 0.72, 0.92, 0.95)
         hechos = hechos + 1
-      elseif i < db.paso then
+      elseif i < puesto then
         t:SetColorTexture(a[1], a[2], a[3], 0.35)   -- saltado sin hacer
       else
         t:SetColorTexture(1, 1, 1, 0.10)
@@ -80,7 +84,7 @@ local function RefrescarSegmentos()
       t:Hide()
     end
   end
-  m.ayudaTexto = L"Paso " .. (db.paso or 1) .. L" de " .. #s.pasos .. L". Hechos: " .. hechos .. ".\n" ..
+  m.ayudaTexto = GL.TextoContador():gsub("^%l", string.upper) .. L". Hechos: " .. hechos .. ".\n" ..
     C.GRIS .. L"Azul: hecho. Color del tema: el actual. Tenue: saltado sin hacer." .. C.FIN
 end
 
@@ -344,6 +348,15 @@ function GL.TrasFlecha(fl)
   if not anillo then CrearAnillo(fl) end
   local estilo = EstiloFlecha()
   PonerEstilo(fl, estilo)
+  -- 10.2.4: en la esquina, el dibujo de lo que toca al llegar
+  if not fl.dibujo103 then
+    fl.dibujo103 = fl:CreateTexture(nil, "OVERLAY")
+    fl.dibujo103:SetSize(20, 20); fl.dibujo103:SetPoint("TOPLEFT", fl, "TOPLEFT", 8, -8)
+  end
+  local est = rawget(fl, "estado")
+  local tipo = est and not est.cadaver and est.d and (est.d.a or "IR")
+  GL.Mostrar(fl.dibujo103, tipo and estilo ~= "minima" or false)
+  if tipo and fl.tipo103 ~= tipo then fl.tipo103 = tipo; GL.PonerTipo103(fl.dibujo103, tipo) end
   if GL.TrasFlechaExtra then Probar(GL.TrasFlechaExtra, "flecha", fl) end
   if GL.TrasFlechaBrillo then Probar(GL.TrasFlechaBrillo, L"brillo de la flecha", fl) end   -- 8.9.1   -- 8.9: crece al llegar y aviso de cueva o altura
   if estilo == "minima" then
@@ -450,10 +463,11 @@ end
 local function Contador()
   local db = GuiaAventureroDB
   if type(db) ~= "table" or not db.seccion then return nil end
-  if type(db.gSec) ~= "table" then db.gSec = { s = db.seccion, t = 0, q = 0 } end
-  if db.gSec.s ~= db.seccion then
+  local tramo = select(2, GL.TramoActual()) or db.seccion   -- una opcional no cambia de tramo
+  if type(db.gSec) ~= "table" then db.gSec = { s = tramo, t = 0, q = 0 } end
+  if db.gSec.s ~= tramo then
     db.gSecAnt = db.gSec
-    db.gSec = { s = db.seccion, t = 0, q = 0 }
+    db.gSec = { s = tramo, t = 0, q = 0 }
   end
   return db.gSec
 end
@@ -511,11 +525,11 @@ function GL.TarjetaSeccion(ant, nueva)
   local datos = (type(db.gSecAnt) == "table" and db.gSecAnt.s == ant) and db.gSecAnt or nil
   GL.PonerIcono(tarjeta.icono.icono, (GL.RUTA and GL.RUTA.icono) or GL.ICONO_LUGAR)
   tarjeta.linea1:SetText(L"SECCIÓN COMPLETADA  ·  " .. ant .. L" DE " .. GL.NumSecciones())
-  tarjeta.linea2:SetText(hecha.titulo or "")
+  tarjeta.linea2:SetText(GL.TituloTramo(hecha))
   local partes = {}
   if datos and (datos.t or 0) >= 60 then table.insert(partes, C.AMARILLO .. Duracion(datos.t) .. C.FIN) end
   if datos and (datos.q or 0) > 0 then table.insert(partes, C.AMARILLO .. datos.q .. C.FIN .. (datos.q == 1 and L" misión" or L" misiones")) end
-  if sig then table.insert(partes, C.GRIS .. L"siguiente: " .. C.FIN .. sig.titulo) end
+  if sig then table.insert(partes, C.GRIS .. L"siguiente: " .. C.FIN .. GL.TituloTramo(sig)) end
   tarjeta.linea3:SetText(table.concat(partes, C.GRIS .. "  ·  " .. C.FIN))
   tarjeta:SetAlpha(1)
   tarjeta:Show()

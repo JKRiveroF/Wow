@@ -1,7 +1,7 @@
 -- Oro.lua (9.4): botón Oro de la barra lateral, con cinco pestañas.
 --  · Ahorro (la principal): el oro que tienes, el de la cuenta y lo que llevas ganado hoy, y lo que te falta para
 --    Equitación y montura y para la doble especialización (los mismos precios que la tarjeta de la Guía, en Ajustes › Datos).
---  · Farmear: sitios para sacar oro según tu nivel, con Llevarme. Los bichos y sus sitios, de QuestieDB (Classic).
+--  · Farmear: sitios para sacar oro según tu nivel, con Llévame. Los bichos y sus sitios, de QuestieDB (Classic).
 --  · Profesiones: qué vender con cada profesión según tu nivel de habilidad; las tuyas primero.
 --  · Metas: presupuesto personal de nivel 60, sin afectar a la reserva automática.
 --  · Subastas: cálculo manual de margen de un lote; no lee ni ejecuta operaciones.
@@ -30,7 +30,7 @@ local function Cobre(v)
   v = Num(v)
   if v and v >= 0 and v % 1 == 0 then return v end
 end
-local function Dinero(c) return (GL.Dinero and GL.Dinero(c)) or (math.floor((c or 0) / 10000) .. " o") end
+local function Dinero(c) return (GL.Dinero and GL.Dinero(c)) or (math.floor((c or 0) / 10000) .. L" o") end
 
 ------------------------------------------------------------------------
 -- 10.1.0 Alpha 16: metas de ahorro propias (Oro › Ahorro). Nombre e importe en oro que pone el jugador,
@@ -684,286 +684,320 @@ local function FilasProfesiones()
 end
 
 local function RefrescarAhorro()
-  local oro = Cobre(Consulta(GetMoney))
-  ui.oro:SetText(oro ~= nil and Dinero(oro) or L"No disponible")
-  local total, n = 0, 0
-  local pjs = type(GuiaAventureroCuenta) == "table" and type(GuiaAventureroCuenta.personajes) == "table" and GuiaAventureroCuenta.personajes or {}
-  local parcial = false
-  for _, p in pairs(pjs) do
-    local saldo = type(p) == "table" and Cobre(p.oro)
-    if saldo ~= nil and saldo ~= false and saldo <= 9007199254740991 - total then
-      total, n = total + saldo, n + 1
-    else parcial = true end
+  -- 10.1.1 (C18, Alpha 7, refactorización): las partes de la pestaña Ahorro tienen nombre propio. Los bloques no
+  -- cambian, solo su sangría. Van dentro de RefrescarAhorro porque dos pruebas históricas de Codex copian esta
+  -- función entera por su texto (R4) y el bloque de la reserva (auditoría 1001) y los ejecutan solos.
+  -- Saldo de la cuenta y variación de esta sesión.
+  local function PintarCuenta(oro)
+    local total, n = 0, 0
+    local pjs = type(GuiaAventureroCuenta) == "table" and type(GuiaAventureroCuenta.personajes) == "table" and GuiaAventureroCuenta.personajes or {}
+    local parcial = false
+    for _, p in pairs(pjs) do
+      local saldo = type(p) == "table" and Cobre(p.oro)
+      if saldo ~= nil and saldo ~= false and saldo <= 9007199254740991 - total then
+        total, n = total + saldo, n + 1
+      else parcial = true end
+    end
+    local ses = Consulta(GL.SesionActual)
+    local lineas = {}
+    if n > 1 then
+      local etiqueta = parcial and L"Oro registrado en la cuenta: " or (L"En la cuenta (" .. n .. L" personajes): ")
+      table.insert(lineas, etiqueta .. C.AMARILLO .. Dinero(total) .. C.FIN)
+    end
+    local t = type(ses) == "table" and Num(ses.t)
+    local delta = type(ses) == "table" and Num(ses.oro)
+    if oro ~= nil and t and t >= 0 and delta and delta % 1 == 0 then
+      local signo = delta < 0 and "-" or "+"
+      local ritmo = t >= 300 and Num(math.floor(math.abs(delta) / t * 3600)) or nil
+      table.insert(lineas, L"Esta sesión: " .. (delta >= 0 and C.VERDE or "|cffff7070") .. signo .. Dinero(math.abs(delta)) .. C.FIN ..
+        (ritmo and (C.GRIS .. "  (" .. signo .. Dinero(ritmo) .. L" por hora)" .. C.FIN) or "") .. C.GRIS .. L" · variación del saldo, no beneficio|r")
+    else
+      table.insert(lineas, L"Sin datos de esta sesión.")
+    end
+    ui.cuenta:SetText(table.concat(lineas, "\n"))
   end
-  local ses = Consulta(GL.SesionActual)
-  local lineas = {}
-  if n > 1 then
-    local etiqueta = parcial and L"Oro registrado en la cuenta: " or (L"En la cuenta (" .. n .. L" personajes): ")
-    table.insert(lineas, etiqueta .. C.AMARILLO .. Dinero(total) .. C.FIN)
-  end
-  local t = type(ses) == "table" and Num(ses.t)
-  local delta = type(ses) == "table" and Num(ses.oro)
-  if oro ~= nil and t and t >= 0 and delta and delta % 1 == 0 then
-    local signo = delta < 0 and "-" or "+"
-    local ritmo = t >= 300 and Num(math.floor(math.abs(delta) / t * 3600)) or nil
-    table.insert(lineas, L"Esta sesión: " .. (delta >= 0 and C.VERDE or "|cffff7070") .. signo .. Dinero(math.abs(delta)) .. C.FIN ..
-      (ritmo and (C.GRIS .. "  (" .. signo .. Dinero(ritmo) .. L" por hora)" .. C.FIN) or "") .. C.GRIS .. L" · variación del saldo, no beneficio|r")
-  else
-    table.insert(lineas, L"Sin datos de esta sesión.")
-  end
-  ui.cuenta:SetText(table.concat(lineas, "\n"))
-  -- metas: las mismas que la tarjeta de la Guía (Mejoras.lua)
-  local metas, falta
-  if oro ~= nil and GL.MetasAhorro then
-    local ok, m, f = pcall(GL.MetasAhorro, true)
-    if ok then metas, falta = m, f end
-  end
-  if type(metas) == "table" then
-    for _, m in ipairs(metas) do
-      if type(m) ~= "table" or type(m.o) ~= "number" or m.o ~= m.o or m.o < 0 or m.o >= math.huge
-        or (m.tengo ~= nil and (type(m.tengo) ~= "number" or m.tengo ~= m.tengo or m.tengo < 0 or m.tengo >= math.huge)) then
-        metas = nil; break
+  -- Metas de la guía validadas, y lo que falta (nil si no se pueden calcular).
+  local function LeerMetas(oro)
+    local metas, falta
+    if oro ~= nil and GL.MetasAhorro then
+      local ok, m, f = pcall(GL.MetasAhorro, true)
+      if ok then metas, falta = m, f end
+    end
+    if type(metas) == "table" then
+      for _, m in ipairs(metas) do
+        if type(m) ~= "table" or type(m.o) ~= "number" or m.o ~= m.o or m.o < 0 or m.o >= math.huge
+          or (m.tengo ~= nil and (type(m.tengo) ~= "number" or m.tengo ~= m.tengo or m.tengo < 0 or m.tengo >= math.huge)) then
+          metas = nil; break
+        end
       end
     end
+    if type(metas) ~= "table" or type(falta) ~= "number" or falta ~= falta or falta < 0 or falta >= math.huge then
+      metas = {}
+      ui.falta:SetText(L"Metas no disponibles")
+    else
+      ui.falta:SetText(falta > 0 and (L"Te faltan " .. C.AMARILLO .. math.ceil(falta) .. L" de oro" .. C.FIN) or (C.VERDE .. L"Tienes lo que necesitas" .. C.FIN))
+    end
+    return metas, falta
   end
-  if type(metas) ~= "table" or type(falta) ~= "number" or falta ~= falta or falta < 0 or falta >= math.huge then
-    metas = {}
-    ui.falta:SetText(L"Metas no disponibles")
-  else
-    ui.falta:SetText(falta > 0 and (L"Te faltan " .. C.AMARILLO .. math.ceil(falta) .. L" de oro" .. C.FIN) or (C.VERDE .. L"Tienes lo que necesitas" .. C.FIN))
+  -- Total, reservado, disponible y presupuesto para compras automáticas.
+  local function PintarPresupuesto(oro)
+    -- R4: misma reserva estricta que el instructor, aunque la tarjeta esté oculta.
+    local reserva = Consulta(GL.ReservaOro, true)
+    if DB().reservaOro ~= true then reserva = 0 end
+    local disponible
+    if oro ~= nil and Cobre(reserva) ~= nil then
+      disponible = math.max(0, oro - reserva)
+    end
+    local consejo = {}
+    -- rc2 (Q14): oro total, reservado y disponible, separados (la reserva solo cuenta si está activa).
+    -- R4: con la reserva activa y desconocida no se enseña el saldo como disponible (ni el total): no sale la línea.
+    if oro ~= nil and (DB().reservaOro ~= true or Cobre(reserva) ~= nil) then
+      local reservado = (DB().reservaOro == true and Cobre(reserva) ~= nil) and math.min(oro, reserva) or 0
+      consejo[#consejo + 1] = L"Total: " .. Dinero(oro) .. "  ·  " .. L"Reservado: " .. Dinero(reservado) .. "  ·  " .. L"Disponible: " .. Dinero(oro - reservado)
+    end
+    consejo[#consejo + 1] = L"Presupuesto para compras automáticas: " .. (disponible ~= nil and Dinero(disponible) or L"No disponible")
+    if DB().reservaOro == true then
+      consejo[#consejo + 1] = L"Reserva objetivo: " .. (disponible ~= nil and Dinero(reserva) or L"No disponible")
+    else
+      consejo[#consejo + 1] = L"Reserva automática de oro inactiva"
+    end
+    consejo[#consejo + 1] = L"Las compras manuales pueden utilizar todo tu oro."
+    ui.consejo:SetText(C.GRIS .. table.concat(consejo, "\n") .. C.FIN)
   end
-  -- R4: misma reserva estricta que el instructor, aunque la tarjeta esté oculta.
-  local reserva = Consulta(GL.ReservaOro, true)
-  if DB().reservaOro ~= true then reserva = 0 end
-  local disponible
-  if oro ~= nil and Cobre(reserva) ~= nil then
-    disponible = math.max(0, oro - reserva)
+  -- Filas de metas (guía, montura incluida y propias) y el botón de ocultar las completadas.
+  local function FilasAhorro(oro, metas, falta)
+    -- Alpha 16: metas propias detrás de las de la guía, con el oro que sobra tras ellas.
+    local MP = GL.MetasPropias
+    local propias = MP and MP.Leer(DB().metasPropias) or {}
+    local oroLibre
+    if oro ~= nil and type(falta) == "number" then
+      oroLibre = oro / 10000
+      for _, m in ipairs(metas) do if not m.hecho then oroLibre = oroLibre - (m.tengo or 0) end end
+    end
+    local faltaPropia
+    if MP then propias, faltaPropia = MP.Calcular(propias, oroLibre) end
+    if #propias > 0 and faltaPropia ~= nil and type(falta) == "number" then
+      local total = falta + faltaPropia
+      ui.falta:SetText(total > 0 and (L"Te faltan " .. C.AMARILLO .. math.ceil(total) .. L" de oro" .. C.FIN) or (C.VERDE .. L"Tienes lo que necesitas" .. C.FIN))
+    end
+    local filas = {}
+    for _, m in ipairs(metas) do
+      filas[#filas + 1] = m
+      -- Montura incluida (0 oro) no entra en la reserva, pero puede editarse desde Ahorro.
+      if m.k == "equitacion" and GL.PreciosAhorro and GL.PreciosAhorro().montura == 0 then
+        filas[#filas + 1] = { k = "montura", n = NombreMetaAhorro("montura", L"Montura"), o = 0, tengo = 0 }
+      end
+    end
+    for k, m in ipairs(propias) do m.propia = k; m.nPropias = #propias; filas[#filas + 1] = m end
+    -- rc2 (Q11): ocultar las completadas solo en la vista (los cálculos ya están hechos y no cambian)
+    -- rc2: por la tabla exportada, no por los locales (hay pruebas que ejecutan esta función extraída del archivo)
+    local MP = GL.MetasPropias or {}
+    local Progreso = MP.Progreso
+    local ritmo = MP.Ritmo and MP.Ritmo() or nil
+    local QoL = GL.QoL
+    local ocultar = QoL and QoL.Pref("ocultarMetasHechas", false, "boolean") == true
+    local ocultas = 0
+    if ocultar then
+      local vis = {}
+      for _, m in ipairs(filas) do
+        local hecho = Progreso and select(4, Progreso(m, ritmo))
+        if hecho then ocultas = ocultas + 1 else vis[#vis + 1] = m end
+      end
+      filas = vis
+    end
+    if ui.ocultarHechas then
+      ui.ocultarHechas.texto:SetText(ocultar and (L"Mostrar completadas" .. (ocultas > 0 and (" (" .. ocultas .. ")") or "")) or L"Ocultar completadas")
+      ui.ocultarHechas:SetWidth(math.max(110, math.ceil(ui.ocultarHechas.texto:GetStringWidth() or 0) + 16))
+    end
+    return filas, propias, MP, Progreso, ritmo, QoL
   end
-  local consejo = {}
-  -- rc2 (Q14): oro total, reservado y disponible, separados (la reserva solo cuenta si está activa).
-  -- R4: con la reserva activa y desconocida no se enseña el saldo como disponible (ni el total): no sale la línea.
-  if oro ~= nil and (DB().reservaOro ~= true or Cobre(reserva) ~= nil) then
-    local reservado = (DB().reservaOro == true and Cobre(reserva) ~= nil) and math.min(oro, reserva) or 0
-    consejo[#consejo + 1] = L"Total: " .. Dinero(oro) .. "  ·  " .. L"Reservado: " .. Dinero(reservado) .. "  ·  " .. L"Disponible: " .. Dinero(oro - reservado)
+  -- Una fila nueva de meta: nombre, barra, valor y botones (quitar, subir, bajar, editar).
+  local function CrearFila()
+    local r = {}
+    r.n = GL.Texto(ui.ahorro, "GameFontHighlight")
+    r.barra = GL.CrearBarra(ui.ahorro, 1, 0.82, 0)
+    r.barra:SetHeight(12)
+    r.v = GL.Texto(ui.ahorro, "GameFontHighlightSmall", "RIGHT")
+    if GL.CrearBoton then
+      r.quitar = GL.CrearBoton(ui.ahorro, L"Quitar meta", function(self)
+        if not (self.indice and self:IsVisible() and GL.MetasPropias) then return end
+        -- rc2 (Q10): confirmar con el nombre; al aceptar se comprueba que la meta sigue siendo la misma
+        local i, nombre, oroMeta = self.indice, self.nombre, self.oroMeta
+        local function Quitar()
+          local lista = GL.MetasPropias.Leer(DB().metasPropias)
+          if not lista[i] or lista[i].n ~= nombre or lista[i].o ~= oroMeta then
+            if GL.QoL then GL.QoL.Aviso(L"La meta ha cambiado; vuelve a abrirla.", "metas") end
+            return
+          end
+          if GL.MetasPropias.Quitar(DB(), i) then
+            if ui.formMeta.edicion then ui.formMeta:Hide() end
+            if GL.QoL then GL.QoL.Aviso(L"Meta quitada: " .. nombre .. ".", "metas") end
+            RefrescarAhorro()
+          end
+        end
+        if not (GL.QoL and GL.QoL.Confirmar((L"¿Quitar la meta «%s»? No se puede deshacer."):format(nombre or "?"), Quitar)) then
+          if GL.QoL then GL.QoL.Aviso(L"No se pudo pedir confirmación: la meta no se ha quitado.", "metas") end
+        end
+      end, nil, 20)
+      -- rc2 (Q12): subir y bajar (solo metas propias)
+      r.subir = GL.CrearBoton(ui.ahorro, GL.Icono and GL.Icono("▲") or "^", function(self)
+        if self.indice and GL.MetasPropias.Mover(DB(), self.indice, -1) then RefrescarAhorro() end
+      end, nil, 20)
+      r.subir:SetWidth(22)
+      r.bajar = GL.CrearBoton(ui.ahorro, GL.Icono and GL.Icono("▼") or "v", function(self)
+        if self.indice and GL.MetasPropias.Mover(DB(), self.indice, 1) then RefrescarAhorro() end
+      end, nil, 20)
+      r.bajar:SetWidth(22)
+      if GL.Ayuda then
+        GL.Ayuda(r.subir, L"Subir meta", L"Cambia el orden de tus metas. El oro que sobra se asigna en este orden; no cambia la reserva automática.")
+        GL.Ayuda(r.bajar, L"Bajar meta", L"Cambia el orden de tus metas. El oro que sobra se asigna en este orden; no cambia la reserva automática.")
+      end
+      r.quitar:SetWidth(88)
+      r.editar = GL.CrearBoton(ui.ahorro, L"Editar", function(self)
+        if not self:IsVisible() or not self.meta then return end
+        local fm, t = ui.formMeta, self.meta
+        fm.edicion = { propia = t.propia, k = t.k, n = t.n, o = t.o }
+        fm.nombre:SetText(t.n); fm.oro:SetText(tostring(t.o)); fm.estado:SetText("")
+        fm:Show(); RefrescarAhorro()
+        local d = ui.despAhorro
+        if d then d.pos = d.necesario; d:Ajustar(d.necesario) end
+        fm.nombre:SetFocus()
+      end, nil, 20)
+      r.editar:SetWidth(60)
+      if GL.Ayuda then GL.Ayuda(r.editar, L"Editar meta", L"Cambia el nombre o el importe de esta meta propia, sin cambiar su orden. No mueve oro.") end   -- 10.1.1 (C16 U-06)
+      if GL.Ayuda then GL.Ayuda(r.quitar, L"Quitar esta meta", L"Tus metas: solo para planificar; no reservan oro para las compras automáticas.") end
+    end
+    return r
   end
-  consejo[#consejo + 1] = L"Presupuesto para compras automáticas: " .. (disponible ~= nil and Dinero(disponible) or L"No disponible")
-  if DB().reservaOro == true then
-    consejo[#consejo + 1] = L"Reserva objetivo: " .. (disponible ~= nil and Dinero(reserva) or L"No disponible")
-  else
-    consejo[#consejo + 1] = L"Reserva automática de oro inactiva"
+  -- Coloca y rellena una fila (o la oculta si no hay meta); devuelve la altura siguiente.
+  local function ColocarFila(r, m, y, ALTO_FILA, Progreso, ritmo, QoL)
+    local propia = m and m.propia
+    local editable = m and (propia or CLAVES_SERIE[m.k])
+    r.n:ClearAllPoints(); r.n:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, y)
+    if r.quitar then r.quitar:ClearAllPoints(); r.quitar:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y + 1) end
+    r.v:ClearAllPoints(); r.barra:ClearAllPoints()
+    if r.editar then
+      r.editar:ClearAllPoints()
+      if propia and r.subir then
+        r.bajar:ClearAllPoints(); r.bajar:SetPoint("RIGHT", r.quitar, "LEFT", -4, 0)
+        r.subir:ClearAllPoints(); r.subir:SetPoint("RIGHT", r.bajar, "LEFT", -2, 0)
+        r.editar:SetPoint("RIGHT", r.subir, "LEFT", -4, 0)
+      elseif propia then r.editar:SetPoint("RIGHT", r.quitar, "LEFT", -4, 0)
+      else r.editar:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y + 1) end
+      GL.Mostrar(r.editar, editable ~= nil and editable ~= false)
+      r.editar.meta = editable and { propia = propia, k = m.k, n = m.n, o = m.o } or nil
+    end
+    if editable and r.editar then
+      r.n:SetPoint("RIGHT", r.editar, "LEFT", -8, 0)
+      if r.n.SetWordWrap then r.n:SetWordWrap(true) end
+      r.n:SetText(m.n)
+      local altoNombre = math.max(20, math.ceil(r.n:GetStringHeight() or 0))
+      local linea = y - altoNombre - 4
+      r.v:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, linea)
+      r.barra:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, linea - 1)
+      r.barra:SetPoint("TOPRIGHT", r.v, "TOPLEFT", -8, -1)
+      y = linea - 22
+    else
+      r.v:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y)
+      r.n:SetPoint("RIGHT", r.v, "LEFT", -8, 0)
+      if r.n.SetWordWrap then r.n:SetWordWrap(false) end
+      r.barra:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, y - 16)
+      r.barra:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y - 16)
+      if m then y = y - ALTO_FILA end
+    end
+    r.n:SetJustifyH("LEFT")
+    GL.Mostrar(r.n, m ~= nil); GL.Mostrar(r.v, m ~= nil); GL.Mostrar(r.barra, m ~= nil)
+    if r.info and not m then r.info:Hide() end
+    if r.quitar then GL.Mostrar(r.quitar, propia ~= nil); r.quitar.indice = propia; r.quitar.nombre = m and m.n; r.quitar.oroMeta = m and m.o end
+    if r.subir then
+      GL.Mostrar(r.subir, propia ~= nil); GL.Mostrar(r.bajar, propia ~= nil)
+      r.subir.indice, r.bajar.indice = propia, propia
+      if r.subir.SetEnabled then r.subir:SetEnabled(propia ~= nil and propia > 1); r.bajar:SetEnabled(propia ~= nil and propia < (m.nPropias or 0)) end
+    end
+    if m then
+      r.n:SetText(m.n)
+      r.barra:SetMinMaxValues(0, math.max(1, m.o)); r.barra:SetValue(m.tengo or 0)
+      r.v:SetText(m.hecho and (C.VERDE .. L"ya lo tienes ✓" .. C.FIN) or ((m.tengo or 0) >= m.o and (C.VERDE .. m.o .. L" o" .. " " .. GL.Icono("✓") .. C.FIN))
+        or (math.floor(m.tengo or 0) .. " / " .. m.o .. L" o"))
+      -- rc2 (Q13/Q15): porcentaje, lo que falta y tiempo estimado al ritmo de la sesión, sobre la barra
+      if not r.info then
+        r.info = GL.Texto(r.barra, "GameFontHighlightSmall")
+        r.info:SetPoint("CENTER", r.barra, "CENTER", 0, 0)
+        GL.UnaLinea(r.info)
+      end
+      local pct, resto, eta, hecho
+      if Progreso then pct, resto, eta, hecho = Progreso(m, ritmo) end
+      if not pct then r.info:SetText("")
+      elseif hecho then r.info:SetText("100%")
+      else
+        local tEta = eta and QoL and QoL.Duracion(eta)
+        r.info:SetText(pct .. "%  ·  " .. L"faltan " .. (math.ceil(resto * 100) / 100) .. L" o" .. "  ·  " .. (tEta and ("~" .. tEta) or L"tiempo N/D"))
+      end
+      r.info:SetWidth(math.max(40, (tonumber(r.barra:GetWidth()) or 200) - 4))
+      r.info:Show()
+    end
+    return y
   end
-  consejo[#consejo + 1] = L"Las compras manuales pueden utilizar todo tu oro."
-  ui.consejo:SetText(C.GRIS .. table.concat(consejo, "\n") .. C.FIN)
-  -- Alpha 16: metas propias detrás de las de la guía, con el oro que sobra tras ellas.
-  local MP = GL.MetasPropias
-  local propias = MP and MP.Leer(DB().metasPropias) or {}
-  local oroLibre
-  if oro ~= nil and type(falta) == "number" then
-    oroLibre = oro / 10000
-    for _, m in ipairs(metas) do if not m.hecho then oroLibre = oroLibre - (m.tengo or 0) end end
-  end
-  local faltaPropia
-  if MP then propias, faltaPropia = MP.Calcular(propias, oroLibre) end
-  if #propias > 0 and faltaPropia ~= nil and type(falta) == "number" then
-    local total = falta + faltaPropia
-    ui.falta:SetText(total > 0 and (L"Te faltan " .. C.AMARILLO .. math.ceil(total) .. L" de oro" .. C.FIN) or (C.VERDE .. L"Tienes lo que necesitas" .. C.FIN))
-  end
-  local filas = {}
-  for _, m in ipairs(metas) do
-    filas[#filas + 1] = m
-    -- Montura incluida (0 oro) no entra en la reserva, pero puede editarse desde Ahorro.
-    if m.k == "equitacion" and GL.PreciosAhorro and GL.PreciosAhorro().montura == 0 then
-      filas[#filas + 1] = { k = "montura", n = NombreMetaAhorro("montura", L"Montura"), o = 0, tengo = 0 }
+  -- Botones del pie, formulario y presupuesto, y el alto desplazable.
+  local function ColocarPie(y, propias, MP)
+    local yBotones = y - 6
+    ui.precios:ClearAllPoints()
+    ui.precios:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, yBotones)
+    if ui.restablecerSerie then
+      ui.restablecerSerie:ClearAllPoints()
+      ui.restablecerSerie:SetPoint("TOPLEFT", ui.precios, "BOTTOMLEFT", 0, -4)
+      if ui.restablecerSerie.SetEnabled then ui.restablecerSerie:SetEnabled(MP.SeriePersonalizada and MP.SeriePersonalizada() or false) end
+      ui.ocultarHechas:ClearAllPoints()
+      ui.ocultarHechas:SetPoint("LEFT", ui.restablecerSerie, "RIGHT", 6, 0)
+    end
+    local formulario = false
+    if ui.anadirMeta and ui.formMeta and MP then
+      ui.anadirMeta:ClearAllPoints()
+      ui.anadirMeta:SetPoint("LEFT", ui.precios, "RIGHT", 6, 0)
+      -- El formulario también debe caber en el ancho mínimo (380 px de ventana).
+      ui.formMeta.nombre:SetWidth(math.max(80, math.min(150, ui.ahorro:GetWidth() - 172)))
+      local lleno = #propias >= MP.MAX
+      if lleno and ui.formMeta:IsShown() and not ui.formMeta.edicion then ui.formMeta:Hide() end
+      if ui.anadirMeta.SetEnabled then ui.anadirMeta:SetEnabled(not lleno) end
+      formulario = ui.formMeta:IsShown() and true or false
+      if formulario then
+        local fm = ui.formMeta
+        fm.ambito:SetText(fm.edicion and fm.edicion.k and L"Meta de cuenta: el precio también modifica la reserva automática si está activa." or L"Meta de este personaje.")
+        fm:SetHeight(76 + math.ceil(fm.estado:GetStringHeight() or 0) + math.ceil(fm.ambito:GetStringHeight() or 0))
+      end
+    end
+    -- Con el formulario abierto no cabe todo: el presupuesto vuelve al cerrarlo.
+    GL.Mostrar(ui.consejo, not formulario)
+    ui.consejo:ClearAllPoints()
+    ui.consejo:SetPoint("TOPLEFT", ui.restablecerSerie or ui.precios, "BOTTOMLEFT", 0, -12)
+    ui.consejo:SetPoint("RIGHT", ui.ahorro, "RIGHT", 0, 0)
+    if ui.despAhorro then
+      local extra = formulario and (8 + ui.formMeta:GetHeight()) or (12 + math.ceil(ui.consejo:GetStringHeight() or 0))
+      ui.despAhorro:Ajustar(-yBotones + ui.precios:GetHeight() + (ui.restablecerSerie and 22 or 0) + extra + 12)
     end
   end
-  for k, m in ipairs(propias) do m.propia = k; m.nPropias = #propias; filas[#filas + 1] = m end
-  -- rc2 (Q11): ocultar las completadas solo en la vista (los cálculos ya están hechos y no cambian)
-  -- rc2: por la tabla exportada, no por los locales (hay pruebas que ejecutan esta función extraída del archivo)
-  local MP = GL.MetasPropias or {}
-  local Progreso = MP.Progreso
-  local ritmo = MP.Ritmo and MP.Ritmo() or nil
-  local QoL = GL.QoL
-  local ocultar = QoL and QoL.Pref("ocultarMetasHechas", false, "boolean") == true
-  local ocultas = 0
-  if ocultar then
-    local vis = {}
-    for _, m in ipairs(filas) do
-      local hecho = Progreso and select(4, Progreso(m, ritmo))
-      if hecho then ocultas = ocultas + 1 else vis[#vis + 1] = m end
-    end
-    filas = vis
-  end
-  if ui.ocultarHechas then
-    ui.ocultarHechas.texto:SetText(ocultar and (L"Mostrar completadas" .. (ocultas > 0 and (" (" .. ocultas .. ")") or "")) or L"Ocultar completadas")
-    ui.ocultarHechas:SetWidth(math.max(110, math.ceil(ui.ocultarHechas.texto:GetStringWidth() or 0) + 16))
-  end
+  local oro = Cobre(Consulta(GetMoney))
+  ui.oro:SetText(oro ~= nil and Dinero(oro) or L"No disponible")
+  PintarCuenta(oro)
+  local metas, falta = LeerMetas(oro)
+  PintarPresupuesto(oro)
+  local filas, propias, MP, Progreso, ritmo, QoL = FilasAhorro(oro, metas, falta)
   local ALTO_FILA = #filas > 4 and 30 or 40
   -- B1-UI-004: metas propias con acción explícita y una segunda línea de progreso.
   local y = -112
   for i = 1, math.max(#filas, #ui.metas) do
     local r, m = ui.metas[i], filas[i]
     if m and not r then
-      r = {}
-      r.n = GL.Texto(ui.ahorro, "GameFontHighlight")
-      r.barra = GL.CrearBarra(ui.ahorro, 1, 0.82, 0)
-      r.barra:SetHeight(12)
-      r.v = GL.Texto(ui.ahorro, "GameFontHighlightSmall", "RIGHT")
-      if GL.CrearBoton then
-        r.quitar = GL.CrearBoton(ui.ahorro, L"Quitar meta", function(self)
-          if not (self.indice and self:IsVisible() and GL.MetasPropias) then return end
-          -- rc2 (Q10): confirmar con el nombre; al aceptar se comprueba que la meta sigue siendo la misma
-          local i, nombre, oroMeta = self.indice, self.nombre, self.oroMeta
-          local function Quitar()
-            local lista = GL.MetasPropias.Leer(DB().metasPropias)
-            if not lista[i] or lista[i].n ~= nombre or lista[i].o ~= oroMeta then
-              if GL.QoL then GL.QoL.Aviso(L"La meta ha cambiado; vuelve a abrirla.", "metas") end
-              return
-            end
-            if GL.MetasPropias.Quitar(DB(), i) then
-              if ui.formMeta.edicion then ui.formMeta:Hide() end
-              if GL.QoL then GL.QoL.Aviso(L"Meta quitada: " .. nombre .. ".", "metas") end
-              RefrescarAhorro()
-            end
-          end
-          if not (GL.QoL and GL.QoL.Confirmar((L"¿Quitar la meta «%s»? No se puede deshacer."):format(nombre or "?"), Quitar)) then
-            if GL.QoL then GL.QoL.Aviso(L"No se pudo pedir confirmación: la meta no se ha quitado.", "metas") end
-          end
-        end, nil, 20)
-        -- rc2 (Q12): subir y bajar (solo metas propias)
-        r.subir = GL.CrearBoton(ui.ahorro, GL.Icono and GL.Icono("▲") or "^", function(self)
-          if self.indice and GL.MetasPropias.Mover(DB(), self.indice, -1) then RefrescarAhorro() end
-        end, nil, 20)
-        r.subir:SetWidth(22)
-        r.bajar = GL.CrearBoton(ui.ahorro, GL.Icono and GL.Icono("▼") or "v", function(self)
-          if self.indice and GL.MetasPropias.Mover(DB(), self.indice, 1) then RefrescarAhorro() end
-        end, nil, 20)
-        r.bajar:SetWidth(22)
-        if GL.Ayuda then
-          GL.Ayuda(r.subir, L"Subir meta", L"Cambia el orden de tus metas. El oro que sobra se asigna en este orden; no cambia la reserva automática.")
-          GL.Ayuda(r.bajar, L"Bajar meta", L"Cambia el orden de tus metas. El oro que sobra se asigna en este orden; no cambia la reserva automática.")
-        end
-        r.quitar:SetWidth(88)
-        r.editar = GL.CrearBoton(ui.ahorro, L"Editar", function(self)
-          if not self:IsVisible() or not self.meta then return end
-          local fm, t = ui.formMeta, self.meta
-          fm.edicion = { propia = t.propia, k = t.k, n = t.n, o = t.o }
-          fm.nombre:SetText(t.n); fm.oro:SetText(tostring(t.o)); fm.estado:SetText("")
-          fm:Show(); RefrescarAhorro()
-          local d = ui.despAhorro
-          if d then d.pos = d.necesario; d:Ajustar(d.necesario) end
-          fm.nombre:SetFocus()
-        end, nil, 20)
-        r.editar:SetWidth(60)
-        if GL.Ayuda then GL.Ayuda(r.quitar, L"Quitar esta meta", L"Tus metas: solo para planificar; no reservan oro para las compras automáticas.") end
-      end
+      r = CrearFila()
       ui.metas[i] = r
     end
-    if r then
-      local propia = m and m.propia
-      local editable = m and (propia or CLAVES_SERIE[m.k])
-      r.n:ClearAllPoints(); r.n:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, y)
-      if r.quitar then r.quitar:ClearAllPoints(); r.quitar:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y + 1) end
-      r.v:ClearAllPoints(); r.barra:ClearAllPoints()
-      if r.editar then
-        r.editar:ClearAllPoints()
-        if propia and r.subir then
-          r.bajar:ClearAllPoints(); r.bajar:SetPoint("RIGHT", r.quitar, "LEFT", -4, 0)
-          r.subir:ClearAllPoints(); r.subir:SetPoint("RIGHT", r.bajar, "LEFT", -2, 0)
-          r.editar:SetPoint("RIGHT", r.subir, "LEFT", -4, 0)
-        elseif propia then r.editar:SetPoint("RIGHT", r.quitar, "LEFT", -4, 0)
-        else r.editar:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y + 1) end
-        GL.Mostrar(r.editar, editable ~= nil and editable ~= false)
-        r.editar.meta = editable and { propia = propia, k = m.k, n = m.n, o = m.o } or nil
-      end
-      if editable and r.editar then
-        r.n:SetPoint("RIGHT", r.editar, "LEFT", -8, 0)
-        if r.n.SetWordWrap then r.n:SetWordWrap(true) end
-        r.n:SetText(m.n)
-        local altoNombre = math.max(20, math.ceil(r.n:GetStringHeight() or 0))
-        local linea = y - altoNombre - 4
-        r.v:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, linea)
-        r.barra:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, linea - 1)
-        r.barra:SetPoint("TOPRIGHT", r.v, "TOPLEFT", -8, -1)
-        y = linea - 22
-      else
-        r.v:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y)
-        r.n:SetPoint("RIGHT", r.v, "LEFT", -8, 0)
-        if r.n.SetWordWrap then r.n:SetWordWrap(false) end
-        r.barra:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, y - 16)
-        r.barra:SetPoint("TOPRIGHT", ui.ahorro, "TOPRIGHT", 0, y - 16)
-        if m then y = y - ALTO_FILA end
-      end
-      r.n:SetJustifyH("LEFT")
-      GL.Mostrar(r.n, m ~= nil); GL.Mostrar(r.v, m ~= nil); GL.Mostrar(r.barra, m ~= nil)
-      if r.info and not m then r.info:Hide() end
-      if r.quitar then GL.Mostrar(r.quitar, propia ~= nil); r.quitar.indice = propia; r.quitar.nombre = m and m.n; r.quitar.oroMeta = m and m.o end
-      if r.subir then
-        GL.Mostrar(r.subir, propia ~= nil); GL.Mostrar(r.bajar, propia ~= nil)
-        r.subir.indice, r.bajar.indice = propia, propia
-        if r.subir.SetEnabled then r.subir:SetEnabled(propia ~= nil and propia > 1); r.bajar:SetEnabled(propia ~= nil and propia < (m.nPropias or 0)) end
-      end
-      if m then
-        r.n:SetText(m.n)
-        r.barra:SetMinMaxValues(0, math.max(1, m.o)); r.barra:SetValue(m.tengo or 0)
-        r.v:SetText(m.hecho and (C.VERDE .. L"ya lo tienes ✓" .. C.FIN) or ((m.tengo or 0) >= m.o and (C.VERDE .. m.o .. " o " .. GL.Icono("✓") .. C.FIN))
-          or (math.floor(m.tengo or 0) .. " / " .. m.o .. " o"))
-        -- rc2 (Q13/Q15): porcentaje, lo que falta y tiempo estimado al ritmo de la sesión, sobre la barra
-        if not r.info then
-          r.info = GL.Texto(r.barra, "GameFontHighlightSmall")
-          r.info:SetPoint("CENTER", r.barra, "CENTER", 0, 0)
-          GL.UnaLinea(r.info)
-        end
-        local pct, resto, eta, hecho
-        if Progreso then pct, resto, eta, hecho = Progreso(m, ritmo) end
-        if not pct then r.info:SetText("")
-        elseif hecho then r.info:SetText("100%")
-        else
-          local tEta = eta and QoL and QoL.Duracion(eta)
-          r.info:SetText(pct .. "%  ·  " .. L"faltan " .. (math.ceil(resto * 100) / 100) .. " o  ·  " .. (tEta and ("~" .. tEta) or L"tiempo N/D"))
-        end
-        r.info:SetWidth(math.max(40, (tonumber(r.barra:GetWidth()) or 200) - 4))
-        r.info:Show()
-      end
-    end
+    if r then y = ColocarFila(r, m, y, ALTO_FILA, Progreso, ritmo, QoL) end
   end
-  local yBotones = y - 6
-  ui.precios:ClearAllPoints()
-  ui.precios:SetPoint("TOPLEFT", ui.ahorro, "TOPLEFT", 0, yBotones)
-  if ui.restablecerSerie then
-    ui.restablecerSerie:ClearAllPoints()
-    ui.restablecerSerie:SetPoint("TOPLEFT", ui.precios, "BOTTOMLEFT", 0, -4)
-    if ui.restablecerSerie.SetEnabled then ui.restablecerSerie:SetEnabled(MP.SeriePersonalizada and MP.SeriePersonalizada() or false) end
-    ui.ocultarHechas:ClearAllPoints()
-    ui.ocultarHechas:SetPoint("LEFT", ui.restablecerSerie, "RIGHT", 6, 0)
-  end
-  local formulario = false
-  if ui.anadirMeta and ui.formMeta and MP then
-    ui.anadirMeta:ClearAllPoints()
-    ui.anadirMeta:SetPoint("LEFT", ui.precios, "RIGHT", 6, 0)
-    -- El formulario también debe caber en el ancho mínimo (380 px de ventana).
-    ui.formMeta.nombre:SetWidth(math.max(80, math.min(150, ui.ahorro:GetWidth() - 172)))
-    local lleno = #propias >= MP.MAX
-    if lleno and ui.formMeta:IsShown() and not ui.formMeta.edicion then ui.formMeta:Hide() end
-    if ui.anadirMeta.SetEnabled then ui.anadirMeta:SetEnabled(not lleno) end
-    formulario = ui.formMeta:IsShown() and true or false
-    if formulario then
-      local fm = ui.formMeta
-      fm.ambito:SetText(fm.edicion and fm.edicion.k and L"Meta de cuenta: el precio también modifica la reserva automática si está activa." or L"Meta de este personaje.")
-      fm:SetHeight(76 + math.ceil(fm.estado:GetStringHeight() or 0) + math.ceil(fm.ambito:GetStringHeight() or 0))
-    end
-  end
-  -- Con el formulario abierto no cabe todo: el presupuesto vuelve al cerrarlo.
-  GL.Mostrar(ui.consejo, not formulario)
-  ui.consejo:ClearAllPoints()
-  ui.consejo:SetPoint("TOPLEFT", ui.restablecerSerie or ui.precios, "BOTTOMLEFT", 0, -12)
-  ui.consejo:SetPoint("RIGHT", ui.ahorro, "RIGHT", 0, 0)
-  if ui.despAhorro then
-    local extra = formulario and (8 + ui.formMeta:GetHeight()) or (12 + math.ceil(ui.consejo:GetStringHeight() or 0))
-    ui.despAhorro:Ajustar(-yBotones + ui.precios:GetHeight() + (ui.restablecerSerie and 22 or 0) + extra + 12)
-  end
+  ColocarPie(y, propias, MP)
 end
 
-local function Refrescar()
+local Refrescar
+function Refrescar()
   if not panel or not panel:IsShown() then return end
   local p = Pestana()
   ui.pest.Marcar(p)
@@ -979,6 +1013,7 @@ local function Refrescar()
   end
   if p == "subastas" then RefrescarSubastas(); return end
   if p == "ahorro" then RefrescarAhorro(); return end
+  if panel.incrustado103 and (p == "farmear" or p == "profesiones") then DB().pestanaOro = "ahorro"; return Refrescar() end   -- 10.2.4: están en la vista nueva
   local filas, cab
   if p == "farmear" then filas, cab = FilasFarmear() else filas, cab = FilasProfesiones() end
   ui.lista:Poner(filas, C.GRIS .. cab .. C.FIN)
@@ -998,6 +1033,11 @@ local function CrearPanel()
     DB().pestanaOro = id; Refrescar()
   end, 104)
   ui.pest[1]:ClearAllPoints()
+  for _, b in ipairs(ui.pest) do   -- 10.1.1 (C16 U-06): «Metas personales» no se distingue a simple vista de las metas de Ahorro
+    if b.clave == "metas" and GL.Ayuda then
+      GL.Ayuda(b, L"Metas personales", L"Importes en cobre que quieres reunir con este personaje (equipo, consumibles u otra meta). Solo para planificar: no reservan oro.")
+    end
+  end
   ui.pest[1]:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -22)
   -- Ahorro
   local a = CreateFrame("Frame", nil, panel)
@@ -1154,6 +1194,8 @@ table.insert(GL.alIniciar, 1, function()
   if DB().cargarAlAbrir == false then CrearPanel() end
 end)
 
+GL.Oro103 = { Farmear = FilasFarmear, Sitios = SITIOS, Prof = PROF, Mias = MisProfesiones, Nivel = Nivel, Cobre = Cobre, NombreMeta = NombreMetaAhorro, ui = ui,
+  EditarSerie = EditarMetaSerie, Precio = LeerPrecioSerie, Personales = METAS_PERSONALES, LeerPersonales = LeerMetasPersonales, CamposSubasta = CAMPOS_SUBASTA }   -- 10.2.4
 GL._oro = { Farmear = FilasFarmear, Profesiones = FilasProfesiones, SITIOS = SITIOS, PROF = PROF, ui = ui }   -- para las pruebas
 
 -- rc2: textos nuevos del bloque Oro y ahorro (Q09–Q15)

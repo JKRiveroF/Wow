@@ -17,6 +17,59 @@ local function Num(v) v = (GL.Seguro and GL.Seguro(v)) or v; return type(v) == "
 -- Profesiones: tarjeta del tramo actual
 ------------------------------------------------------------------------
 local tramo
+-- 10.1.1 (C17 P-07, Alpha 8): los materiales del tramo actual, para el chat. Como mucho MAX_MENSAJES mensajes de
+-- MAX_BYTES bytes (el límite de SendChatMessage), partidos entre materiales (nunca uno por la mitad). Mismas cantidades que la tarjeta
+-- (GL.MaterialesTramo975); sin dato, «?». Solo lo envía el botón (GL.CompartirMaterialesP07, desde OnClick).
+local MAX_MENSAJES, MAX_BYTES = 3, 255
+local function Limpio(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", "/")) end
+function GL.MensajesMaterialesP07(prof, paso, nivel)
+  if type(prof) ~= "table" or type(paso) ~= "table" or type(nivel) ~= "number" or not GL.MaterialesTramo975 then return {} end
+  local ok, materiales = pcall(GL.MaterialesTramo975, paso, nivel)
+  if not ok or type(materiales) ~= "table" or #materiales == 0 then return {} end
+  local piezas = {}
+  for _, m in ipairs(materiales) do
+    local n = m.incompleto and ((m.cantidad or 0) > 0 and (m.cantidad .. "+?") or "?") or tostring(m.cantidad or "?")
+    if m.incompleto or (m.cantidad or 0) > 0 then piezas[#piezas + 1] = Limpio(L(m.nombre)) .. " x" .. n end
+  end
+  if #piezas == 0 then return {} end
+  local cabeza = Limpio(L"Guía del Aventurero" .. " · " .. tostring(prof.nombre or "?") .. " " .. nivel .. " (" .. tostring(paso.d) .. "-" .. tostring(paso.h) .. "): ")
+  -- reparto: cada mensaje lleva los materiales que caben enteros; el primero, con la cabecera
+  local function Texto(lista, k, resto) return (k == 1 and cabeza or "") .. table.concat(lista, ", ") .. (resto or "") end
+  local grupos, cur, i = {}, {}, 1
+  while i <= #piezas do
+    cur[#cur + 1] = piezas[i]
+    if #Texto(cur, #grupos + 1) <= MAX_BYTES then i = i + 1
+    else
+      cur[#cur] = nil
+      if #cur == 0 then i = i + 1   -- un material que no cabe ni solo (no pasa con nombres reales): se salta
+      elseif #grupos + 1 >= MAX_MENSAJES then break
+      else grupos[#grupos + 1] = cur; cur = {} end
+    end
+  end
+  if #cur > 0 then grupos[#grupos + 1] = cur end
+  local out = {}
+  for k, g in ipairs(grupos) do out[k] = Texto(g, k) end
+  if i <= #piezas and #grupos > 0 then
+    -- no cabe todo: el último mensaje dice cuántos faltan, quitando materiales enteros si hace falta
+    local k, g = #grupos, grupos[#grupos]
+    local faltan = #piezas - i + 1
+    while #g > 0 and #Texto(g, k, " " .. (L"(+%d más)"):format(faltan)) > MAX_BYTES do g[#g] = nil; faltan = faltan + 1 end
+    out[k] = Texto(g, k, " " .. (L"(+%d más)"):format(faltan))
+  end
+  return out
+end
+function GL.CompartirMaterialesP07(prof, paso, nivel)
+  local mensajes = GL.MensajesMaterialesP07(prof, paso, nivel)
+  if #mensajes == 0 then return 0 end
+  local canal
+  if IsInGroup and IsInGroup() then canal = "PARTY" elseif IsInGuild and IsInGuild() then canal = "GUILD" end
+  if not (canal and SendChatMessage) then
+    if GL.Mensaje then GL.Mensaje(L"no estás en grupo ni en hermandad. " .. mensajes[1]) end
+    return 0
+  end
+  for k = 1, math.min(#mensajes, MAX_MENSAJES) do SendChatMessage(mensajes[k], canal) end
+  return math.min(#mensajes, MAX_MENSAJES)
+end
 local function CrearTramo(panel)
   tramo = CreateFrame("Frame", nil, panel, PLANTILLA)
   tramo.titulo = GL.Texto(tramo, "GameFontNormalSmall")
@@ -29,6 +82,7 @@ local function CrearTramo(panel)
   tramo.texto = GL.Texto(tramo, "GameFontHighlight")
   tramo.texto:SetPoint("TOPLEFT", tramo, "TOPLEFT", 10, -46)
   tramo.mat = GL.Texto(tramo, "GameFontHighlightSmall")
+  tramo.legacy102 = GL.Texto(tramo, "GameFontHighlightSmall")
   tramo.plan = CreateFrame("Button", nil, tramo, "UIPanelButtonTemplate")
   tramo.plan:SetHeight(22)
   tramo.plan:SetScript("OnClick", function(self)
@@ -44,6 +98,11 @@ local function CrearTramo(panel)
   tramo.compra:SetHeight(22)
   tramo.compra:SetText(L"Lista de compra")
   tramo.compra:SetScript("OnClick", function() if GL.comandos and GL.comandos.compraprofesion then GL.comandos.compraprofesion() end end)
+  tramo.compartir = CreateFrame("Button", nil, tramo, "UIPanelButtonTemplate")
+  tramo.compartir:SetHeight(22)
+  tramo.compartir:SetText(L"Compartir en el chat")
+  tramo.compartir:SetScript("OnClick", function(self) GL.CompartirMaterialesP07(self.prof, self.paso, self.nivel) end)
+  if GL.Ayuda then GL.Ayuda(tramo.compartir, L"Compartir en el chat", L"Envía al chat de grupo (o de hermandad si no estás en grupo) los materiales de este tramo, en 3 mensajes como mucho.") end
   tramo.raya = tramo:CreateTexture(nil, "ARTWORK")
   tramo.raya:SetWidth(3)
   tramo.raya:SetPoint("TOPLEFT", tramo, "TOPLEFT", 0, 0)
@@ -86,6 +145,27 @@ function GL.TarjetaTramo(panel, y, ancho, prof, nivel, tope)
   else
     tramo.mat:Hide()
   end
+  -- P-R49.2: informacion complementaria, sin modificar el plan.
+  tramo.legacy102:Hide()
+  if type(GL.ContextoProfesion975) == "function" and type(UnitGUID) == "function" then
+    local ok, contexto = pcall(GL.ContextoProfesion975, UnitGUID("player"))
+    local legacy = ok and contexto and contexto.legacy
+    if legacy and legacy.status == "complete" and type(legacy.ranks) == "table" then
+      local activos = 0
+      for _, rango in pairs(legacy.ranks) do
+        if type(rango) == "number" and rango > 0 then activos = activos + 1 end
+      end
+      if activos > 0 then
+        local aviso = (GL.ingles and "Legacy: active profession perks (optional): " or "Legacy: ventajas de profesión activas (opcionales): ") .. activos
+        tramo.legacy102:ClearAllPoints()
+        tramo.legacy102:SetPoint("TOPLEFT", tramo, "TOPLEFT", 10, -h)
+        tramo.legacy102:SetWidth(w)
+        tramo.legacy102:SetText(aviso)
+        tramo.legacy102:Show()
+        h = h + GL.Alto(tramo.legacy102, aviso, 12, w) + 4
+      end
+    end
+  end
   tramo.plan:Hide(); tramo.compra:Hide()
   if prof.skill and GL.ModalidadesProfesion975 and GL.PlanProfesion975(prof.skill) then
     local opciones=GL.ModalidadesProfesion975(prof.skill)
@@ -98,6 +178,14 @@ function GL.TarjetaTramo(panel, y, ancho, prof, nivel, tope)
       tramo.plan:SetWidth(mitad); tramo.plan:Show()
     end
     h=h+26
+  end
+  -- 10.1.1 (C17 P-07): compartir los materiales del tramo, en su propia fila (solo si hay algo que compartir)
+  tramo.compartir:Hide()
+  if #GL.MensajesMaterialesP07(prof, paso, nivel) > 0 then
+    tramo.compartir.prof, tramo.compartir.paso, tramo.compartir.nivel = prof, paso, nivel
+    tramo.compartir:ClearAllPoints(); tramo.compartir:SetPoint("TOPLEFT", tramo, "TOPLEFT", 10, -h)
+    tramo.compartir:SetWidth(w); tramo.compartir:Show()
+    h = h + 26
   end
   tramo:ClearAllPoints()
   tramo:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
@@ -147,7 +235,7 @@ local function EnContinente(z, cont)
 end
 
 local function Estado(z)
-  local s = DB().seccion or 1
+  local s = select(2, GL.TramoActual()) or 1
   local R = GL.RUTA
   local actual = R and R.secciones[s]
   local zonaActual
@@ -167,7 +255,8 @@ local function CrearViaje(panel)
   viaje = CreateFrame("Frame", nil, panel, PLANTILLA)
   viaje:SetAllPoints(panel)
   viaje:SetFrameLevel(panel:GetFrameLevel() + 20)
-  GL.Caja(viaje, GL.COLOR.fondo, GL.COLOR.fondo)
+  local fv = GL.COLOR.fondo
+  GL.Caja(viaje, { fv[1], fv[2], fv[3], 1 }, { fv[1], fv[2], fv[3], 1 })   -- 10.2.4: opaco, que debajo está la ficha de la zona
   viaje:EnableMouse(true)
   viaje.titulo = GL.Texto(viaje, "GameFontNormalLarge")
   viaje.titulo:SetPoint("TOPLEFT", viaje, "TOPLEFT", 0, 0)
@@ -223,7 +312,7 @@ local function Punto(i)
   b.nombre:SetShadowOffset(1, -1)
   b:SetScript("OnClick", function(self)
     viaje:Hide()
-    if GL._zonas and GL._zonas.Fija then GL._zonas.Fija(self.zona) end
+    if GL.VerZonaExploracion then GL.VerZonaExploracion(self.zona) end
     if GL.Refrescar then GL.Refrescar() end
   end)
   b:SetScript("OnEnter", function(self)
@@ -415,7 +504,8 @@ end
 local function AbrirViaje()
   local m = GL.modos and GL.modos.exploracion
   if not (m and m.panel) then return end
-  if not viaje then CrearViaje(m.panel) end
+  local v103 = GL.Vista103 and GL.Vista103("exploracion")
+  if not viaje then CrearViaje(v103 and v103.panel or m.panel) end
   if viaje:IsShown() then viaje:Hide(); return end
   viaje:Show()
   local ok, err = pcall(GL.PintarViaje)
@@ -439,3 +529,10 @@ GL.ajustesInterfaz = GL.ajustesInterfaz or {}
 table.insert(GL.ajustesInterfaz, { "tarjetaTramo", "Profesiones: tarjeta del tramo actual",
   "Arriba de la lista, el tramo en el que estás con su barra, lo que te falta y los materiales que llevas.",
   function() return DB().tarjetaTramo ~= false end, function(v) DB().tarjetaTramo = v; if GL.Refrescar then GL.Refrescar() end end, pestana = "aspecto" })
+
+-- 10.1.1 (C17 P-07): textos nuevos
+if GL.AnadirIngles then GL.AnadirIngles({
+  ["(+%d más)"] = "(+%d more)",
+  ["Envía al chat de grupo (o de hermandad si no estás en grupo) los materiales de este tramo, en 3 mensajes como mucho."] =
+    "Sends this range's materials to party chat (or guild chat if you are not in a party), in 3 messages at most.",
+}) end

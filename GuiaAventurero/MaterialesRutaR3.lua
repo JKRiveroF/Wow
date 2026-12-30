@@ -342,6 +342,95 @@ local function estado(q,soloActiva)
   if h==nil and GL.ConsultarMisionR14 and f~=IsQuestFlaggedCompleted then h=GL.ConsultarMisionR14(IsQuestFlaggedCompleted,q) end
   if h==false then return "futura" end
 end
+-- 10.1.1 (C18, Alpha 7, refactorización): partes de GL.MaterialesRutaR3 con nombre propio. Los bloques no cambian.
+-- Plan manual de leveo: misión fallida, rama excluida, fuera de nivel o marcada como ignorada; devuelve si sigue elegible.
+local function ElegibleManualR3(q, m, e, r, nivel, elegible)
+  if GL.MisionFallidaR51(q)==true then elegible=false end
+  if e=="futura" then
+    local req=GL.requisitosRuta[q]
+    if req and req.hasta and nivel>req.hasta then elegible=false end
+    for _,id in ipairs(req and req.excluye or {}) do
+      if GL.MisionEnDiario(id)~=false or GL.HistorialRequisitoR37(id)~=false then elegible=false end
+    end
+    local paso=r.secciones[m.sec].pasos[m.paso]
+    for _,w in ipairs(paso.wp or {}) do
+      if w.q==q and w.a=="A" and GL.Marcado("ignorados",w) then elegible=false end
+    end
+  end
+  return elegible
+end
+
+-- Libro de Hemet (338): capítulos ya armados o entregados, o sus páginas mientras falten.
+local function ReservarCapitulosR3(reservar, porId, d, n, m, e, elegible, nivel)
+  for _,cap in ipairs(capitulosR13) do
+    local ec=estado(cap.q)
+    if elegible or ec=="activa" then
+      local bolsa=leer(cap.id)
+      local banco=bancoAbierto and bancoValidado and type(d.bancoMaterialesRutaR3)=="table" and cuenta(d.bancoMaterialesRutaR3[cap.id]) or nil
+      local armado=(bolsa and bolsa>0) or (banco and banco>0)
+      local nombre=(GL.ingles and "Chapter " or "Capítulo ")..cap.romano
+      local cm={nivel=n,nombre=nombre,extra=m.extra}
+      if ec=="hecha" or armado then
+        -- No volver a recolectar las páginas de un capítulo ya entregado.
+        reservar({cap.id,1,"Capítulo "..cap.romano,"Chapter "..cap.romano},338,cm,true,cap.romano,nil,m)
+        porId[cap.id].bolsas=bolsa
+      elseif ec=="activa" or ec=="futura" then
+        -- Igual que el manual: no acreditar una falta ni mover páginas
+        -- mientras pueda existir un capítulo ensamblado sin consultar.
+        local incierto=bolsa~=0 or banco~=0
+        for _,p in ipairs(cap.paginas) do
+          reservar({2724+p,1,"Página "..p,"Page "..p},cap.q,cm,ec=="activa" or e=="activa" or nivel>=30,cap.romano,p,m)
+          if incierto then porId[2724+p].alternativaCapituloL37=true end
+        end
+      end
+    end
+  end
+end
+
+-- Manual de trituradora (6504, Horda): capítulos confirmados o sus páginas; devuelve las lecturas de bolsas (R70).
+local function ReservarManualR67(reservar, porId, d, q, m, e, n, nivel, bolsasManual)
+  local cerca=e=="activa" or nivel>=n-3
+  for i,c in ipairs(manualR67) do
+    local bolsa=leer(c.id)
+    local banco=type(d.bancoMaterialesRutaR3)=="table" and cuenta(d.bancoMaterialesRutaR3[c.id]) or nil
+    -- Un capítulo confirmado sustituye sus páginas. Si el banco está
+    -- cerrado o incompleto, conservar páginas condicionalmente: nunca
+    -- dar por ausente un capítulo ni proponer compras o movimientos.
+    if (bolsa and bolsa>0) or (bancoAbierto and bancoValidado and banco and banco>0) then
+      reservar({c.id,1,"Manual de trituradora: capítulo "..i,"Shredder manual: chapter "..i},q,m,cerca)
+      bolsasManual=bolsasManual or {}
+      bolsasManual[c.id]=bolsa or false -- false conserva lectura desconocida, no equivale a cero.
+    else
+      local incierto=bolsa~=0 or not bancoAbierto or not bancoValidado or banco~=0
+      for _,id in ipairs(c.paginas) do
+        reservar({id,1,"Manual de trituradora: página "..(id-16644),"Shredder manual: page "..(id-16644)},q,m,cerca)
+        if incierto then porId[id].alternativaManualR67=true end
+      end
+    end
+  end
+  return bolsasManual
+end
+
+-- Bolsas, banco, retirar, depositar y faltan de cada material reservado.
+local function CompletarReservasR3(resultado, d, bolsasManual)
+  for _,a in ipairs(resultado) do
+    -- R48: pairs() del índice puede cambiar al añadir una misión al catálogo.
+    -- Mantener estable el orden de las etiquetas de misión compartidas.
+    table.sort(a.misiones,function(x,y) if x.nivel~=y.nivel then return x.nivel<y.nivel end return x.q<y.q end)
+    if bolsasManual and bolsasManual[a.id]~=nil then
+      a.bolsas=bolsasManual[a.id] or nil
+    elseif not (a.capitulo and not a.pagina) then a.bolsas=leer(a.id) end
+    a.banco=type(d.bancoMaterialesRutaR3)=="table" and cuenta(d.bancoMaterialesRutaR3[a.id]) or nil
+    a.bancoActual=bancoAbierto and bancoValidado and a.banco~=nil
+    if a.bolsas~=nil then
+      a.retirar=math.min(math.max(0,a.cerca-a.bolsas),a.banco or 0)
+      a.depositar=a.bancoActual and math.max(0,math.min(a.bolsas-a.cerca,a.total-a.cerca-a.banco)) or 0
+      if a.bancoActual then a.faltan=math.max(0,a.total-a.bolsas-a.banco) end
+    end
+    if a.alternativaManualR67 or a.alternativaCapituloL37 then a.faltan=nil; a.retirar=0; a.depositar=0 end
+  end
+end
+
 function GL.MaterialesRutaR3()
   local d,r=db(),GL.RUTA
   local nivel=GL.NivelJugadorR14 and GL.NivelJugadorR14()
@@ -395,83 +484,17 @@ function GL.MaterialesRutaR3()
     local elegible=n and (e=="activa" or (e=="futura" and futuro))
     -- No reservar para una rama excluida, una marca de ignorado ni una misión fallida.
     if elegible and GL.MisionesManualesLeveo then
-      if GL.MisionFallidaR51(q)==true then elegible=false end
-      if e=="futura" then
-        local req=GL.requisitosRuta[q]
-        if req and req.hasta and nivel>req.hasta then elegible=false end
-        for _,id in ipairs(req and req.excluye or {}) do
-          if GL.MisionEnDiario(id)~=false or GL.HistorialRequisitoR37(id)~=false then elegible=false end
-        end
-        local paso=r.secciones[m.sec].pasos[m.paso]
-        for _,w in ipairs(paso.wp or {}) do
-          if w.q==q and w.a=="A" and GL.Marcado("ignorados",w) then elegible=false end
-        end
-      end
+      elegible = ElegibleManualR3(q, m, e, r, nivel, elegible)
     end
     if q==338 and n and (e=="activa" or e=="futura") then
-      for _,cap in ipairs(capitulosR13) do
-        local ec=estado(cap.q)
-        if elegible or ec=="activa" then
-          local bolsa=leer(cap.id)
-          local banco=bancoAbierto and bancoValidado and type(d.bancoMaterialesRutaR3)=="table" and cuenta(d.bancoMaterialesRutaR3[cap.id]) or nil
-          local armado=(bolsa and bolsa>0) or (banco and banco>0)
-          local nombre=(GL.ingles and "Chapter " or "Capítulo ")..cap.romano
-          local cm={nivel=n,nombre=nombre,extra=m.extra}
-          if ec=="hecha" or armado then
-            -- No volver a recolectar las páginas de un capítulo ya entregado.
-            reservar({cap.id,1,"Capítulo "..cap.romano,"Chapter "..cap.romano},338,cm,true,cap.romano,nil,m)
-            porId[cap.id].bolsas=bolsa
-          elseif ec=="activa" or ec=="futura" then
-            -- Igual que el manual: no acreditar una falta ni mover páginas
-            -- mientras pueda existir un capítulo ensamblado sin consultar.
-            local incierto=bolsa~=0 or banco~=0
-            for _,p in ipairs(cap.paginas) do
-              reservar({2724+p,1,"Página "..p,"Page "..p},cap.q,cm,ec=="activa" or e=="activa" or nivel>=30,cap.romano,p,m)
-              if incierto then porId[2724+p].alternativaCapituloL37=true end
-            end
-          end
-        end
-      end
+      ReservarCapitulosR3(reservar, porId, d, n, m, e, elegible, nivel)
     elseif q==6504 and elegible and r.faccion=="Horde" then
-      local cerca=e=="activa" or nivel>=n-3
-      for i,c in ipairs(manualR67) do
-        local bolsa=leer(c.id)
-        local banco=type(d.bancoMaterialesRutaR3)=="table" and cuenta(d.bancoMaterialesRutaR3[c.id]) or nil
-        -- Un capítulo confirmado sustituye sus páginas. Si el banco está
-        -- cerrado o incompleto, conservar páginas condicionalmente: nunca
-        -- dar por ausente un capítulo ni proponer compras o movimientos.
-        if (bolsa and bolsa>0) or (bancoAbierto and bancoValidado and banco and banco>0) then
-          reservar({c.id,1,"Manual de trituradora: capítulo "..i,"Shredder manual: chapter "..i},q,m,cerca)
-          bolsasManual=bolsasManual or {}
-          bolsasManual[c.id]=bolsa or false -- false conserva lectura desconocida, no equivale a cero.
-        else
-          local incierto=bolsa~=0 or not bancoAbierto or not bancoValidado or banco~=0
-          for _,id in ipairs(c.paginas) do
-            reservar({id,1,"Manual de trituradora: página "..(id-16644),"Shredder manual: page "..(id-16644)},q,m,cerca)
-            if incierto then porId[id].alternativaManualR67=true end
-          end
-        end
-      end
+      bolsasManual = ReservarManualR67(reservar, porId, d, q, m, e, n, nivel, bolsasManual)
     elseif elegible then
       for _,mat in ipairs(catalogo[q]) do reservar(mat,q,m,e=="activa" or nivel>=n-3) end
     end
   end
-  for _,a in ipairs(resultado) do
-    -- R48: pairs() del índice puede cambiar al añadir una misión al catálogo.
-    -- Mantener estable el orden de las etiquetas de misión compartidas.
-    table.sort(a.misiones,function(x,y) if x.nivel~=y.nivel then return x.nivel<y.nivel end return x.q<y.q end)
-    if bolsasManual and bolsasManual[a.id]~=nil then
-      a.bolsas=bolsasManual[a.id] or nil
-    elseif not (a.capitulo and not a.pagina) then a.bolsas=leer(a.id) end
-    a.banco=type(d.bancoMaterialesRutaR3)=="table" and cuenta(d.bancoMaterialesRutaR3[a.id]) or nil
-    a.bancoActual=bancoAbierto and bancoValidado and a.banco~=nil
-    if a.bolsas~=nil then
-      a.retirar=math.min(math.max(0,a.cerca-a.bolsas),a.banco or 0)
-      a.depositar=a.bancoActual and math.max(0,math.min(a.bolsas-a.cerca,a.total-a.cerca-a.banco)) or 0
-      if a.bancoActual then a.faltan=math.max(0,a.total-a.bolsas-a.banco) end
-    end
-    if a.alternativaManualR67 or a.alternativaCapituloL37 then a.faltan=nil; a.retirar=0; a.depositar=0 end
-  end
+  CompletarReservasR3(resultado, d, bolsasManual)
   table.sort(resultado,function(a,b) if a.nivel~=b.nivel then return a.nivel<b.nivel end return a.id<b.id end)
   return resultado
 end
@@ -702,6 +725,136 @@ function GL.AcopioLocalR57(materiales)
     "While in this area, save drops up to the total shown across bags and bank. Check the bank before buying.").." "..table.concat(lista,", ")
 end
 
+-- 10.1.1 (C17 P-03, Alpha 9): lista de compra por vendedor. Dato externo (E-05): QuestieDB para Forever (commit
+-- 8599550, 21-12-2026), leído como datos: vendedores de los 12 materiales de ruta que se venden (de los 90 del
+-- inventario E-05), con su sitio (uiMapID, x, y) y bando ("A", "H" o "AH"). Se excluyen los PNJ sin sitio o sin bando
+-- amistoso. Sin comprobar en el juego; las existencias pueden ser limitadas. Generado con scripts/a9/gen_p03_p05.py.
+local vendedoresP03={
+  [929]="1307:A:1453:44.6:86.3;1453:A:1437:8.0:56.3;1457:A:1437:10.5:60.2;2481:AH:1431:18.0:54.4;2805:A:1417:27.0:58.8;3134:AH:1431:81.8:19.8;3534:AH:1421:43.9:84.6;3956:A:1440:50.8:67.0;4083:H:1442:47.6:61.6;4878:H:1441:45.1:50.8;8305:AH:1437:50.2:37.7;13476:H:1445:36.5:30.4",
+  [2321]="777:A:1433:24.0:47.3;843:A:1436:57.6:54.0;960:A:1431:73.8:45.1;989:H:1435:44.8:56.6;1148:H:1434:32.7:29.2;1286:A:1453:64.7:71.3;1347:A:1453:53.1:81.8;1454:A:1437:8.1:55.8;1456:A:1437:10.4:60.6;1465:A:1432:35.6:49.1;1474:A:1432:36.0:45.9;1672:A:1431:75.7:44.6;2225:H:1459:50.1:82.2;2381:A:1424:48.9:55.0;2393:H:1424:62.3:19.0;2394:H:1424:61.9:21.0;2668:A:1431:75.9:45.6;2669:A:1431:75.7:45.6;2670:AH:1434:28.7:76.9;2672:AH:1434:27.0:82.5;2697:A:1433:83.9:70.9;2698:H:1424:92.0:38.2;2699:AH:1434:28.5:76.0;2810:A:1417:46.5:47.4;2816:A:1417:45.1:46.8;2819:H:1417:74.8:34.6;2821:H:1417:74.1:32.7;2846:AH:1434:28.2:77.5;3005:H:1456:43.8:45.1;3091:A:1433:22.1:45.5;3096:AH:1433:69.4:79.5;3364:H:1454:63.1:51.5;3366:H:1454:63.0:45.5;3367:H:1454:60.6:48.9;3482:H:1413:51.7:30.0;3485:H:1413:52.2:31.7;3499:AH:1413:61.9:38.7;3556:H:1421:43.2:40.7;3779:A:1452:51.6:29.8;3954:A:1440:35.1:52.1;3955:A:1440:49.5:67.1;3958:A:1440:34.8:49.8;4168:A:1457:64.6:21.6;4189:A:1439:38.1:40.6;4194:A:1439:43.8:76.4;4225:A:1457:63.7:22.3;4229:A:1457:61.0:17.7;4561:H:1458:64.0:37.4;4577:H:1458:70.6:30.1;4589:H:1458:70.1:58.4;4775:H:1458:64.1:50.6;4877:H:1441:46.2:51.5;4897:A:1445:66.4:51.5;5100:A:1455:38.1:73.7;5128:A:1455:39.6:34.5;5135:A:1459:42.8:16.9;5154:A:1455:42.9:28.3;5163:A:1455:46.4:26.9;5565:A:1453:71.6:62.8;5783:AH:1413:45.9:35.7;5817:H:1454:47.9:80.3;5944:H:1413:45.0:59.3;6301:A:1439:38.1:41.2;6567:H:1445:35.1:30.8;6568:AH:1446:51.0:27.4;6574:H:1417:72.7:36.5;6576:A:1444:89.0:46.0;6731:A:1440:18.2:60.0;7852:A:1444:30.6:42.7;7854:H:1444:74.4:42.9;7940:AH:1450:51.5:33.2;7947:A:1444:31.3:43.5;8145:H:1444:74.5:42.7;8160:A:1425:13.3:43.4;8363:H:1456:40.6:64.0;8681:A:1455:43.4:29.3;8934:A:1436:52.2:52.8;9636:H:1443:51.0:53.5;11189:AH:1452:61.2:37.2;11874:AH:1435:26.5:31.5;12022:AH:1450:48.2:40.1;12028:H:1443:23.1:71.6;12043:H:1442:45.4:59.3;12245:AH:1443:60.3:38.1;12941:AH:1423:70.9:48.1;12942:A:1422:43.1:84.3;12943:H:1420:83.3:69.7;12956:AH:1451:82.0:17.7;12957:AH:1447:45.2:90.8;12958:AH:1425:34.5:38.6;15165:AH:1446:66.6:22.3;15179:AH:1451:49.9:36.3;251973:A:1416:17.6:60.2;251991:AH:2521:44.9:44.2;251993:AH:2521:44.7:44.5;252020:A:1416:13.2:71.6;252380:AH:2521:64.4:81.2;252449:AH:2521:59.0:75.5;254360:AH:2521:44.8:45.0;255701:AH:2652:42.9:78.8;260559:A:2548:79.3:54.7;260570:AH:2548:77.3:51.4;255701:AH:2652:42.9:78.8",
+  [2453]="844:A:1429:78.1:73.0;1313:A:1453:55.9:85.6;3490:H:1413:51.4:30.2;4083:H:1442:47.6:61.6;8305:AH:1437:50.2:37.7;14846:AH:1412:37.4:44.9",
+  [2692]="777:A:1433:24.0:47.3;843:A:1436:57.6:54.0;960:A:1431:73.8:45.1;989:H:1435:44.8:56.6;1148:H:1434:32.7:29.2;1286:A:1453:64.7:71.3;1456:A:1437:10.4:60.6;1465:A:1432:35.6:49.1;2225:H:1459:50.1:82.2;2381:A:1424:48.9:55.0;2393:H:1424:62.3:19.0;2397:H:1424:63.1:19.4;2664:AH:1434:28.2:74.3;2810:A:1417:46.5:47.4;2821:H:1417:74.1:32.7;3027:H:1456:51.0:52.5;3085:A:1433:21.6:43.5;3367:H:1454:60.6:48.9;3400:H:1454:57.6:52.9;3482:H:1413:51.7:30.0;3499:AH:1413:61.9:38.7;3556:H:1421:43.2:40.7;3779:A:1452:51.6:29.8;3954:A:1440:35.1:52.1;3955:A:1440:49.5:67.1;4194:A:1439:43.8:76.4;4223:A:1457:48.5:21.6;4229:A:1457:61.0:17.7;4265:A:1438:57.2:61.3;4553:H:1458:62.3:43.1;4561:H:1458:64.0:37.4;4775:H:1458:64.1:50.6;4877:H:1441:46.2:51.5;4897:A:1445:66.4:51.5;5100:A:1455:38.1:73.7;5135:A:1459:42.8:16.9;5160:A:1455:59.9:37.4;5163:A:1455:46.4:26.9;5483:A:1453:78.5:52.9;5817:H:1454:47.9:80.3;6301:A:1439:38.1:41.2;7947:A:1444:31.3:43.5;8145:H:1444:74.5:42.7;8307:H:1413:55.2:32.1;8363:H:1456:40.6:64.0;8934:A:1436:52.2:52.8;9636:H:1443:51.0:53.5;11189:AH:1452:61.2:37.2;12022:AH:1450:48.2:40.1;12028:H:1443:23.1:71.6;12033:H:1443:26.2:69.7;12043:H:1442:45.4:59.3;12245:AH:1443:60.3:38.1;12941:AH:1423:70.9:48.1;12957:AH:1447:45.2:90.8;12958:AH:1425:34.5:38.6;14738:H:1425:79.4:79.1;15179:AH:1451:49.9:36.3;248198:H:1413:49.7:29.4;251905:AH:2521:43.9:43.8;252020:A:1416:13.2:71.6;252083:A:1416:12.5:66.0;252449:AH:2521:59.0:75.5;254360:AH:2521:44.8:45.0;256731:A:1433:10.8:72.7;260559:A:2548:79.3:54.7;267000:A:1416:20.8:74.7;270780:H:1425:78.0:77.8;272646:A:2548:63.5:82.5;255701:AH:2652:42.9:78.8",
+  [2880]="66:A:1429:41.8:67.2;372:A:1432:37.1:47.2;777:A:1433:24.0:47.3;790:A:1433:24.8:47.4;843:A:1436:57.6:54.0;960:A:1431:73.8:45.1;989:H:1435:44.8:56.6;1148:H:1434:32.7:29.2;1250:A:1429:83.3:66.7;1286:A:1453:64.7:71.3;1448:A:1437:10.8:56.8;1456:A:1437:10.4:60.6;1465:A:1432:35.6:49.1;1690:A:1426:45.3:51.5;1692:A:1426:46.7:53.5;1694:A:1426:50.1:49.4;2118:H:1420:61.0:52.4;2225:H:1459:50.1:82.2;2381:A:1424:48.9:55.0;2393:H:1424:62.3:19.0;2682:A:1437:26.4:25.8;2683:A:1426:21.9:31.9;2684:AH:1416:47.3:35.2;2685:AH:1434:28.5:75.1;2687:AH:1434:51.0:35.2;2688:AH:1425:34.3:37.8;2810:A:1417:46.5:47.4;2821:H:1417:74.1:32.7;2844:AH:1434:29.0:75.1;2847:AH:1434:29.1:75.5;2999:H:1456:39.8:55.6;3002:H:1456:34.4:56.6;3081:H:1412:45.6:61.7;3133:A:1431:78.0:48.3;3167:H:1411:51.9:41.1;3168:H:1411:53.0:42.0;3187:H:1411:56.4:73.8;3343:H:1459:49.7:82.5;3356:H:1454:82.6:24.0;3358:H:1454:73.3:26.6;3367:H:1454:60.6:48.9;3413:H:1454:75.5:25.4;3477:H:1413:51.1:29.0;3482:H:1413:51.7:30.0;3495:AH:1413:62.6:36.3;3499:AH:1413:61.9:38.7;3556:H:1421:43.2:40.7;3578:AH:1421:62.5:62.6;3614:A:1438:55.3:57.1;3779:A:1452:51.6:29.8;3954:A:1440:35.1:52.1;3955:A:1440:49.5:67.1;4194:A:1439:43.8:76.4;4229:A:1457:61.0:17.7;4256:A:1455:51.5:26.3;4257:A:1459:43.4:15.6;4259:A:1455:51.7:42.8;4453:AH:1441:78.1:77.1;4561:H:1458:64.0:37.4;4587:H:1458:75.5:74.3;4597:H:1458:61.4:30.1;4599:H:1458:56.7:36.9;4775:H:1458:64.1:50.6;4877:H:1441:46.2:51.5;4897:A:1445:66.4:51.5;5100:A:1455:38.1:73.7;5135:A:1459:42.8:16.9;5163:A:1455:46.4:26.9;5175:A:1455:67.8:42.5;5411:AH:1446:51.5:28.8;5512:A:1453:63.3:37.7;5514:A:1453:59.1:37.5;5519:A:1453:62.4:29.9;5817:H:1454:47.9:80.3;6298:A:1439:38.2:41.2;6300:A:1439:38.1:41.1;6301:A:1439:38.1:41.2;6730:AH:1441:77.7:77.9;6777:AH:1416:86.0:80.0;7947:A:1444:31.3:43.5;8145:H:1444:74.5:42.7;8161:A:1425:13.4:44.1;8176:H:1435:45.5:51.4;8363:H:1456:40.6:64.0;8678:AH:1447:45.3:91.0;8679:AH:1434:51.0:35.2;8934:A:1436:52.2:52.8;9179:AH:1418:42.5:52.5;9544:AH:1428:66.1:21.9;9636:H:1443:51.0:53.5;11185:AH:1452:60.8:38.6;11186:AH:1452:61.8:38.6;11189:AH:1452:61.2:37.2;12022:AH:1450:48.2:40.1;12028:H:1443:23.1:71.6;12043:H:1442:45.4:59.3;12245:AH:1443:60.3:38.1;12941:AH:1423:70.9:48.1;12957:AH:1447:45.2:90.8;12958:AH:1425:34.5:38.6;14624:AH:1427:38.8:28.5;14637:AH:1444:44.8:43.4;14737:H:1425:77.2:80.1;15176:AH:1451:51.2:38.9;15179:AH:1451:49.9:36.3;16376:AH:1423:71.2:49.9;243855:AH:2482:68.9:47.3;251913:AH:2521:44.9:44.4;252020:A:1416:13.2:71.6;252449:AH:2521:59.0:75.5;252479:AH:2521:65.5:80.3;254360:AH:2521:44.8:45.0;257022:AH:2521:44.8:44.6;259766:AH:2548:77.8:52.0;260559:A:2548:79.3:54.7;260565:A:2548:77.6:50.9;255701:AH:2652:42.9:78.8",
+  [3355]="844:A:1429:78.1:73.0;1313:A:1453:55.9:85.6;8305:AH:1437:50.2:37.7;14846:AH:1412:37.4:44.9",
+  [3358]="14846:AH:1412:37.4:44.9",
+  [3372]="777:A:1433:24.0:47.3;844:A:1429:78.1:73.0;958:A:1429:64.9:69.2;960:A:1431:73.8:45.1;983:H:1435:45.8:52.8;989:H:1435:44.8:56.6;1148:H:1434:32.7:29.2;1257:A:1453:62.8:75.0;1286:A:1453:64.7:71.3;1313:A:1453:55.9:85.6;1325:A:1453:80.3:70.1;1326:A:1453:78.6:70.9;1453:A:1437:8.0:56.3;1456:A:1437:10.4:60.6;1457:A:1437:10.5:60.2;2225:H:1459:50.1:82.2;2380:A:1424:50.9:57.1;2381:A:1424:48.9:55.0;2393:H:1424:62.3:19.0;2480:AH:1416:38.2:38.9;2481:AH:1431:18.0:54.4;2622:AH:1434:28.4:76.8;2810:A:1417:46.5:47.4;2812:A:1417:46.3:47.0;2821:H:1417:74.1:32.7;2848:AH:1434:28.1:78.1;3010:H:1456:47.4:33.7;3014:H:1456:49.6:39.6;3090:A:1433:20.0:41.1;3135:A:1431:79.4:44.3;3334:H:1454:42.1:49.5;3348:H:1454:56.0:34.1;3367:H:1454:60.6:48.9;3405:H:1454:55.0:39.5;3490:H:1413:51.4:30.2;3499:AH:1413:61.9:38.7;3542:A:1424:50.8:59.0;3548:H:1420:61.8:50.0;3551:H:1421:42.9:41.8;3556:H:1421:43.2:40.7;3561:A:1457:32.5:19.7;3779:A:1452:51.6:29.8;3954:A:1440:35.1:52.1;3955:A:1440:49.5:67.1;3956:A:1440:50.8:67.0;3969:A:1440:36.5:49.5;4216:A:1457:48.5:69.0;4226:A:1457:55.8:24.5;4229:A:1457:61.0:17.7;4561:H:1458:64.0:37.4;4585:H:1458:75.2:51.2;4610:H:1458:51.7:74.7;4615:H:1458:54.7:48.9;4775:H:1458:64.1:50.6;4877:H:1441:46.2:51.5;4897:A:1445:66.4:51.5;4899:A:1445:64.1:47.7;5100:A:1455:38.1:73.7;5135:A:1459:42.8:16.9;5138:A:1455:55.1:59.5;5139:A:1459:42.8:16.6;5163:A:1455:46.4:26.9;5169:A:1455:53.0:13.7;5178:A:1455:66.2:54.5;5503:A:1453:55.8:85.3;5594:AH:1446:50.9:27.0;5817:H:1454:47.9:80.3;6301:A:1439:38.1:41.2;6779:AH:1416:86.1:79.6;7947:A:1444:31.3:43.5;8145:H:1444:74.5:42.7;8157:A:1444:32.7:44.0;8158:H:1444:76.1:43.3;8177:H:1435:45.4:56.9;8178:A:1419:66.9:18.2;8305:AH:1437:50.2:37.7;8363:H:1456:40.6:64.0;8934:A:1436:52.2:52.8;9636:H:1443:51.0:53.5;10364:H:1459:48.4:80.3;11188:AH:1452:60.8:37.8;11189:AH:1452:61.2:37.2;12022:AH:1450:48.2:40.1;12028:H:1443:23.1:71.6;12043:H:1442:45.4:59.3;12245:AH:1443:60.3:38.1;12941:AH:1423:70.9:48.1;12957:AH:1447:45.2:90.8;12958:AH:1425:34.5:38.6;14847:AH:1412:37.4:45.0;15175:AH:1451:48.7:37.0;15179:AH:1451:49.9:36.3;2805:A:1417:27.0:58.8;252020:A:1416:13.2:71.6;253004:A:2521:66.3:79.5;255897:AH:2548:77.1:52.9;257005:AH:2521:59.2:76.3;257019:AH:2521:43.7:43.4;260559:A:2548:79.3:54.7;260560:AH:2548:76.8:51.1;255701:AH:2652:42.9:78.8",
+  [3713]="960:A:1431:73.8:45.1;989:H:1435:44.8:56.6;1148:H:1434:32.7:29.2;1286:A:1453:64.7:71.3;1456:A:1437:10.4:60.6;2225:H:1459:50.1:82.2;2381:A:1424:48.9:55.0;2393:H:1424:62.3:19.0;2397:H:1424:63.1:19.4;2664:AH:1434:28.2:74.3;2810:A:1417:46.5:47.4;2821:H:1417:74.1:32.7;3027:H:1456:51.0:52.5;3085:A:1433:21.6:43.5;3367:H:1454:60.6:48.9;3400:H:1454:57.6:52.9;3779:A:1452:51.6:29.8;3954:A:1440:35.1:52.1;3955:A:1440:49.5:67.1;4223:A:1457:48.5:21.6;4229:A:1457:61.0:17.7;4265:A:1438:57.2:61.3;4553:H:1458:62.3:43.1;4561:H:1458:64.0:37.4;4775:H:1458:64.1:50.6;4877:H:1441:46.2:51.5;4897:A:1445:66.4:51.5;5100:A:1455:38.1:73.7;5135:A:1459:42.8:16.9;5160:A:1455:59.9:37.4;5163:A:1455:46.4:26.9;5483:A:1453:78.5:52.9;5817:H:1454:47.9:80.3;6301:A:1439:38.1:41.2;7947:A:1444:31.3:43.5;8145:H:1444:74.5:42.7;8307:H:1413:55.2:32.1;8363:H:1456:40.6:64.0;8934:A:1436:52.2:52.8;9636:H:1443:51.0:53.5;11189:AH:1452:61.2:37.2;12022:AH:1450:48.2:40.1;12028:H:1443:23.1:71.6;12033:H:1443:26.2:69.7;12245:AH:1443:60.3:38.1;12941:AH:1423:70.9:48.1;12957:AH:1447:45.2:90.8;12958:AH:1425:34.5:38.6;14738:H:1425:79.4:79.1;15179:AH:1451:49.9:36.3;248198:H:1413:49.7:29.4;251905:AH:2521:43.9:43.8;252020:A:1416:13.2:71.6;252083:A:1416:12.5:66.0;255701:AH:2652:42.9:78.8;256731:A:1433:10.8:72.7;260559:A:2548:79.3:54.7;267000:A:1416:20.8:74.7;270780:H:1425:78.0:77.8;272646:A:2548:63.5:82.5;255701:AH:2652:42.9:78.8",
+  [4234]="14846:AH:1412:37.4:44.9",
+  [4371]="1448:A:1437:10.8:56.8;6777:AH:1416:86.0:80.0;2685:AH:1434:28.5:75.1;11185:AH:1452:60.8:38.6;14637:AH:1444:44.8:43.4;5519:A:1453:62.4:29.9;5175:A:1455:67.8:42.5;3413:H:1454:75.5:25.4;3133:A:1431:78.0:48.3;3495:AH:1413:62.6:36.3;8679:AH:1434:51.0:35.2;1694:A:1426:50.1:49.4;2687:AH:1434:51.0:35.2;4587:H:1458:75.5:74.3;8678:AH:1447:45.3:91.0;6730:AH:1441:77.7:77.9;9544:AH:1428:66.1:21.9;2682:A:1437:26.4:25.8;2683:A:1426:21.9:31.9;2684:AH:1416:47.3:35.2;2688:AH:1425:34.3:37.8;260565:A:2548:77.6:50.9",
+  [4389]="5175:A:1455:67.8:42.5;2687:AH:1434:51.0:35.2;8679:AH:1434:51.0:35.2;5519:A:1453:62.4:29.9;9544:AH:1428:66.1:21.9;3495:AH:1413:62.6:36.3;2684:AH:1416:47.3:35.2;4587:H:1458:75.5:74.3;8678:AH:1447:45.3:91.0;6777:AH:1416:86.0:80.0;3133:A:1431:78.0:48.3;1694:A:1426:50.1:49.4;6730:AH:1441:77.7:77.9;2682:A:1437:26.4:25.8;2685:AH:1434:28.5:75.1;3413:H:1454:75.5:25.4;1448:A:1437:10.8:56.8;2683:A:1426:21.9:31.9;11185:AH:1452:60.8:38.6;14637:AH:1444:44.8:43.4;260565:A:2548:77.6:50.9",
+}
+local pnjP03="66=Tharynn Bouden=Tharynn Bouden;372=Karm Yerropluma=Karm Ironquill;777=Amy Davenport=Amy Davenport;790=Karen Taylor=Karen Taylor;843=Gina MacGregor=Gina MacGregor;844=Antonio Perelli=Antonio Perelli;958=Estrella brillante del alba=Dawn Brightstar;960=Gunder Arbuspina=Gunder Thornbush;983=Thultazor=Thultazor;989=Banalash=Banalash;1148=Nerrist=Nerrist;1250=Draco Lindgren=Drake Lindgren;1257=Keldric Señalo=Keldric Boucher;1286=Edna Mullby=Edna Mullby;1307=Charys Yserian=Charys Yserian;1313=Maria Lumere=Maria Lumere;1325=Jasper Fel=Jasper Fel;1326=Sloan McCoy=Sloan McCoy;1347=Alexandra Bolero=Alexandra Bolero;1448=Neal Allen=Neal Allen;1453=Dewin Brillalba=Dewin Shimmerdawn;1454=Jennabink Powerseam=Jennabink Powerseam;1456=Kersok Prond=Kersok Prond;1457=Samor Festivus=Samor Festivus;1465=Drac Corteseco=Drac Roughcut;1474=Rann Flamejes=Rann Flamespinner;1672=Lohgan Eva=Lohgan Eva;1690=Thrawn Boltar=Thrawn Boltar;1692=Golorn Barbagélida=Golorn Frostbeard;1694=Loslor Rudge=Loslor Rudge;2118=Abigail Shiel=Abigail Shiel;2225=Zora Guthrek=Zora Guthrek;2380=Nandar Branson=Nandar Branson;2381=Micha Yance=Micha Yance;2393=Christoph Jeffcoat=Christoph Jeffcoat;2394=Mallen Swain=Mallen Swain;2397=Derak Ocaso=Derak Nightfall;2480=Bro'kin=Bro'kin;2481=Bliztik=Bliztik;2622=Astuto Garrett=Sly Garrett;2664=Kelsey Yance=Kelsey Yance;2668=Danielle Puntillas=Danielle Zipstitch;2669=Sheri Puntillas=Sheri Zipstitch;2670=Xizk Cortefino=Xizk Goodstitch;2672=Blandengue Crosby=Cowardly Crosby;2682=Fradd Cambioveloz=Fradd Swiftgear;2683=Namdo Silvabín=Namdo Bizzfizzle;2684=Rizz Tornillosuelto=Rizz Loosebolt;2685=Mazk Tirocertero=Mazk Snipeshot;2687=Gnaz Flamerrada=Gnaz Blunderflame;2688=Rupo Brirrollo=Ruppo Zipcoil;2697=Clyde Ranthal=Clyde Ranthal;2698=George Candarte=George Candarte;2699=Rikqiz=Rikqiz;2805=Deneb Camino=Deneb Walker;2810=Hammon Karwn=Hammon Karwn;2812=Drovanar Brevaforte=Drovnar Strongbrew;2816=Androd Fadran=Androd Fadran;2819=Tunkk=Tunkk;2821=Keena=Keena;2844=Hurklor=Hurklor;2846=Blixrez Cortefino=Blixrez Goodstitch;2847=Jansen Bajoleño=Jansen Underwood;2848=Glyx Buenamezcla=Glyx Brewright;2999=Taur Pezuñapétrea=Taur Stonehoof;3002=Kurm Pezuñapétrea=Kurm Stonehoof;3005=Mahu=Mahu;3010=Mani Pezuña Invernal=Mani Winterhoof;3014=Nida Pezuña Invernal=Nida Winterhoof;3027=Naal Correbruma=Naal Mistrunner;3081=Wunna Crinoscura=Wunna Darkmane;3085=Gloria Femmel=Gloria Femmel;3090=Gerald Gateato=Gerald Crawley;3091=Franklin Hamar=Franklin Hamar;3096=Sirviente de Azora capturado=Captured Servant of Azora;3133=Herble Montepompa=Herble Baubbletump;3134=Kzixx=Kzixx;3135=Malissa=Malissa;3167=Wuark=Wuark;3168=Flakk=Flakk;3187=Tai'tasi=Tai'tasi;3334=Rekkul=Rekkul;3343=Grelkor=Grelkor;3348=Kor'geld=Kor'geld;3356=Sumi=Sumi;3358=Gorina=Gorina;3364=Borya=Borya;3366=Tamar=Tamar;3367=Felika=Felika;3400=Xen'to=Xen'to;3405=Zeal'aya=Zeal'aya;3413=Sovik=Sovik;3477=Hraq=Hraq;3482=Tari'qa=Tari'qa;3485=Wrahk=Wrahk;3490=Hula'mahi=Hula'mahi;3495=Dentolio=Gagsprocket;3499=Ranik=Ranik;3534=Wallace el Ciego=Wallace the Blind;3542=Jaysin Lanyda=Jaysin Lanyda;3548=Selina Weston=Selina Weston;3551=Patrice Dwyer=Patrice Dwyer;3556=Andrew Hilbert=Andrew Hilbert;3561=Kyrai=Kyrai;3578=Minero Dalaran=Dalaran Miner;3614=Narret Sombrarboleda=Narret Shadowgrove;3779=Syurana=Syurana;3954=Dalria=Dalria;3955=Shandrina=Shandrina;3956=Harklan Arboluna=Harklan Moongrove;3958=Lardan=Lardan;3969=Fahran Filencioso=Fahran Silentblade;4083=Jeeda=Jeeda;4168=Elynna=Elynna;4189=Valdaron=Valdaron;4194=Ullanna=Ullanna;4216=Chardryn=Chardryn;4223=Fyldan=Fyldan;4225=Saenorion=Saenorion;4226=Ulthir=Ulthir;4229=Mythrin'dir=Mythrin'dir;4256=Golnir Dedorroca=Golnir Bouldertoe;4257=Lana Cebatruenos=Lana Thunderbrew;4259=Thurgrum Forjahonda=Thurgrum Deepforge;4265=Nyoma=Nyoma;4453=Wizzle Pernolatón=Wizzle Brassbolts;4553=Ronald Burch=Ronald Burch;4561=Daniel Bartlett=Daniel Bartlett;4577=Millie Gregorian=Millie Gregorian;4585=Ezekiel Tumbas=Ezekiel Graves;4587=Elizabeth Van Talen=Elizabeth Van Talen;4589=Joseph Moore=Joseph Moore;4597=Samuel Van Brunt=Samuel Van Brunt;4599=Sarah Killian=Sarah Killian;4610=Algernon=Algernon;4615=Katrina Estrellaliada=Katrina Alliestar;4775=Felicia Doan=Felicia Doan;4877=Jandia=Jandia;4878=Montarr=Montarr;4897=Helenia Olden=Helenia Olden;4899=Uma Bartulm=Uma Bartulm;5100=Fillius Maleje=Fillius Fizzlespinner;5128=Bombus Bueneje=Bombus Finespindle;5135=Svalbrad Montelejano=Svalbrad Farmountain;5138=Gwina Ramapiedra=Gwina Stonebranch;5139=Kurdrum Barbacebada=Kurdrum Barleybeard;5154=Poranna Trenzanubes=Poranna Snowbraid;5160=Emrul Riknussun=Emrul Riknussun;5163=Burbik Trazagranaje=Burbik Gearspanner;5169=Tynnus Lanzaveneno=Tynnus Venomsprout;5175=Cortallave Volopiñón=Gearcutter Cogspinner;5178=Soolie Burbubaya=Soolie Berryfizz;5411=Krinkle Buenacero=Krinkle Goodsteel;5483=Erika Tate=Erika Tate;5503=Eldraeith=Eldraeith;5512=Kaita Forjahonda=Kaita Deepforge;5514=Brooke Petratrenza=Brooke Stonebraid;5519=Billibub Velopiñon=Billibub Cogspinner;5565=Jillian Peletero=Jillian Tanner;5594=Alquimista Morterozugg=Alchemist Pestlezugg;5783=Kalldan Lunavil=Kalldan Felmoon;5817=Shimra=Shimra;5944=Ionada=Yonada;6298=Thelgrum Rocamartillo=Thelgrum Stonehammer;6300=Elisa Mano de Acero=Elisa Steelhand;6301=Gorbold Mano de Acero=Gorbold Steelhand;6567=Ghok'kah=Ghok'kah;6568=Vizzklick=Vizzklick;6574=Jun'ha=Jun'ha;6576=Brienna Brillastrella=Brienna Starglow;6730=Jinky Arreglatodo=Jinky Twizzlefixxit;6731=Harlown Tejeoscuro=Harlown Darkweave;6777=Zan Sivadento=Zan Shivsproket;6779=Smudge Truenedera=Smudge Thunderwood;7852=Pratt McGrubben=Pratt McGrubben;7854=Jangdor Zanco Veloz=Jangdor Swiftstrider;7940=Darnall=Darnall;7947=Vivianna=Vivianna;8145=Sheendra Pastoalto=Sheendra Tallgrass;8157=Logannas=Logannas;8158=Bronk=Bronk;8160=Nioma=Nioma;8161=Harggan=Harggan;8176=Gharash=Gharash;8177=Rartar=Rartar;8178=Nina Burbuluz=Nina Lightbrew;8305=Kixxle=Kixxle;8307=Tarban Granogar=Tarban Hearthgrain;8363=Shadi Correbruma=Shadi Mistrunner;8678=Jubie Cacharretio=Jubie Gadgetspring;8679=Knaz Flamerrada=Knaz Blunderflame;8681=Confecciones Eric=Outfitter Eric;8934=Christopher Hewen=Christopher Hewen;9179=Jazzrik=Jazzrik;9544=Yuka Llavenrosca=Yuka Screwspigot;9636=Kireena=Kireena;10364=Yaelika Lontangarra=Yaelika Farclaw;11185=Xizzer Raybuja=Xizzer Fizzbolt;11186=Lunnix Dentabaja=Lunnix Sprocketslip;11188=Evie Brebegira=Evie Whirlbrew;11189=Qia=Qia;11874=Masat T'andr=Masat T'andr;12022=Lorelae Cantinvernal=Lorelae Wintersong;12028=Lah'Mawhani=Lah'Mawhani;12033=Wulan=Wulan;12043=Kulwia=Kulwia;12245=Vende-Tron 1000=Vendor-Tron 1000;12941=Jase Farlane=Jase Farlane;12942=Leonard Porter=Leonard Porter;12943=Werg Filo Grueso=Werg Thickblade;12956=Zannok Perforapieles=Zannok Hidepiercer;12957=Blimo Cacharretio=Blimo Gadgetspring;12958=Gigget Retramuelle=Gigget Zipcoil;13476=Balai Lok'Wein=Balai Lok'Wein;14624=Maestro herrero Cremación=Master Smith Burninate;14637=Zorbin Ventipnotizador=Zorbin Fandazzle;14737=Herrero Esco=Smith Slagtree;14738=Otho Moji'ko=Otho Moji'ko;14846=Lhara=Lhara;14847=Profesor Tadeo Paleo=Professor Thaddeus Paleo;15165=Modista Jonti=Haughty Modiste;15175=Khur Golpicórneo=Khur Hornstriker;15176=Vargus=Vargus;15179=Mishta=Mishta;16376=Artesano Fijalontad=Craftsman Wilhelm;243855=Toron Rockhoof=Toron Rockhoof;248198=Aza'bek=Aza'bek;251905=Zerril Softbreeze=Zerril Softbreeze;251913=Aedi Thriceforged=Aedi Thriceforged;251973=Dominique Stefano=Dominique Stefano;251991=Taleen Shimmerthread=Taleen Shimmerthread;251993=Indari Sunseam=Indari Sunseam;252020=Jack Findle=Jack Findle;252083=Derek Odds=Derek Odds;252380=Othesia Evengale=Othesia Evengale;252449=Iallion Featherfall=Iallion Featherfall;252479=Daeann Steelwind=Daeann Steelwind;253004=Iaadaria Bitterwind=Iaadaria Bitterwind;254360=Belandiel Farflight=Belandiel Farflight;255701=Maralus=Maralus;255897=Friz Frazzlespark=Friz Frazzlespark;256731=Kalsey Sanden=Kalsey Sanden;257005=Valiena Swiftgale=Valiena Swiftgale;257019=Nyassa Swiftdraught=Nyassa Swiftdraught;257022=Messana Crestwind=Messana Crestwind;259766=Mika Darby=Mika Darby;260559=Gilliwigs=Gilliwigs;260560=Krikshank=Krikshank;260565=Kor'gar=Kor'gar;260570=Stitch Pinwizzle=Stitch Pinwizzle;267000=Paige=Paige;270780=Qujo=Qujo;272646=Miranda Turner=Miranda Turner"
+local pnjCacheP03
+local function NombrePnjP03(id)
+  if not pnjCacheP03 then
+    pnjCacheP03={}
+    for k,es,en in pnjP03:gmatch("(%d+)=([^=;]*)=([^;]*)") do pnjCacheP03[tonumber(k)]={es,en} end
+  end
+  local n=pnjCacheP03[id]
+  return n and n[GL.ingles and 2 or 1] or ("#"..id)
+end
+local function NombreMapaP03(m)
+  local fn=type(C_Map)=="table" and C_Map.GetMapInfo
+  if type(fn)=="function" then
+    local ok,info=pcall(fn,m)
+    if ok and type(info)=="table" and type(info.name)=="string" and info.name~="" then return info.name end
+  end
+  return "#"..m
+end
+-- Vendedores de un objeto para un bando ("Alliance"/"Horde"): { {npc, mapa, x, y}, ... }. Solo lectura: se guarda
+-- la lista ya leída de cada objeto y bando (como mucho 12 objetos × 2 bandos) para no volver a leer la cadena.
+local vendCacheP03={}
+function GL.VendedoresP03(id,faccion)
+  local s=vendedoresP03[id]
+  if type(s)~="string" then return {} end
+  local letra=faccion=="Horde" and "H" or faccion=="Alliance" and "A" or nil
+  if not letra then return {} end
+  local c=vendCacheP03[letra]; if not c then c={}; vendCacheP03[letra]=c end
+  if c[id] then return c[id] end
+  local l={}
+  for npc,b,m,x,y in s:gmatch("(%d+):(%a+):(%d+):([%d.]+):([%d.]+)") do
+    if b:find(letra,1,true) then l[#l+1]={npc=tonumber(npc),m=tonumber(m),x=tonumber(x),y=tonumber(y)} end
+  end
+  c[id]=l
+  return l
+end
+local function MapaPasoP03()
+  local R,d=GL.RUTA,db()
+  local s=R and type(R.secciones)=="table" and d and R.secciones[d.seccion]
+  local p=type(s)=="table" and type(s.pasos)=="table" and s.pasos[d.paso]
+  local w=type(p)=="table" and type(p.wp)=="table" and p.wp[1]
+  return type(w)=="table" and tonumber(w.m) or nil
+end
+-- Agrupa por vendedor lo que falta: elige primero el vendedor que cubre más objetos; a igualdad, el del mapa
+-- del jugador, luego el del paso actual, luego el de una capital del bando y, por último, el de id menor.
+-- faltan = { {id, nombre, cantidad}, ... }. Devuelve { {npc, m, x, y, objetos = {...}}, ... } (máximo 3 grupos).
+function GL.ListaCompraP03(faltan,faccion,mapaJugador,mapaPaso)
+  local capitales=capitalesR15[faccion] or {}
+  local candidatos,pend={}, {}
+  for _,f in ipairs(faltan or {}) do
+    local vs=GL.VendedoresP03(f.id,faccion)
+    if #vs>0 then
+      pend[f.id]=f
+      for _,v in ipairs(vs) do
+        local c=candidatos[v.npc]
+        if not c then c={npc=v.npc,m=v.m,x=v.x,y=v.y,cubre={}}; candidatos[v.npc]=c end
+        c.cubre[f.id]=true
+      end
+    end
+  end
+  local function Peso(c)
+    if c.m==mapaJugador then return 3 elseif c.m==mapaPaso then return 2 elseif capitales[c.m] then return 1 end
+    return 0
+  end
+  local grupos={}
+  while next(pend) and #grupos<3 do
+    local mejor,mejorN
+    for _,c in pairs(candidatos) do
+      local n=0; for id in pairs(c.cubre) do if pend[id] then n=n+1 end end
+      if n>0 and (not mejor or n>mejorN or (n==mejorN and (Peso(c)>Peso(mejor) or (Peso(c)==Peso(mejor) and c.npc<mejor.npc)))) then mejor,mejorN=c,n end
+    end
+    if not mejor then break end
+    local g={npc=mejor.npc,m=mejor.m,x=mejor.x,y=mejor.y,objetos={}}
+    for _,f in ipairs(faltan) do if pend[f.id] and mejor.cubre[f.id] then g.objetos[#g.objetos+1]=f; pend[f.id]=nil end end
+    grupos[#grupos+1]=g
+  end
+  return grupos
+end
+local claveCompraP03,textoCompraP03
+local function LineaCompraP03(materiales,ingredientes)
+  local R=GL.RUTA
+  local faccion=R and R.faccion
+  if faccion~="Alliance" and faccion~="Horde" then return nil end
+  local faltan,visto={},{}
+  local function Anadir(a,n)
+    if type(a)~="table" or visto[a.id] or a.alternativaManualR67 or a.alternativaCapituloL37 or a.capitulo then return end
+    if type(n)=="number" and n>0 and vendedoresP03[a.id] then visto[a.id]=true; faltan[#faltan+1]={id=a.id,nombre=a.nombre,cantidad=n} end
+  end
+  for _,a in ipairs(materiales or {}) do
+    if a.bolsas~=nil then Anadir(a,a.faltan or math.max(0,a.total-a.bolsas-(a.banco or 0))) end
+  end
+  for _,a in ipairs(ingredientes or {}) do
+    if a.bolsas~=nil then Anadir(a,a.faltan or math.max(0,a.total-a.bolsas-(a.banco or 0))) end
+  end
+  if #faltan==0 then return nil end
+  -- El panel se repinta a menudo con lo mismo: si no cambian el bando, los mapas ni lo que falta, la línea es la misma.
+  local mapaJugador,mapaPaso=GL.MapaUnidadR14 and GL.MapaUnidadR14() or nil,MapaPasoP03()
+  local k={faccion,tostring(mapaJugador),tostring(mapaPaso),GL.ingles and "en" or "es"}
+  for _,f in ipairs(faltan) do k[#k+1]=f.id..":"..f.cantidad..":"..tostring(f.nombre) end
+  k=table.concat(k,"|")
+  if k==claveCompraP03 then return textoCompraP03 end
+  claveCompraP03,textoCompraP03=k,nil
+  local grupos=GL.ListaCompraP03(faltan,faccion,mapaJugador,mapaPaso)
+  if #grupos==0 then return nil end
+  local partes={}
+  for _,g in ipairs(grupos) do
+    local o={}; for _,f in ipairs(g.objetos) do o[#o+1]=f.nombre.." x"..f.cantidad end
+    partes[#partes+1]=NombrePnjP03(g.npc).." ("..NombreMapaP03(g.m)..(" %.0f, %.0f"):format(g.x,g.y).."): "..table.concat(o,", ")
+  end
+  textoCompraP03=T("Lista de compra por vendedor (QuestieDB Forever, sin comprobar en el juego; existencias no garantizadas): ","Shopping list by vendor (QuestieDB Forever, not verified in game; stock not guaranteed): ")..table.concat(partes," · ")
+  return textoCompraP03
+end
+GL.LineaCompraP03=LineaCompraP03
 function GL.TextoMaterialesRutaR3()
   local filas={}
   local materiales=GL.MaterialesRutaR3()
@@ -806,6 +959,8 @@ function GL.TextoMaterialesRutaR3()
       filas[#filas+1]=txt
     end
   end
+  local okCompra,compra=pcall(LineaCompraP03,materiales,ingredientes)   -- 10.1.1 (C17 P-03)
+  if okCompra and compra then filas[#filas+1]=compra end
   return T("Materiales para futuras misiones (reserva orientativa)","Materials for future quests (advisory reserve)").."\n"..table.concat(filas,"\n"),materiales
 end
 if GL.AnadirIngles then GL.AnadirIngles({

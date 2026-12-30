@@ -24,6 +24,22 @@ local EN = {}          -- texto en español -> texto en inglés
 local bloques = {}     -- traducciones guardadas como texto (rutas, datos): se leen solo en inglés
 GL.textosIngles = EN
 
+-- 10.1.1: como t:sub(1, max), sin dejar media letra al final (las acentuadas, «» y … ocupan 2 o 3 bytes)
+function GL.Cortar(t, max)
+  if #t <= max then return t end
+  while max > 0 do
+    local b = t:byte(max + 1)
+    if b < 128 or b > 191 then break end
+    max = max - 1
+  end
+  return t:sub(1, max)
+end
+
+-- Mayúsculas también para las vocales con tilde, la ü y la ñ (string.upper solo cambia de la «a» a la «z»: «ESCóRPIDO»)
+function GL.Mayusculas(s)
+  return (string.upper(s):gsub("\195([\160-\182\184-\190])", function(c) return "\195" .. string.char(c:byte() - 32) end))
+end
+
 -- Idioma\enUS*.lua añaden sus tablas con esto. Una tabla se mezcla ya; un texto ("return { ... }") se guarda
 -- y se convierte en tabla cuando se necesita su idioma o una consulta explícita de nombres.
 -- destino = "misiones": la tabla es [id de misión] = nombre inglés (GL.misionesIngles).
@@ -73,6 +89,7 @@ end
 -- R13: cambios temporales del diario, sin apropiarse de la selección de otro addon.
 -- R13: una respuesta desconocida del cliente no autoriza una acción protegida.
 function GL.AccionProtegidaPermitidaR13()
+  if GL.GuardadosEsquemaPosterior then return false end
   local conocida = false
   local function libre(fn, ...)
     if type(fn) ~= "function" then return fn == nil end
@@ -338,19 +355,29 @@ function GL.NombreJefeGuiaR11(j)
   return original or j.ing or "?"
 end
 
+-- Los consumidores de solo el nombre aceptan una respuesta válida de cualquiera de las API.
+function GL.NombreObjetoCliente(id)
+  local function leer(f)
+    if type(f) ~= "function" then return end
+    local ok, n = pcall(f, id)
+    if not ok then return end
+    if type(issecretvalue) == "function" then
+      local comprobado, secreto = pcall(issecretvalue, n)
+      if not comprobado or secreto then return end
+    end
+    if type(n) == "string" and n:match("%S") then return n end
+  end
+  local f = C_Item and C_Item.GetItemInfo
+  local n = leer(f)
+  if not n and GetItemInfo ~= f then n = leer(GetItemInfo) end
+  return n
+end
+
 -- Materiales: priorizar el idioma de la guía cuando difiere del cliente.
 -- Los IDs y cantidades no se alteran; una respuesta nativa sin traducir se identifica.
 function GL.NombreMaterialR11(id, original)
   local base = type(original) == "string" and original ~= "" and original or nil
-  local nombre
-  if type(GetItemInfo) == "function" then
-    local ok, v = pcall(GetItemInfo, id)
-    if ok and type(issecretvalue) == "function" then
-      local comprobado, secreto = pcall(issecretvalue, v)
-      ok = comprobado and not secreto
-    end
-    if ok and type(v) == "string" and v ~= "" then nombre = v end
-  end
+  local nombre = GL.NombreObjetoCliente(id)
   if GL.ingles == GL.clienteIngles and nombre then return nombre end
   if base then
     if GL.ingles then GL.EnIngles(base) end
@@ -540,6 +567,7 @@ local function LimpiarGuardado()
             if type(v) ~= "number" or v ~= numero then reparar(k, v, numero) end
           end
         elseif type(v) ~= tipo then
+          if k == "ruta" then GL.rutaDanadaC05 = true end   -- 10.1.1 C05
           reparar(k, v, nil)
         end
       end
@@ -610,9 +638,28 @@ end
 
 -- El orden de entrega de ADDON_LOADED a distintos marcos no es una dependencia fiable.
 -- Ejecutar las fases una sola vez, con los módulos del TOC ya cargados.
+-- Examinar los dos esquemas antes de copiar, reparar o migrar cualquier tabla.
+function GL.EsquemaFuturo(db)
+  if type(db) ~= "table" then return false end
+  if GL.ESQUEMA_GUARDADOS and (tonumber(db.esquema) or 0) > GL.ESQUEMA_GUARDADOS then return true end
+  return type(db.n60) == "table" and GL.N60 ~= nil and (tonumber(db.n60.esquema) or 0) > GL.N60.ESQUEMA
+end
 local estadoCargaR13
 function GL.InicializarGuardadosR13()
   if estadoCargaR13 then return estadoCargaR13 == "fin" end
+  local db = GuiaAventureroDB
+  if (type(db) ~= "table" or not next(db)) and type(GuiaLeveoDB) == "table"
+      and EstadoGuiaLeveoR13() == false then db = GuiaLeveoDB end
+  if GL.EsquemaFuturo(db) then
+    estadoCargaR13 = "incompatible"
+    GL.GuardadosEsquemaPosterior = true
+    GL.CerrarRegistroInicio(true)
+    GL.avisoEsquema = GL.ingles and "Saved data requires a newer version. Guide disabled to protect your progress." or
+      "Los datos guardados requieren una versión más reciente. Guía desactivada para proteger tu progreso."
+    GL.Mensaje(GL.avisoEsquema)
+    return false
+  end
+  GL.CerrarRegistroInicio(false)
   estadoCargaR13 = "en curso"
   local function fase(nombre, fn)
     if type(fn) ~= "function" then return end
@@ -662,6 +709,9 @@ local function NombreMision(q, es)
 end
 GL.NombreMisionIngles = NombreMision
 
+-- Dos objetos distintos se llaman igual en el cliente español: aquí manda la misión (id = nombre inglés).
+local ORIGEN_INGLES = { [931] = "Strange Fronded Plant" }   -- la 930 es de «Strange Fruited Plant»
+
 local function TraducirDestino(d)
   if GL.ingles and type(d.n) == "string" then
     local pre, resto = d.n:match("^([^:]+): (.+)$")
@@ -670,7 +720,7 @@ local function TraducirDestino(d)
       if pnj then pnj = pnj:sub(2, -2) end
       if not mision then mision = resto end
       local t = PREFIJOS[pre] .. ": " .. NombreMision(d.q, mision)
-      if pnj then t = t .. " (" .. Traducir(pnj) .. ")" end
+      if pnj then t = t .. " (" .. (d.a == "A" and ORIGEN_INGLES[d.q] or Traducir(pnj)) .. ")" end
       d.n = t
     else
       d.n = Traducir(d.n)

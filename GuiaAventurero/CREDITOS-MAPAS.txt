@@ -1,0 +1,45 @@
+CRÉDITOS DE LOS MAPAS — Guía del Aventurero 11.0.0
+
+Forever Dungeon Routes 1.7.3, de Checkov23 (GPL-3.0-or-later)
+  Posiciones de jefes, entradas y conexiones, colocación de las imágenes del
+  minimapa del cliente y dibujos de las Cavernas del Túmulo y de Cima Hyjal,
+  modificados para esta guía. No se usa ni se copia ninguna imagen de
+  Santiago Reyes («Atlas de Azeroth: Forever»), que no son GPL.
+EzWoW - Dungeon Route Guide (GPL; datos con aviso GPL-3.0 de CMaNGOS)
+  Referencia geométrica de Alcaz y Faucenegra: la silueta de las salas y
+  los recorridos. Sus imágenes son arte de Blizzard y no se incluyen.
+CMaNGOS Classic-DB (GPL-3.0), https://github.com/cmangos/classic-db
+  Puntos de aparición, rondas, puertas y accesos de Classic. Sirven para
+  contrastar los recorridos y sitúan cuatro marcas de jefe: Pusillín, el
+  Corcel nefasto, la ayudante de sangre de Kirtonos y el forjador de
+  martillos carmesí.
+Warcraft DB (https://forever.warcraftdb.com)
+  Posición de trece jefes. Solo el dato: ni imágenes ni mapas suyos.
+OpenMap (MIT), https://github.com/openmap-world/openmap
+  Posiciones del diario del juego, solo para contrastar las marcas.
+Dibujos nuevos de bandas, de Scholomance, de la primera planta de Uldaman,
+de la Excavación, de las dos primeras plantas de la Cumbre superior, de la
+Prisión de Alcaz y del Bastión Faucenegra
+  Dibujados por programa para esta guía. La forma de las salas se obtuvo del
+  mapa y del minimapa del juego, usados como referencia geométrica.
+Dibujos anteriores de mazmorras (archivos m… y t-…)
+  Ilustraciones de la guía desde la 9.5, hechas con IA a partir de mapas del
+  juego vistos en Wowhead y Warcraft Tavern como referencia de la forma.
+
+Letras de los rótulos (Mapas/LICENCIAS-LETRAS.txt)
+  Cinzel Bold (SIL Open Font License 1.1) y un recorte de DejaVu Serif Bold.
+
+World of Warcraft y sus mapas son propiedad de Blizzard Entertainment.
+Los dibujos propios se distribuyen con la licencia GPL-3.0 del addon.
+
+MAP CREDITS (English)
+  Forever Dungeon Routes 1.7.3 by Checkov23 (GPL-3.0-or-later): positions,
+  client minimap layout and the Barrow Deeps and Hyjal Summit drawings,
+  modified. No picture by Santiago Reyes is used. EzWoW - Dungeon Route
+  Guide (GPL): geometric reference for Alcaz Prison and Blackmaw Hold; its
+  images are Blizzard art and are not included. CMaNGOS Classic-DB
+  (GPL-3.0): Classic spawns, patrols, doors and entrances, used as a
+  cross-check and to place four boss markers. Warcraft DB
+  (forever.warcraftdb.com): position of thirteen bosses, data only.
+  OpenMap (MIT): journal positions, used only as a cross-check.
+  Lettering: Cinzel Bold (SIL OFL 1.1) and a subset of DejaVu Serif Bold.

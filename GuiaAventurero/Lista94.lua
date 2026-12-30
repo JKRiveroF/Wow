@@ -1,14 +1,13 @@
--- Lista94.lua (9.4): lista con filas de texto y un botón por fila (Llevarme, Elegir...), con pestañas y rueda del
+-- Lista94.lua (9.4): lista con filas de texto y un botón por fila (Llévame, Elegir...), con pestañas y rueda del
 -- ratón. La usan Misiones de clase, Bandas, Vuelos por descubrir, Dónde ganar oro y Especialización.
 -- GL.CrearLista(padre) pone la lista en un marco; GL.VentanaLista(clave, titulo) la pone en una ventana propia.
--- Cada fila: { texto = "...", detalle = "...", boton = "Llevarme", accion = function() end, destino = {m, x, y, n},
+-- Cada fila: { texto = "...", detalle = "...", boton = "Llévame", accion = function() end, destino = {m, x, y, n},
 -- hecha = true, titulo = true, boton2 = "Mapa", accion2 = function(d) end }. Creado por JKRiveroF.
 local _, GL = ...
 if type(GL) ~= "table" or not GL.colores then return end
 local L = GL.L
 local C = GL.colores
 local PLANTILLA = BackdropTemplateMixin and "BackdropTemplate" or nil
-local ALTO_FILA = 30
 
 -- Datos94.lua y DatosBandas94.lua: nombres y textos en inglés si la guía o el cliente lo están (Idioma.lua)
 table.insert(GL.alIniciar, 1, function()
@@ -17,133 +16,54 @@ table.insert(GL.alIniciar, 1, function()
   GL.TraducirDatos(GL.D94)
 end)
 
-local function Seguir(d) if d and GL.SeguirDesvio then GL.SeguirDesvio(d) end end
+-- 10.2.4: las filas de antes, pintadas con las piezas comunes (Vista103.lua). «Llévame», «Siguiente» y «Entrada» son
+-- ahora la flecha; los demás botones conservan su texto. Una fila de título sin detalle ni botones es un grupo.
+local FLECHAS = { ["Llévame"] = true, ["Siguiente"] = true, ["Entrada"] = true, [L"Llévame"] = true, [L"Siguiente"] = true, [L"Entrada"] = true }
+function GL.PintarFilas94(c, datos)
+  local V = GL.V103
+  for _, d in ipairs(datos) do
+    local texto, detalle = d.texto or "", d.detalle
+    local pulsable = d.alPulsar or d.destino
+    if d.titulo and not d.destino and not d.accion and not d.boton2 and not d.icono and not (detalle and detalle ~= "") then
+      c:Grupo((texto:gsub("^%[[%+%-]%] ", "")), d.dato or (texto:find("^%[%-%]") and "–") or (texto:find("^%[%+%]") and "+") or nil,
+        d.alPulsar and function() d.alPulsar(d) end or nil, d.ayudaTitulo, d.ayudaTexto)
+    else
+      local signo = texto:match("^%[([%+%-])%] ")
+      texto = texto:gsub("^%[[%+%-]%] ", "")
+      local etiqueta = d.boton
+      local flecha = etiqueta == nil or FLECHAS[etiqueta]
+      c:Fila({ nombre = (d.titulo and C.AMARILLO or "") .. texto .. (d.titulo and C.FIN or ""), detalle = detalle,
+        dato = d.dato or (signo and (C.GRIS .. (signo == "+" and "+" or "–") .. C.FIN)) or nil, barra = d.barra,
+        icono = d.icono, gris = d.gris, borde = d.borde, sello = d.hecha and "hecho" or d.sello, objeto = d.objeto, hechizo = d.hechizo,
+        destino = d.destino, accion = d.accion and function() d.accion(d) end or nil, etiqueta = (d.accion or d.destino) and not flecha and etiqueta or nil,
+        ayudaBoton = (d.accion and etiqueta) or nil, etiqueta2 = d.boton2, accion2 = d.boton2 and d.accion2 and function() d.accion2(d) end or nil,
+        activa = d.activa, sangria = d.sangria, ayudaTitulo = d.ayudaTitulo or V.Limpio(texto), ayudaTexto = d.ayudaTexto,
+        alPulsar = pulsable and function() if d.alPulsar then d.alPulsar(d) else V.Viajar(d.destino) end end or nil })
+    end
+  end
+end
 
 function GL.CrearLista(padre, arriba)
   local lista = CreateFrame("Frame", nil, padre)
   lista:SetPoint("TOPLEFT", padre, "TOPLEFT", 0, -(arriba or 0))
   lista:SetPoint("BOTTOMRIGHT", padre, "BOTTOMRIGHT", 0, 0)
-  lista.filas, lista.datos, lista.desde = {}, {}, 0
-  lista.cab = GL.Texto(lista, "GameFontHighlightSmall")
-  lista.cab:SetPoint("TOPLEFT", lista, "TOPLEFT", 0, 0)
-  lista.cab:SetPoint("RIGHT", lista, "RIGHT", 0, 0)
-  if lista.cab.SetSpacing then lista.cab:SetSpacing(2) end
-  lista.pie = GL.Texto(lista, "GameFontHighlightSmall")
-  lista.pie:SetPoint("BOTTOMLEFT", lista, "BOTTOMLEFT", 0, 0)
-
-  local function Fila(i)
-    local f = lista.filas[i]
-    if f then return f end
-    f = CreateFrame("Button", nil, lista)
-    f:SetHeight(ALTO_FILA)
-    local brillo = f:CreateTexture(nil, "HIGHLIGHT")
-    brillo:SetAllPoints()
-    brillo:SetColorTexture(1, 1, 1, 0.05)
-    f.fondo = f:CreateTexture(nil, "BACKGROUND")
-    f.fondo:SetAllPoints()
-    f.fondo:SetColorTexture(1, 0.82, 0, 0.08)
-    f.marca = f:CreateTexture(nil, "ARTWORK")
-    f.marca:SetWidth(12); f.marca:SetHeight(12)
-    f.marca:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -3)
-    f.marca:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
-    f.boton = GL.CrearBoton(f, L"Llevarme", function(self)
-      local d = self:GetParent().dato
-      if d and d.accion then d.accion(d) elseif d then Seguir(d.destino) end
-    end, nil, 18, "accion")
-    f.boton:SetWidth(66)   -- 10.0.1: 76 -> 66 (Llevarme, Entrada, Siguiente y Take me caben)
-    f.boton:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
-    f.boton2 = GL.CrearBoton(f, L"Mapa", function(self)   -- segundo botón opcional (boton2, accion2)
-      local d = self:GetParent().dato
-      if d and d.accion2 then d.accion2(d) end
-    end, nil, 18)
-    f.boton2:SetWidth(46)   -- 10.0.1: 56 -> 46 (Mapa, Botín, Map, Loot)
-    f.boton2.texto:SetJustifyH("CENTER")
-    f.boton2:SetPoint("RIGHT", f.boton, "LEFT", -4, 0)
-    f.texto = GL.Texto(f, "GameFontHighlightSmall")
-    f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -2)
-    f.texto:SetPoint("RIGHT", f.boton, "LEFT", -4, 0)
-    f.detalle = GL.Texto(f, "GameFontHighlightSmall")
-    f.detalle:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -15)
-    f.detalle:SetPoint("RIGHT", f.boton, "LEFT", -4, 0)
-    if GL.UnaLinea then GL.UnaLinea(f.texto); GL.UnaLinea(f.detalle) end
-    f:SetScript("OnClick", function(self)
-      local d = self.dato
-      if d and d.alPulsar then d.alPulsar(d) elseif d and d.destino then Seguir(d.destino) end
-    end)
-    if GL.Ayuda then GL.Ayuda(f) end
-    -- 9.4.2: icono opcional a la izquierda (d.icono) y, si es un objeto (d.objeto), su tooltip del juego
-    f.icono = f:CreateTexture(nil, "ARTWORK")
-    f.icono:SetSize(24, 24)
-    f.icono:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -2)
-    f.icono:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    f.icono:Hide()
-    local ayuda = f:GetScript("OnEnter")
-    f:SetScript("OnEnter", function(self)
-      if self.objeto and GameTooltip then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.objeto) else GameTooltip:SetHyperlink("item:" .. self.objeto) end
-        GameTooltip:Show()
-      elseif ayuda then ayuda(self) end
-    end)
-    lista.filas[i] = f
-    return f
-  end
-
+  lista.datos, lista.desde = {}, 0   -- desde: píxeles bajados
+  local c = GL.CrearCuerpo103(lista)
+  lista.c = c
+  c.pozos.fila = c.pozos.fila or {}
+  lista.filas = c.pozos.fila
+  c.visor:SetAllPoints(lista)
+  c.alMover = function(px) lista.desde = px end
   function lista:Pintar()
-    local alto = self:GetHeight() or 300
-    local yCab = 0
-    local cab = self.cabecera or ""
-    self.cab:SetText(cab)
-    if cab ~= "" then
-      local h = self.cab.GetStringHeight and self.cab:GetStringHeight()
-      yCab = ((type(h) == "number" and h > 0) and h or 14) + 6
-    end
-    local caben = math.max(1, math.floor((alto - yCab - 16) / ALTO_FILA))
-    self.desde = math.max(0, math.min(self.desde, #self.datos - caben))
-    for _, f in ipairs(self.filas) do f:Hide() end
-    for i = 1, caben do
-      local d = self.datos[self.desde + i]
-      if not d then break end
-      local f = Fila(i)
-      f.dato = d
-      f:ClearAllPoints()
-      f:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -yCab - (i - 1) * ALTO_FILA)
-      f:SetPoint("RIGHT", self, "RIGHT", 0, 0)
-      f.texto:SetText((d.titulo and C.AMARILLO or "") .. (d.texto or "") .. (d.titulo and C.FIN or ""))
-      f.detalle:SetText(d.detalle and (C.GRIS .. d.detalle .. C.FIN) or "")
-      GL.Mostrar(f.fondo, d.titulo == true)
-      GL.Mostrar(f.marca, d.hecha == true)
-      -- 9.4.2: con icono, el texto empieza más a la derecha y la marca de «hecho» va en su esquina
-      local x = d.icono and 32 or 18
-      f.icono:SetTexture(d.icono); GL.Mostrar(f.icono, d.icono ~= nil)
-      f.objeto = d.objeto
-      f.marca:ClearAllPoints()
-      if d.icono then f.marca:SetPoint("BOTTOMRIGHT", f.icono, "BOTTOMRIGHT", 3, -3) else f.marca:SetPoint("TOPLEFT", f, "TOPLEFT", 2, -3) end
-      f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", x, -2)
-      f.detalle:SetPoint("TOPLEFT", f, "TOPLEFT", x, -15)
-      local etiqueta = d.boton or (d.destino and L"Llevarme") or nil
-      if etiqueta then f.boton.texto:SetText(etiqueta); f.boton:Show() else f.boton:Hide() end
-      if d.boton2 then f.boton2.texto:SetText(d.boton2); f.boton2:Show() else f.boton2:Hide() end
-      local ancla = d.boton2 and f.boton2 or f.boton
-      -- 10.0.1 (C3): sin botones, el texto usa todo el ancho de la fila (antes se cortaba ante un botón oculto)
-      if etiqueta or d.boton2 then
-        f.texto:SetPoint("RIGHT", ancla, "LEFT", -4, 0)
-        f.detalle:SetPoint("RIGHT", ancla, "LEFT", -4, 0)
-      else
-        f.texto:SetPoint("RIGHT", f, "RIGHT", -2, 0)
-        f.detalle:SetPoint("RIGHT", f, "RIGHT", -2, 0)
-      end
-      f.ayudaTitulo, f.ayudaTexto = d.ayudaTitulo, d.ayudaTexto
-      f:Show()
-    end
-    local ultima = math.min(#self.datos, self.desde + caben)
-    if #self.datos > caben then
-      self.pie:SetText(C.GRIS .. (self.desde + 1) .. "-" .. ultima .. L" de " .. #self.datos .. L" (rueda del ratón)" .. C.FIN)
-    elseif #self.datos == 0 then
-      self.pie:SetText(C.GRIS .. (self.vacio or L"No hay nada que mostrar.") .. C.FIN)
-    else
-      self.pie:SetText("")
-    end
+    local w, alto = math.floor(self:GetWidth() or 0), math.floor(self:GetHeight() or 0)
+    if w < 80 or alto < 40 then return end
+    c.repintar = function() if self.alRepintar then self.alRepintar() else self:Pintar() end end
+    c:Empezar(w, alto, self.desde or 0)
+    if self.cabecera and self.cabecera ~= "" then c:Parrafo(self.cabecera, 4) end
+    if #self.datos == 0 then c:Parrafo(C.GRIS .. (self.vacio or L"No hay nada que mostrar.") .. C.FIN, 4)
+    else GL.PintarFilas94(c, self.datos) end
+    c:Terminar()
+    self.desde = c.px
   end
 
   -- 9.8.3 (Quini: la lista de Clase volvía arriba cada poco): el refresco periódico arma una tabla nueva cada vez y
@@ -156,9 +76,6 @@ function GL.CrearLista(padre, arriba)
     self.datos, self.cabecera, self.vacio = datos or {}, cabecera, vacio
     self:Pintar()
   end
-
-  lista:EnableMouseWheel(true)
-  lista:SetScript("OnMouseWheel", function(self, delta) self.desde = math.max(0, self.desde - delta); self:Pintar() end)
   lista:SetScript("OnSizeChanged", function(self) self:Pintar() end)
   return lista
 end
@@ -218,37 +135,38 @@ end
 
 -- Ventana propia (se puede mover y cerrar con Esc). v.lista es la lista; v.titulo, el título.
 local ventanas = {}
+local ICONOS_VENTANA = { rangos = "Ability_Hunter_BeastTaming", vuelos = "Ability_Mount_Wyvern_01", especializacion = "Ability_Marksmanship" }
 function GL.VentanaLista(clave, titulo, ancho, alto)
   local v = ventanas[clave]
   if v then v.titulo:SetText(titulo or ""); return v end
   v = CreateFrame("Frame", "GuiaAventurero94" .. clave, UIParent, PLANTILLA)
-  v:SetWidth(ancho or 420); v:SetHeight(alto or 380)
+  v:SetWidth(ancho or 420); v:SetHeight((alto or 380) + 14)
   v:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
   v:SetFrameStrata("DIALOG")
   v:SetMovable(true); v:EnableMouse(true); v:RegisterForDrag("LeftButton")
   v:SetScript("OnDragStart", v.StartMoving); v:SetScript("OnDragStop", v.StopMovingOrSizing)
   if v.SetClampedToScreen then v:SetClampedToScreen(true) end
-  if GL.Caja and GL.COLOR then GL.Caja(v, GL.COLOR.fondo or { 0.06, 0.07, 0.09, 0.96 }, GL.COLOR.borde or { 0.3, 0.3, 0.35, 1 }) end
+  GL.PorTema(function() GL.Caja(v, GL.COLOR.fondo, GL.COLOR.borde) end)
   v.titulo = GL.Texto(v, "GameFontNormal")
   v.titulo:SetPoint("TOPLEFT", v, "TOPLEFT", 12, -10)
   v.titulo:SetPoint("RIGHT", v, "RIGHT", -34, 0)
   v.titulo:SetText(titulo or "")
-  if GL.UnaLinea then GL.UnaLinea(v.titulo) end
+  GL.Cabecera103(v, { icono = "Interface\\Icons\\" .. (ICONOS_VENTANA[clave] or "INV_Misc_Note_01"), titulo = v.titulo })   -- 10.2.4
   local cerrar = GL.CrearBoton(v, "X", function() v:Hide() end, nil, 20, "cerrar")
   cerrar:SetWidth(22)
   cerrar.texto:SetJustifyH("CENTER")
   cerrar:SetPoint("TOPRIGHT", v, "TOPRIGHT", -6, -6)
   v.arriba = CreateFrame("Frame", nil, v)   -- pestañas
-  v.arriba:SetPoint("TOPLEFT", v, "TOPLEFT", 12, -32)
-  v.arriba:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, -32)
+  v.arriba:SetPoint("TOPLEFT", v, "TOPLEFT", 12, -46)
+  v.arriba:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, -46)
   v.arriba:SetHeight(22)
   v.cuerpo = CreateFrame("Frame", nil, v)
-  v.cuerpo:SetPoint("TOPLEFT", v, "TOPLEFT", 12, -34)
+  v.cuerpo:SetPoint("TOPLEFT", v, "TOPLEFT", 12, -46)
   v.cuerpo:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -12, 10)
   v.lista = GL.CrearLista(v.cuerpo)
   v.ConPestanas = function(self, si)   -- con pestañas, la lista baja
     self.cuerpo:ClearAllPoints()
-    self.cuerpo:SetPoint("TOPLEFT", self, "TOPLEFT", 12, si and -60 or -34)
+    self.cuerpo:SetPoint("TOPLEFT", self, "TOPLEFT", 12, si and -73 or -46)
     self.cuerpo:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -12, 10)
   end
   if UISpecialFrames then GL.RegistrarCierreEscapeR13(v:GetName()) end

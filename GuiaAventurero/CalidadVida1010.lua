@@ -214,6 +214,14 @@ function Q.LineaObtencion(id)
   if st == "banco" and fecha and Q.Antiguedad then t = t .. " (" .. Q.Antiguedad(fecha) .. ")" end
   return t, st
 end
+-- Solo cuando ya es tuyo: «Está en tus bolsas.» (nil si no lo tienes o no se sabe). Con la información de objetos puesta,
+-- lo de bolsas y banco ya sale en su línea «Tienes:» (InfoContextual.lua), así que aquí solo queda lo que llevas; todo = sin esa línea
+function Q.YaLoTienes(id, todo)
+  if type(id) ~= "number" then return nil end
+  local st = Q.EstadoObtencion(id)
+  local linea = not todo and type(GuiaAventureroDB) == "table" and GuiaAventureroDB.infoContextual ~= false
+  if st == "equipado" or not linea and (st == "bolsas" or st == "banco") then return L(Q.AYUDA_OBTENCION[st]) end
+end
 -- Etiqueta corta para la fila (nil si no hace falta)
 function Q.EtiquetaObtencion(id)
   local st = Q.EstadoObtencion(id)
@@ -248,7 +256,7 @@ end
 -- archivo que lo crea le da su propia ayuda (GL.Ayuda), esa la sustituye. Solo textos: no cambia lo que hace el botón.
 ------------------------------------------------------------------------
 Q.AYUDA_BOTONES = {
-  ["Llevarme"] = "Pone la flecha de la guía en ese destino.",
+  ["Llévame"] = "Pone la flecha de la guía en ese destino.",
   ["Fijar"] = "Fija este objetivo para tenerlo a la vista en la guía.",
   ["Marcar entrada"] = "Pone la marca del mapa en la entrada de la mazmorra.",
   ["Cliente"] = "Cambia entre el mapa del cliente y el dibujo de la guía, si los dos existen.",
@@ -323,16 +331,98 @@ end
 
 -- Q22: aviso visible cuando el diario está lleno (40 en Forever, o el límite que dé el cliente; R19 en RutasFaccion).
 -- Solo lee el número de misiones; no cambia el límite ni las protecciones de las recogidas (R55).
+-- 10.1.1 (C17 P-02, Alpha 8): las misiones grises del diario. Gris = el umbral del cliente (GetQuestGreenRange o
+-- UnitQuestTrivialLevelRange); sin él, no se dice nada. Nunca se sugiere abandonar: se quitan las que hacen falta
+-- (las de la ruta activa, las que otra misión de la ruta pide antes, las de una cadena, las opcionales y de
+-- mazmorra y las que dan una recompensa de la ruta) y de las demás solo se informa del nivel, porque su relevancia
+-- para las reputaciones es desconocida (no hay datos de reputación por misión: E-06). Solo lee el diario cuando
+-- el aviso del diario ya va a salir.
+local necesarias, necesariasRuta
+local function AnadirIds(t, v)
+  if type(v) == "number" then t[v] = true elseif type(v) == "table" then for _, x in pairs(v) do if type(x) == "number" then t[x] = true end end end
+end
+local function Necesarias()
+  local R = GL.RUTA
+  if necesarias and necesariasRuta == R then return necesarias end
+  local t = {}
+  for _, sec in ipairs(R and R.secciones or {}) do for _, paso in ipairs(sec.pasos or {}) do for _, w in ipairs(paso.wp or {}) do
+    if type(w.q) == "number" then t[w.q] = true end
+  end end end
+  for _, req in pairs(GL.requisitosRuta or {}) do
+    if type(req) == "table" then AnadirIds(t, req.alguna); AnadirIds(t, req.todas); AnadirIds(t, req.desde) end
+  end
+  local wh = GL.WH or {}
+  for _, k in ipairs({ "opcionales", "opcionalesH", "opcionalesNuevas", "opcionalesNuevasH" }) do
+    for id in pairs(wh[k] or {}) do if type(id) == "number" then t[id] = true end end
+  end
+  local ok, datos = pcall(function() return GL.DatosMazmorras and GL.DatosMazmorras() end)
+  for _, m in ipairs(ok and type(datos) == "table" and datos or {}) do for _, x in ipairs(m.misiones or {}) do
+    if type(x.q) == "number" then t[x.q] = true end
+  end end
+  necesarias, necesariasRuta = t, R
+  return t
+end
+local function UmbralGris()
+  for i = 1, 2 do
+    local f = i == 1 and GetQuestGreenRange or UnitQuestTrivialLevelRange
+    if type(f) == "function" then
+      local ok, v = pcall(f, "player")
+      if ok and type(v) == "number" and v == v and v >= 0 and v < 60 then return v end
+    end
+  end
+end
+local function Necesaria(q)
+  if Necesarias()[q] then return true end
+  if GL.EnCadenaP02 and GL.EnCadenaP02(q) then return true end
+  local ok, r = pcall(function() local f = GL.PremiosMision or GL.RecompensasMision; return f and f(q) end)
+  return not ok or r ~= nil
+end
+-- Hasta max misiones grises sin uso conocido, de menor a mayor nivel: { {n = título, nivel = nivel, q = id}, ... }.
+-- nil si no se puede saber (sin umbral del cliente o sin nivel del personaje).
+function GL.MisionesGrisesP02(max)
+  local umbral = UmbralGris()
+  local okN, nivel = pcall(UnitLevel, "player")
+  if not umbral or not okN or type(nivel) ~= "number" or nivel < 1 then return nil end
+  local l = {}
+  local function Mirar(titulo, nv, cabecera, completa, id)
+    if cabecera or completa or type(id) ~= "number" or type(nv) ~= "number" or type(titulo) ~= "string" then return end
+    if nivel - nv > umbral and not Necesaria(id) then l[#l + 1] = { n = titulo, nivel = nv, q = id } end
+  end
+  if C_QuestLog and type(C_QuestLog.GetNumQuestLogEntries) == "function" and type(C_QuestLog.GetInfo) == "function" then
+    local ok, n = pcall(C_QuestLog.GetNumQuestLogEntries)
+    for i = 1, ok and type(n) == "number" and math.min(n, 100) or 0 do
+      local okI, info = pcall(C_QuestLog.GetInfo, i)
+      if okI and type(info) == "table" then Mirar(info.title, info.level, info.isHeader, info.isComplete == true or info.isComplete == 1, info.questID) end
+    end
+  end
+  if #l == 0 and type(GetNumQuestLogEntries) == "function" and type(GetQuestLogTitle) == "function" then
+    local ok, n = pcall(GetNumQuestLogEntries)
+    for i = 1, ok and type(n) == "number" and math.min(n, 100) or 0 do
+      local okI, titulo, nv, _, cabecera, _, completa, _, id = pcall(GetQuestLogTitle, i)
+      if okI then Mirar(titulo, nv, cabecera, completa == 1 or completa == true, id) end
+    end
+  end
+  table.sort(l, function(a, b) if a.nivel ~= b.nivel then return a.nivel < b.nivel end; return a.q < b.q end)
+  while #l > (max or 3) do table.remove(l) end
+  return l
+end
+local function LineaGrises()
+  local ok, l = pcall(GL.MisionesGrisesP02, 3)
+  if not ok or type(l) ~= "table" or #l == 0 then return "" end
+  local t = {}; for i, m in ipairs(l) do t[i] = ("%s (%d)"):format(m.n, m.nivel) end
+  return "\n" .. L"Misiones grises en el diario (nivel bajo): " .. table.concat(t, ", ") .. "."
+end
+
 GL.avisosExtra = GL.avisosExtra or {}
 table.insert(GL.avisosExtra, function()
   if type(GL.HuecosDiarioR18) ~= "function" then return nil end
   local ok, n = pcall(GL.HuecosDiarioR18)
   if not ok or type(n) ~= "number" then return nil end
   if n <= 0 then
-    return { { "diario", L"Tu diario de misiones está lleno: no podrás recoger las siguientes. Entrega las misiones listas antes de seguir." } }
+    return { { "diario", L"Tu diario de misiones está lleno: no podrás recoger las siguientes. Entrega las misiones listas antes de seguir." .. LineaGrises() } }
   elseif n <= 2 then
     return { { "diariocasi", (n == 1 and L"Te queda 1 hueco en el diario de misiones." or (L"Te quedan %d huecos en el diario de misiones."):format(n)) ..
-      " " .. L"Entrega las misiones listas antes de recoger muchas más." } }
+      " " .. L"Entrega las misiones listas antes de recoger muchas más." .. LineaGrises() } }
   end
 end)
 
@@ -395,6 +485,7 @@ if GL.AnadirIngles then
     ["desconocida"] = "unknown", ["hace un momento"] = "just now", ["hace %s"] = "%s ago",
     ["Sí"] = "Yes",
     ["Diario lleno"] = "Quest log full", ["Diario casi lleno"] = "Quest log almost full",
+    ["Misiones grises en el diario (nivel bajo): "] = "Grey quests in your log (low level): ",
     ["Tu diario de misiones está lleno: no podrás recoger las siguientes. Entrega las misiones listas antes de seguir."] =
       "Your quest log is full: you cannot pick up the next quests. Turn in the ready ones before you go on.",
     ["Te queda 1 hueco en el diario de misiones."] = "You have 1 free quest log slot.",

@@ -21,6 +21,7 @@ local function Minus(s)
   for a,b in pairs({["á"]="a",["é"]="e",["í"]="i",["ó"]="o",["ú"]="u",["ü"]="u",["ñ"]="n",["Á"]="a",["É"]="e",["Í"]="i",["Ó"]="o",["Ú"]="u",["Ü"]="u",["Ñ"]="n"}) do s=s:gsub(a,b) end
   return s:lower():match("^%s*(.-)%s*$")
 end
+GL.Plano103 = Minus   -- sin mayúsculas ni tildes, también para el buscador de Ajustes
 
 ------------------------------------------------------------------------
 -- Contadores
@@ -102,6 +103,7 @@ local function MazmorrasANivel()
   return n
 end
 
+local function T103(es, en) return GL.ingles and en or es end
 local cacheCont = { t = -100 }
 local function Contadores()
   local ahora = (GetTime and GetTime()) or 0
@@ -124,6 +126,14 @@ local function Contadores()
   local vistaMaz = db.mazVista == Nivel()
   if db.modo == "mazmorras" then db.mazVista = Nivel(); vistaMaz = true end
   Poner(Boton("mazmorras"), vistaMaz and 0 or cacheCont.maz, "oportunidad", cacheCont.maz == 1 and L"mazmorra de tu nivel con misiones" or L"mazmorras de tu nivel con misiones")
+  -- 10.2.4: piezas a tu alcance que mejoran lo que llevas, de lo último calculado. El de JcJ cuenta lo suyo: honor,
+  -- rango y reputación de campos de batalla.
+  if GL.MejorasEquipo103 then
+    local n = GL.MejorasEquipo103("equipojce") or 0
+    Poner(Boton("equipojce"), db.modo == "equipojce" and 0 or n, "oportunidad", n == 1 and T103("mejora a tu alcance", "upgrade within reach") or T103("mejoras a tu alcance", "upgrades within reach"))
+    local j = GL.MejorasEquipo103("equipojcj") or 0
+    Poner(Boton("equipojcj"), db.modo == "equipojcj" and 0 or j, "oportunidad", j == 1 and T103("mejora a tu alcance", "upgrade within reach") or T103("mejoras a tu alcance", "upgrades within reach"))
+  end
   -- Grupo: compañeros con la guía
   local b = GL._botonGrupo
   if b then
@@ -218,41 +228,54 @@ function GL.RefrescarGrupo()
     return f
   end
   local y = 42
-  local function Pintar(i, nombre, nivel, s, pp, rel, tu, unidad)
+  local function Pintar(i, nombre, nivel, s, pp, rel, tu, unidad, otro)
     local f = Fila(i)
     f.unidad, f.quien = unidad, nombre
     GL.Mostrar(f.ir, unidad ~= nil and GL.IrACompanero ~= nil)
     f.nivel:SetText(C.AMARILLO .. (nivel or "?") .. C.FIN)
     f.nombre:SetText(C.BLANCO .. nombre .. C.FIN .. (tu and (C.GRIS .. L" (tú)" .. C.FIN) or ""))
-    local texto = C.GRIS .. L"sin el addon" .. C.FIN
+    local texto = C.GRIS .. (otro and (GL.ingles and "Different or unknown route" or "Ruta distinta o desconocida") or L"sin el addon") .. C.FIN
     if s and pp and GL.RUTA and GL.RUTA.secciones[s] then
       local paso = GL.RUTA.secciones[s].pasos[pp]
       local t = paso and (paso.t or ""):gsub("%[(.-)%]", "«%1»"):gsub("<(.-)>", "%1") or ""
       t = t:match("^(.-[%.:])%s") or t
-      texto = C.GRIS .. L"Paso " .. pp .. "/" .. #GL.RUTA.secciones[s].pasos .. " · " .. C.FIN .. t
+      texto = C.GRIS .. GL.TituloTramo(GL.RUTA.secciones[s]) .. " · " .. C.FIN .. t
     end
     f.paso:SetText(texto)
+    -- Alpha 10 (U-07): si la línea del paso no cabe, sigue debajo (hasta tres líneas) y la fila crece lo justo
+    local anchoP = (tonumber(p:GetWidth()) or 0) - 36 - 46
+    local medir = f.paso.GetUnboundedStringWidth or f.paso.GetStringWidth
+    local envolver = anchoP > 40 and (tonumber(medir(f.paso)) or 0) > anchoP
+    local extra = 0
+    if f.paso.SetWordWrap then f.paso:SetWordWrap(envolver) end
+    if envolver then
+      if f.paso.SetMaxLines then f.paso:SetMaxLines(3) end
+      f.paso:SetWidth(anchoP)
+      extra = math.max(0, math.ceil(GL.Alto(f.paso, texto, 12, anchoP)) - 10)
+    end
+    f:SetHeight(34 + extra)
     f.rel:SetText(rel or "")
     f:ClearAllPoints()
     f:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
     f:SetPoint("TOPRIGHT", p, "TOPRIGHT", 0, -y)
     f:Show()
-    y = y + 38
+    y = y + 38 + extra
   end
   Pintar(1, (UnitName and UnitName("player")) or "?", Nivel(), db.seccion, db.paso, nil, true)
   for i, m in ipairs(miembros) do
     local c = comp[m.n]
     if c and ahora - (c.t or 0) >= 180 then c = nil end
     local rel
-    if c and c.s == db.seccion then
-      local d = (c.p or 0) - (db.paso or 0)
-      if d > 0 then rel = C.AMARILLO .. L"va " .. d .. (d == 1 and L" paso" or L" pasos") .. L" por delante" .. C.FIN
+    if c and c.s and c.s == db.seccion then
+      local d = GL.DistanciaPasos(c.s, c.p)
+      if not d then rel = nil
+      elseif d > 0 then rel = C.AMARILLO .. L"va " .. d .. (d == 1 and L" paso" or L" pasos") .. L" por delante" .. C.FIN
       elseif d < 0 then rel = C.GRIS .. L"va " .. (-d) .. (d == -1 and L" paso" or L" pasos") .. L" por detrás" .. C.FIN
       else rel = C.VERDE .. L"mismo paso" .. C.FIN end
     elseif c and c.s then
       rel = C.GRIS .. L"sección " .. c.s .. C.FIN
     end
-    Pintar(i + 1, m.n, m.nivel, c and c.s, c and c.p, rel, nil, m.u)
+    Pintar(i + 1, m.n, m.nivel, c and c.s, c and c.p, rel, nil, m.u, c and not c.s)
   end
   -- misiones que compartís y las que tienen ellos y tú no
   local mias = (GL.MisMisionesGrupo and GL.MisMisionesGrupo()) or {}
@@ -282,6 +305,7 @@ function GL.RefrescarGrupo()
   grupo.mis:SetPoint("RIGHT", p, "RIGHT", -2, 0)
   grupo.mis:SetText(txt)
   y = y + ((GL.Alto and GL.Alto(grupo.mis, txt, 12, (p:GetWidth() or 360) - 4)) or #l * 14) + 8
+  GL.Mostrar(grupo.avisar, db.grupo ~= false)
   grupo.avisar:ClearAllPoints()
   grupo.avisar:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -y)
 end
@@ -316,6 +340,14 @@ local function Resultados(texto, filtroCatalogo)
   local t = Minus(texto)
   if #t < 3 and not tonumber(t) then return r end
   if GL.Catalogo976 then r.catalogo=GL.Catalogo976(texto,100,filtroCatalogo) end
+  -- 10.2.4: las dos secciones de equipo también se encuentran por su nombre
+  for _, x in ipairs(GL.LATERAL_EQUIPO103 or {}) do
+    if #t >= 3 and Minus(x[2] .. " " .. (GL.ingles and "equipment pve pvp" or "pve pvp")):find(t, 1, true) then table.insert(r.ajuste, { n = x[2], d = L"Sección", modo = x[1] }) end
+  end
+  for _, x in ipairs(GL.CAMPOS103 or {}) do
+    if #t >= 3 and Minus(x.es .. " " .. x.en .. " " .. T103("campo de batalla", "battleground")):find(t, 1, true) then
+      table.insert(r.ajuste, { n = GL.ingles and x.en or x.es, d = T103("Campo de batalla", "Battleground"), campo = x.clave }) end
+  end
   local R = GL.RUTA
   local vistos = {}
   local id = tonumber(t)
@@ -332,7 +364,7 @@ local function Resultados(texto, filtroCatalogo)
         local porPNJ = id and id==tonumber(wp.npc)
         local alias = wp.q and GL.misionesIngles and GL.misionesIngles[wp.q]
         if wp.q and mision and (porMision or coincide(mision) or coincide(alias)) then
-          if not vistos["q" .. wp.q] then vistos["q" .. wp.q] = true; table.insert(r.mision, { n = mision, d = sec.titulo .. L" · paso " .. p, s = s, p = p, i = i }) end
+          if not vistos["q" .. wp.q] then vistos["q" .. wp.q] = true; table.insert(r.mision, { n = mision, d = GL.TituloTramo(sec) .. L" · paso " .. p, s = s, p = p, i = i }) end
         end
         local quien = pnj or ((wp.npc or not wp.q) and n) or nil
         if quien and (porPNJ or coincide(quien)) and not vistos["n" .. quien] then
@@ -342,11 +374,14 @@ local function Resultados(texto, filtroCatalogo)
       end
     end
   end
-  local okM, datos = pcall(function() return GL.DatosMazmorras and GL.DatosMazmorras() end)
+  local okM, datos = pcall(function() return GL.TodasMazmorras103 and GL.TodasMazmorras103() end)
   for _, m in ipairs((okM and datos) or {}) do
     if coincide(m.n) then table.insert(r.mazmorra, { n = m.n, d = L"niveles " .. m.min .. "-" .. m.max, m = m }) end
     for _, j in ipairs((GL.JefesVisibles976 and GL.JefesVisibles976(m.clave or m.n)) or (GL.WH and GL.WH.jefes and GL.WH.jefes[m.clave or m.n]) or {}) do
-      if coincide(j.n) or (id and id==tonumber(j.npc)) then table.insert(r.mazmorra, { n = j.n, d = L"jefe de " .. m.n, m = m, jefe = j.n, id = j.npc }) end
+      if coincide(j.n) or (id and id==tonumber(j.npc)) then
+        local visto, raro = GL.NombreJefeVista103(j, true)
+        table.insert(r.mazmorra, { n = visto .. (raro or ""), d = L"jefe de " .. m.n, m = m, jefe = j.n, id = j.npc })
+      end
     end
   end
   for _, pe in ipairs(GL.PESTANAS_AJUSTES or {}) do
@@ -467,6 +502,24 @@ local function CrearBuscador()
   GL.modos.buscar = { panel = p, refrescar = function() GL.RefrescarBuscador() end }
 end
 
+local function AbrirResultado(e)   -- 10.2.4: con nombre propio, lo usan la lista de siempre y la vista nueva
+  if not e then return end
+  if e.s and GL.IrAPaso then GL.IrAPaso(e.s, e.p, e.i)
+  elseif e.wp and GL.SeguirDesvio then GL.SeguirDesvio(e.wp); if GL.AbrirModo then GL.AbrirModo("guia") end
+  elseif e.m and GL.AbrirMazmorra then GL.AbrirMazmorra(e.m.n,e.jefe,e.id)
+  elseif e.zonaJefe and GL.AbrirMazmorra and GL.AbrirMazmorra(e.zonaJefe,e.jefe,e.id) then return
+  elseif e.banda and GL.AbrirBanda976 and GL.AbrirBanda976(e.banda) then return
+  -- 10.1.1 (C17 P-06): botín y material abren su pestaña (la mazmorra en su jefe, la profesión aprendida); si no se puede, como antes
+  elseif GL.DestinoCatalogo976 and GL.AbrirDestino976 and GL.AbrirDestino976(GL.DestinoCatalogo976(e)) then return
+  elseif e.objetos and GL.VerBotin then GL.VerBotin(e.n,e.objetos)
+  elseif e.informe and GL.MostrarInforme then GL.MostrarInforme(e.informe)
+  elseif e.skill and GL.AbrirProfesion976 then GL.AbrirProfesion976(e.skill)
+  elseif e.banda and GL.AbrirModo then DB().pestanaMaz="bandas"; GL.AbrirModo("mazmorras")
+  elseif e.campo then GL.AbrirCampo103(e.campo)
+  elseif e.modo and GL.AbrirModo then GL.AbrirModo(e.modo)
+  elseif e.pestana then DB().pestanaAjustes = e.pestana; DB().ajusteBuscado = e.clave; if GL.AbrirModo then GL.AbrirModo("opciones") end end
+end
+
 local function FilaBusca(i)
   local f = busca.filas[i]
   if f then return f end
@@ -502,21 +555,7 @@ local function FilaBusca(i)
   end
   f:SetScript("OnLeave", CerrarTooltipPropio)
   f:SetScript("OnHide", CerrarTooltipPropio)
-  f:SetScript("OnClick", function(self)
-    local e = self.e
-    if not e then return end
-    if e.s and GL.IrAPaso then GL.IrAPaso(e.s, e.p, e.i)
-    elseif e.wp and GL.SeguirDesvio then GL.SeguirDesvio(e.wp); if GL.AbrirModo then GL.AbrirModo("guia") end
-    elseif e.m and GL.AbrirMazmorra then GL.AbrirMazmorra(e.m.n,e.jefe,e.id)
-    elseif e.zonaJefe and GL.AbrirMazmorra and GL.AbrirMazmorra(e.zonaJefe,e.jefe,e.id) then return
-    elseif e.banda and GL.AbrirBanda976 and GL.AbrirBanda976(e.banda) then return
-    elseif e.objetos and GL.VerBotin then GL.VerBotin(e.n,e.objetos)
-    elseif e.informe and GL.MostrarInforme then GL.MostrarInforme(e.informe)
-    elseif e.skill and GL.AbrirProfesion976 then GL.AbrirProfesion976(e.skill)
-    elseif e.banda and GL.AbrirModo then DB().pestanaMaz="bandas"; GL.AbrirModo("mazmorras")
-    elseif e.modo and GL.AbrirModo then GL.AbrirModo(e.modo)
-    elseif e.pestana then DB().pestanaAjustes = e.pestana; DB().ajusteBuscado = e.clave; if GL.AbrirModo then GL.AbrirModo("opciones") end end
-  end)
+  f:SetScript("OnClick", function(self) AbrirResultado(self.e) end)
   busca.filas[i] = f
   return f
 end
@@ -593,6 +632,9 @@ function GL.RefrescarBuscador(redimensionar)
     f:ClearAllPoints(); f:SetPoint("TOPLEFT",p,"TOPLEFT",0,-y); f:SetPoint("TOPRIGHT",p,"TOPRIGHT",0,-y); f:Show()
   end
 end
+
+GL.Busca103 = { Resultados = Resultados, Abrir = AbrirResultado, TIPOS = TIPOS, FILTROS = FILTROS_CATALOGO, IR = IR, CAB = CAB }   -- 10.2.4
+GL.Miembros103 = Miembros
 
 function GL.AbrirBuscador976(q)
   if not GL.AbrirModo or not GL.frame then return false end
@@ -718,13 +760,14 @@ local function PonerMarcas(lista)
       local c = m.cartel
       if e[2] and e[2] ~= "" then
         local lado = e[3] or "derecha"
-        local flecha = (lado == "derecha" and "< ") or (lado == "arriba" and "v ") or "^ "
+        local flecha = (lado == "derecha" and "< ") or ((lado == "arriba" or lado == "arriba2") and "v ") or "^ "
         c.texto:SetText(flecha .. e[2])
         local w = tonumber(c.texto.GetStringWidth and c.texto:GetStringWidth()) or (#e[2] * 6)
         c:SetSize(w + 12, 16)
         c:ClearAllPoints()
         if lado == "derecha" then c:SetPoint("LEFT", m, "RIGHT", 4, 0)
         elseif lado == "arriba" then c:SetPoint("BOTTOM", m, "TOP", 0, 4)
+        elseif lado == "arriba2" then c:SetPoint("BOTTOM", m, "TOP", 0, 22)
         elseif lado == "abajo2" then c:SetPoint("TOP", m, "BOTTOM", 0, -22)
         else c:SetPoint("TOP", m, "BOTTOM", 0, -4) end
         c:Show()
@@ -760,17 +803,19 @@ function GL.TutorialPendienteR12()
   -- Respetar la exclusión antigua de toda la cuenta hasta que el personaje la cambie.
   return not (type(GuiaAventureroCuenta) == "table" and GuiaAventureroCuenta.tutorial == false)
 end
+local ICO = "Interface\\Icons\\"
 local AUTOS_TUTO = {
-  { "auto", "Avance automático de pasos" },
-  { "autoDestino", "Siguiente destino al llegar" },
-  { "autoTalentos", "Poner los talentos de la guía al subir de nivel" },
-  { "autoHechizos", "Aprender los hechizos recomendados" },
-  { "autoMisiones", "Aceptar y entregar las misiones de la guía" },
-  { "autoRecetas", "Aprender las recetas de la guía" },
-  { "autoVender", "Vender lo gris" },
+  { "auto", "Avance automático de pasos", "INV_Misc_Map_01" },
+  { "autoDestino", "Siguiente destino al llegar", "INV_Misc_Spyglass_03" },
+  { "autoTalentos", "Poner los talentos de la guía al subir de nivel", "Ability_Marksmanship" },
+  { "autoHechizos", "Aprender los hechizos recomendados", "INV_Misc_Book_09" },
+  { "autoMisiones", "Aceptar y entregar las misiones de la guía", "INV_Misc_Note_01" },
+  { "autoRecetas", "Aprender las recetas de la guía", "INV_Scroll_03" },
+  { "autoVender", "Vender lo gris", "INV_Misc_Coin_02" },
+  { "autoReparar", "Reparar automáticamente con mi oro", "Trade_BlackSmithing" },
 }
 local function AutoTutoActivo(k)
-  if k == "autoVender" then return DB()[k] == true end
+  if k == "autoVender" or k == "autoReparar" then return DB()[k] == true end
   return DB()[k] ~= false
 end
 local function OpcionesAutoTuto()
@@ -785,9 +830,30 @@ local function OpcionesAutoTuto()
       if v and (k == "auto" or k == "autoDestino") and GL.ProgramarSync then GL.ProgramarSync() end
       local m = GL.modos and GL.modos.automatismos
       if m and m.panel and m.panel:IsShown() and m.refrescar then m.refrescar() end
-    end, function() return AutoTutoActivo(k) end }
+    end, function() return AutoTutoActivo(k) end, nil, ICO .. e[3] }
   end
   return l
+end
+-- 10.2.4: lo que hay en la guía, con su dibujo; pulsar una casilla lo abre
+local ESTILO_ICONO = { rapida = "INV_Misc_Map_01", normal = "INV_Misc_Note_01", completa = "INV_Misc_Book_09", mazmorras = "INV_Misc_Key_03" }
+local function PartesTuto()
+  local function En(es, en) return GL.ingles and en or es end
+  local l = {}
+  local function Pon(es, en, des, den, icono, modo)
+    l[#l + 1] = { En(es, en), En(des, den), function() if GL.AbrirModo then GL.AbrirModo(modo) end end, nil, nil, ICO .. icono }
+  end
+  Pon("Equipo JcE y JcJ", "PvE and PvP gear", "Qué mejorar y dónde se consigue", "What to upgrade and where to get it", "INV_Chest_Plate06", "equipojce")
+  Pon("Profesiones", "Professions", "Todas las recetas, y fabricar desde aquí", "Every recipe, and crafting from here", "INV_Scroll_03", "oficios")
+  Pon("Mazmorras y bandas", "Dungeons and raids", "Jefes, botín, misiones y mapa", "Bosses, loot, quests and map", "INV_Misc_Key_03", "mazmorras")
+  Pon("Reputación", "Reputation", "Qué te da cada facción y cómo subirla", "What each faction gives and how to raise it", "INV_Misc_Note_01", "reputacion")
+  return l
+end
+local function PiesGuia(etiquetas)   -- los botones de abajo de la pestaña Guía: Atrás, Mi nivel, Siguiente y ?
+  local v = GL.Vista103 and GL.Vista103("guia")
+  local n = v and v.pies or {}
+  local r = {}
+  for i = 1, 4 do if etiquetas[i] then r[#r + 1] = { n[i], etiquetas[i], i % 2 == 0 and "arriba2" or "arriba" } end end
+  return r
 end
 local function TamanoActualTuto()
   local db = DB()
@@ -801,21 +867,22 @@ end
 local PANTALLAS = {
   -- 9.4.2: primero, cómo se usa la guía (pantallas que solo explican); después, lo que puedes elegir
   -- 9.7.9.8: el cuarto campo dice qué se marca en amarillo mientras se lee la pantalla
-  { "Tu ruta", "La pestaña |cffffd100Guía|r (marcada en amarillo) te dice qué misión toca ahora, dónde recogerla y dónde entregarla. Pulsa una misión de la tarjeta para ver sus pasos, y «Llévame» para que la flecha te lleve.", SIN_OPCIONES,
+  { "Tu ruta", { "La pestaña |cffffd100Guía|r te dice qué toca ahora y dónde. Pulsa una fila para ver más, y su flecha para que te lleve hasta allí.",
+    "The |cffffd100Guide|r tab tells you what to do now and where. Click a row to see more, and its arrow to be taken there." }, SIN_OPCIONES,
     function() return { { Lateral("guia"), L"Guía", "derecha" } } end },
-  { "Moverte por la ruta", "Debajo de la barra de la ruta: |cffffd100Atrás|r y |cffffd100Siguiente|r cambian de paso a mano, |cffffd100Mi nivel|r te lleva al paso que te toca ahora y |cffffd100?|r te dice por qué un paso no avanza.", SIN_OPCIONES,
-    function()
-      local n = UI().nav or {}
-      return { { n[1], L"paso anterior", "abajo" }, { n[2], L"tu paso", "abajo2" }, { n[3], L"salta el paso", "abajo" }, { n[4], L"¿qué falta?", "abajo2" } }
-    end },
+  { "Moverte por la ruta", { "Pulsa |cffffd100Siguiente|r o activa el avance automático. |cffffd100Mi nivel|r te lleva al paso que te toca. Pulsa |cffffd100?|r para ver qué falta.",
+    "Click |cffffd100Next|r or enable automatic advancement. |cffffd100My level|r takes you to your step. Click |cffffd100?|r to see what is missing." }, SIN_OPCIONES,
+    function() return PiesGuia({ L"paso anterior", L"tu paso", L"salta el paso", L"¿qué falta?" }) end },
   { "La flecha", "La |cffffd100flecha|r de la pantalla te lleva a cada sitio y te dice a cuántos metros está. El botón marcado arriba a la derecha de la ventana la enseña o la esconde.", SIN_OPCIONES,
     function() return { { _G.GuiaAventureroFlecha, L"La flecha", "arriba" }, { UI().botonFlecha, L"Flecha sí / no", "arriba" } } end },
-  { "La barra de la izquierda", "Cada icono de la barra abre una parte de la guía: te los marcamos todos con su nombre. Pasa el ratón por encima de cualquiera y te dice qué hace.", SIN_OPCIONES, MarcasBarra },
-  { "Lo que hace la guía sola", "Activa o desactiva cada automatismo por separado. Los cambios se guardan en este personaje. La compra de hechizos y recetas y la venta de objetos requieren tu elección. Mayús permite hacerlo a mano al hablar con un PNJ. Puedes cambiarlo en Ajustes › Automatismos.", OpcionesAutoTuto,
-    function() return { { (UI().nav or {})[3], L"Siguiente", "abajo" }, { UI().botonOpciones, L"Ajustes", "derecha" } } end },
+  { "La barra de la izquierda", { "Cada icono abre una parte de la guía. Prueba con estas. Al entrar en una mazmorra o en un campo de batalla, su mapa se abre solo.",
+    "Each icon opens a part of the guide. Try these. When you enter a dungeon or a battleground, its map opens by itself." }, PartesTuto, MarcasBarra },
+  { "Lo que hace la guía sola", { "Elige qué activar. En las rutas de facción del 1 al 59 aceptas y entregas a mano. Reparar usa tu oro. Mayús al abrir el vendedor evita el gasto.",
+    "Choose what to enable. Accept and turn in faction route quests manually at levels 1–59. Repairs use your gold. Hold Shift when opening a vendor to skip repairs." }, OpcionesAutoTuto,
+    function() local l = PiesGuia({ nil, nil, L"Siguiente" }); l[#l + 1] = { UI().botonOpciones, L"Ajustes", "derecha" }; return l end },
   { "Estilo de ruta", "Cuántas misiones extra mete la guía.", function()
       local l = {}
-      for _, e in ipairs(GL.ESTILOS_RUTA or {}) do table.insert(l, { L(e.n), L(e.d), function() DB().estiloRuta = e.id end, function() return (DB().estiloRuta or "normal") == e.id end }) end
+      for _, e in ipairs(GL.ESTILOS_RUTA or {}) do table.insert(l, { L(e.n), L(e.d), function() DB().estiloRuta = e.id end, function() return (DB().estiloRuta or "normal") == e.id end, nil, ICO .. (ESTILO_ICONO[e.id] or "INV_Misc_Map_01") }) end
       return l
     end },
   { "Tamaño de la ventana", "Lo puedes cambiar luego con el botón marcado, abajo en la barra de la izquierda, o con doble clic en el retrato.", function()
@@ -837,6 +904,7 @@ local PANTALLAS = {
   --   end },
 }
 
+local ICONOS_TUTO = { "INV_Misc_Map_01", "INV_Misc_Note_01", "Ability_Hunter_SniperShot", "INV_Misc_Book_09", "INV_Gizmo_02", "INV_Misc_Map02", "INV_Misc_Spyglass_03" }
 local function PintarTuto()
   local i = tuto.i
   local pt = PANTALLAS[i]
@@ -844,7 +912,8 @@ local function PintarTuto()
   -- A12-02/03: rejilla con altura medida y desplazamiento si la pantalla es pequeña.
   local wInterior = math.max(100, tuto:GetWidth() - 42)
   tuto.contenido:SetWidth(wInterior)
-  local desc = L(pt[2])
+  local desc = type(pt[2]) == "table" and pt[2][GL.ingles and 2 or 1] or L(pt[2])
+  if GL.Cabecera103 then GL.Cabecera103(tuto, { icono = ICO .. (ICONOS_TUTO[i] or "INV_Misc_Map_01"), titulo = tuto.titulo, sub = tuto.paso, alto = 46, margen = 10 }) end
   tuto.desc:SetWidth(wInterior - 4)
   tuto.desc:SetText(desc)
   local hDesc = math.ceil(GL.Alto(tuto.desc, desc, 14, wInterior - 4))
@@ -876,6 +945,7 @@ local function PintarTuto()
       b = CreateFrame("Button", nil, tuto.contenido, PLANTILLA)
       b.n = GL.Texto(b, "GameFontHighlight", "CENTER")
       b.d = GL.Texto(b, "GameFontHighlightSmall", "CENTER")
+      b.ico = b:CreateTexture(nil, "ARTWORK")
       b.muestra = b:CreateTexture(nil, "ARTWORK")
       b.muestra:SetHeight(3)
       b.muestra:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 6, 5)
@@ -884,26 +954,31 @@ local function PintarTuto()
     end
     b:SetWidth(w)
     local n, d = L(o[1]), o[2] and (C.GRIS .. L(o[2]) .. C.FIN) or ""
-    b.n:SetWidth(w - 12); b.d:SetWidth(w - 12)
+    local sitio = o[6] and 38 or 0   -- 10.2.4: con dibujo a la izquierda, el texto va a su lado
+    local wt = w - 12 - sitio
+    if o[6] then GL.V103.Icono(b.ico, o[6]); b.ico:ClearAllPoints(); b.ico:SetPoint("LEFT", b, "LEFT", 7, 0); b.ico:SetSize(28, 28); b.ico:Show() else b.ico:Hide() end
+    b.n:SetJustifyH(o[6] and "LEFT" or "CENTER"); b.d:SetJustifyH(o[6] and "LEFT" or "CENTER")
+    b.n:SetWidth(wt); b.d:SetWidth(wt)
     b.n:SetText(n); b.d:SetText(d)
     if b.n.SetWordWrap then b.n:SetWordWrap(true); b.d:SetWordWrap(true) end
-    b.n:ClearAllPoints(); b.n:SetPoint("TOP", b, "TOP", 0, -8)
+    b.n:ClearAllPoints(); b.n:SetPoint("TOP", b, "TOP", sitio / 2, -8)
     b.d:ClearAllPoints(); b.d:SetPoint("TOP", b.n, "BOTTOM", 0, -4)
-    local hn = math.ceil(GL.Alto(b.n, n, 14, w - 12))
-    local hd = d ~= "" and math.ceil(GL.Alto(b.d, d, 12, w - 12)) or 0
+    local hn = math.ceil(GL.Alto(b.n, n, 14, wt))
+    local hd = d ~= "" and math.ceil(GL.Alto(b.d, d, 12, wt)) or 0
     b.altoTexto = hn + 4 + hd
     b.altoNecesario = math.max(i == 7 and 62 or 48, 8 + b.altoTexto + 12)
     local elegido = o[4] and o[4]()
     local a = (o[5] and o[5].acento) or GL.COLOR.acento
     GL.Caja(b, elegido and { a[1], a[2], a[3], 0.18 } or GL.COLOR.caja, elegido and { a[1], a[2], a[3], 1 } or GL.COLOR.cajaBorde)
     if o[5] then b.muestra:SetColorTexture(a[1], a[2], a[3], 1); b.muestra:Show() else b.muestra:Hide() end
+    if o[6] then b.ico:SetAlpha((not o[4] or elegido) and 1 or 0.45); if b.ico.SetDesaturated then b.ico:SetDesaturated(o[4] ~= nil and not elegido) end end
     b:SetScript("OnClick", function() o[3](); PintarTuto() end)
     fila[#fila+1] = b
     if #fila == cols or k == #ops then ColocarFila() end
   end
   tuto.contenido:SetHeight(math.max(1, y + 2))
   local maxAlto = math.max(180, (tonumber(UIParent:GetHeight()) or 600) - 32)
-  tuto:SetHeight(math.min(maxAlto, math.max(180, y + 116)))
+  tuto:SetHeight(math.min(maxAlto, math.max(180, y + 122)))
   if tuto.ultimoPaso ~= i then tuto.scroll:SetVerticalScroll(0) end
   tuto.ultimoPaso = i
   GL.Mostrar(tuto.atras, i > 1)
@@ -959,7 +1034,7 @@ function GL.Tutorial9(i)
     tuto.paso = GL.Texto(tuto, "GameFontHighlightSmall")
     tuto.paso:SetPoint("TOPLEFT", tuto, "TOPLEFT", 10, -32)
     tuto.scroll = CreateFrame("ScrollFrame", nil, tuto, "UIPanelScrollFrameTemplate")
-    tuto.scroll:SetPoint("TOPLEFT", tuto, "TOPLEFT", 10, -50)
+    tuto.scroll:SetPoint("TOPLEFT", tuto, "TOPLEFT", 10, -56)
     tuto.scroll:SetPoint("BOTTOMRIGHT", tuto, "BOTTOMRIGHT", -32, 60)
     tuto.contenido = CreateFrame("Frame", nil, tuto.scroll)
     tuto.scroll:SetScrollChild(tuto.contenido)
@@ -996,7 +1071,7 @@ end
 ------------------------------------------------------------------------
 -- /ga memoria
 ------------------------------------------------------------------------
-local SECCIONES = { { "guia", "Guía" }, { "talentos", "Talentos" }, { "oficios", "Profesiones" }, { "exploracion", "Exploración" },
+local SECCIONES = { { "guia", "Guía" }, { "talentos", "Talentos" }, { "equipojce", "Equipo JcE" }, { "equipojcj", "Equipo JcJ" }, { "oficios", "Profesiones" }, { "exploracion", "Exploración" },
   { "mazmorras", "Mazmorras y bandas" }, { "reputacion", "Reputación" }, { "biblioteca", "Biblioteca" }, { "cuenta", "Cuenta" }, { "coleccion", "Colección" } }
 -- 9.7.9.1: mide dos veces, antes y después de recoger la basura de Lua, para distinguir lo que la guía usa de verdad
 -- de lo que el juego aún no ha limpiado (sin tener que escribir un /run, que el juego avisa como script personalizado).

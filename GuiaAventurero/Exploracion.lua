@@ -92,7 +92,7 @@ local function ListaCerca()
     if ok and este and type(dist) == "number" and dist >= 0 and dist < math.huge then
       vistos[id] = true
       grupos[lugar] = (grupos[lugar] or 0) + 1
-      table.insert(res, { q = id, lugar = lugar, nombre = tipo .. " · " .. nombre, dist = dist, destinos = { { wp = destino } } })
+      table.insert(res, { q = id, lugar = lugar, tipo103 = tipo, nombre103 = nombre, nombre = tipo .. " · " .. nombre, dist = dist, destinos = { { wp = destino } } })
     end
   end
   for _, e in ipairs(WH.entrenadores or {}) do if GL.DeMiLado(e) then Meter(L"Entrenador de armas", e.n, e) end end
@@ -151,12 +151,6 @@ local function Estado(q)
   return "pendiente"
 end
 
-local RUMBOS = { L"al norte", L"al noreste", L"al este", L"al sureste", L"al sur", L"al suroeste", L"al oeste", L"al noroeste" }
-local function Rumbo(este, sur)
-  local ang = math.atan2 and math.atan2(este, -sur) or math.atan(este, -sur)   -- 0 = norte, en sentido horario
-  local sector = math.floor(ang / (math.pi / 4) + 0.5) % 8
-  return RUMBOS[sector + 1]
-end
 
 ------------------------------------------------------------------------
 -- Pintar
@@ -212,11 +206,6 @@ local VUELOS = {   -- maestros de vuelo sacados de los pasos "activa el vuelo co
   { lado = "H", n = "Yugrek", m = 1452, z = L"Cuna del Invierno", x = 60.5, y = 36.3, npc = 11139 },
 }
 
-local function VueloActivado(v)
-  local db = GuiaAventureroDB
-  if GL.VueloConocidoNPC and GL.VueloConocidoNPC(v.npc) then return true end   -- 9.4: apuntado por su posición en el mapa de vuelo
-  return db.vuelos and db.vuelos[v.n] and true or false
-end
 
 local function RefrescarVuelos(zona, mapas)
   local filas, n = GL.VuelosCercanos(zona, mapas), 0
@@ -294,18 +283,22 @@ POSADAS = {
   { lugar = "Valanaar", z = L"Isla Zephras", m = 2521, x = 62.2, y = 72.6, n = "Donaal Downbreeze" },
 }
 
--- Mapa principal de una sección: el que más se repite en sus destinos.
-local function MapaSeccion(sec)
-  local cuenta, mejor, n = {}, nil, 0
+-- Mapa principal de una sección: el que más se repite en sus destinos, y qué parte de ellos tiene. 10.2.1: las misiones
+-- opcionales no cuentan (en las secciones de Monte Hyjal o Clarofluvial eran mayoría y dejaban sin posada a la zona de la
+-- ruta principal). «vale»: solo los mapas que lo cumplan.
+local function MapaSeccion(sec, vale, conOpcionales)
+  local cuenta, mejor, n, total = {}, nil, 0, 0
   for _, p in ipairs((sec and sec.pasos) or {}) do
-    for _, d in ipairs(p.wp or {}) do
+    for _, d in ipairs((conOpcionales or not p.extra) and p.wp or {}) do
       if d.m then
+        total = total + 1
         cuenta[d.m] = (cuenta[d.m] or 0) + 1
-        if cuenta[d.m] > n then mejor, n = d.m, cuenta[d.m] end
+        if cuenta[d.m] > n and (not vale or vale(d.m)) then mejor, n = d.m, cuenta[d.m] end
       end
     end
   end
-  return mejor
+  if total == 0 and not conOpcionales then return MapaSeccion(sec, vale, true) end
+  return mejor, total > 0 and n / total or 0
 end
 
 -- 8.5: si la posada (o el entrenador, la montura...) es de tu facción o neutral: lado = "A", "H" o nada.
@@ -321,8 +314,18 @@ local function PosadaRecomendada(vinc)
   local db = GuiaAventureroDB
   local secs = GL.RUTA and GL.RUTA.secciones
   if type(db) ~= "table" or not secs then return nil end
-  local sig = secs[(db.seccion or 1) + 1] or secs[db.seccion or 1]
+  local tramo = select(2, GL.TramoActual()) or 1
+  local sig = secs[tramo + 1] or secs[tramo]
+  local function ConPosada(mapa)
+    for _, p in ipairs(POSADAS) do if p.m == mapa and GL.DeMiLado(p) then return true end end
+    return false
+  end
   local m = MapaSeccion(sig)
+  -- Sin posada en la zona principal, sirve la de otra zona de la ruta si allí hay al menos uno de cada cinco destinos.
+  if m and not ConPosada(m) then
+    local otra, parte = MapaSeccion(sig, ConPosada)
+    if otra and parte >= 0.2 then m = otra end
+  end
   local mejor, coste
   for _, p in ipairs(POSADAS) do
     if p.m == m and GL.DeMiLado(p) then
@@ -330,7 +333,7 @@ local function PosadaRecomendada(vinc)
       if vinc and vinc == p.lugar then return p, sig end
       local suma, n = 0, 0
       for _, paso in ipairs(sig.pasos or {}) do
-        for _, d in ipairs(paso.wp or {}) do
+        for _, d in ipairs(not paso.extra and paso.wp or {}) do
           if d.m == m and type(d.x) == "number" and type(d.y) == "number" then
             suma = suma + math.sqrt((p.x-d.x)^2 + (p.y-d.y)^2)
             n = n + 1
@@ -345,6 +348,8 @@ local function PosadaRecomendada(vinc)
 end
 
 local function EstadoHogar()
+  local GetItemCount = GetItemCount or C_Item and C_Item.GetItemCount   -- A11-D22
+  local GetItemCooldown = GetItemCooldown or C_Item and C_Item.GetItemCooldown or C_Container and C_Container.GetItemCooldown
   if GetItemCount then
     local ok, n = pcall(GetItemCount, 6948)
     if ok and n == 0 then return nil, "ausente" end
@@ -371,7 +376,7 @@ local function RefrescarHogar()
   local p, sig = PosadaRecomendada(vinc)
   ui.hogarBoton.destino = nil
   if p and vinc ~= p.lugar then
-    ui.hogarRec:SetText((sig and (L"Siguiente sección: " .. C.AMARILLO .. sig.titulo .. C.FIN .. ". ") or "") .. L"Te conviene la posada de " ..
+    ui.hogarRec:SetText((sig and (L"Siguiente sección: " .. C.AMARILLO .. GL.TituloTramo(sig) .. C.FIN .. ". ") or "") .. L"Te conviene la posada de " ..
       C.AMARILLO .. p.lugar .. C.FIN .. C.GRIS .. " (" .. p.z .. ", " .. string.format("%.1f, %.1f", p.x, p.y) .. ")" .. C.FIN ..
       "")
     ui.hogarBoton.destino = { m = p.m, x = p.x, y = p.y, z = p.z, n = L"Posada de " .. p.lugar .. (p.n ~= "Posada" and p.n ~= L"Posada" and (" (" .. p.n .. ")") or "") }
@@ -444,7 +449,7 @@ local function Refrescar()
     ui.barra:SetMinMaxValues(0, 1); ui.barra:SetValue(0)
     ui.barra.texto:SetText("")
   elseif total == 0 then
-    ui.cuenta:SetText(C.GRIS .. "ninguna" .. C.FIN)
+    ui.cuenta:SetText(C.GRIS .. L"ninguna" .. C.FIN)
     ui.barra:SetMinMaxValues(0, 1); ui.barra:SetValue(0)
     ui.barra.texto:SetText("")
   else
@@ -487,10 +492,10 @@ local function Refrescar()
       local st = estados[j]
       if st == "hecha" then
         f.nombre:SetText(C.VERDE .. "+ " .. e.nombre .. C.FIN)
-        f.estado:SetText(C.GRIS .. "hecha" .. C.FIN)
+        f.estado:SetText(C.GRIS .. L"hecha" .. C.FIN)
       else
         f.nombre:SetText(C.BLANCO .. "· " .. C.FIN .. C.AMARILLO .. e.nombre .. C.FIN)
-        f.estado:SetText(C.GRIS .. (st == "curso" and L"en curso" or "pendiente") .. C.FIN)
+        f.estado:SetText(C.GRIS .. (st == "curso" and L"en curso" or L"pendiente") .. C.FIN)
       end
       f:Show()
       if sel == e.q and st ~= "hecha" then
@@ -508,12 +513,12 @@ local function Refrescar()
   if modoCerca and #lista == 0 then
     ui.vacia:SetText(C.GRIS .. L"No hay entrenadores, vendedores, raros ni posadas de la guía en tu continente." .. C.FIN)
   elseif modoCerca then
-    ui.vacia:SetText(maximo > 0 and (C.GRIS .. (desde + 1) .. "-" .. math.min(#lista, desde + caben) .. L" de " .. #lista .. L" (rueda del ratón)" .. C.FIN) or "")
+    ui.vacia:SetText(maximo > 0 and (C.GRIS .. (desde + 1) .. "-" .. math.min(#lista, desde + caben) .. L" de " .. #lista .. C.FIN) or "")
   elseif total == 0 then
     ui.vacia:SetText(C.GRIS .. L"La guía no tiene misiones en esta zona." .. C.FIN)
   elseif maximo > 0 then
     ui.vacia:SetText(C.GRIS .. (modoTodas and L"Zonas " or L"Misiones ") .. (desde + 1) .. "-" .. math.min(#lista, desde + caben) .. L" de " .. #lista ..
-      L" (rueda del ratón para ver más)" .. C.FIN)
+      " " .. GL.Icono("▾") .. C.FIN)
   else
     ui.vacia:SetText("")
   end
@@ -535,7 +540,7 @@ local function Disponer()
     f:SetHeight(ALTO_FILA)
     f.marca = f:CreateTexture(nil, "BACKGROUND")
     f.marca:SetAllPoints()
-    f.marca:SetColorTexture(1, 0.82, 0, 0.12)
+    GL.PorTema(function() local a = GL.COLOR.acento; f.marca:SetColorTexture(a[1], a[2], a[3], 0.18) end)
     f.marca:Hide()
     local brillo = f:CreateTexture(nil, "HIGHLIGHT")
     brillo:SetAllPoints()
@@ -694,11 +699,11 @@ local function CrearPanel()
   ui.hogarEstado:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, yH)
   ui.hogarVinc = GL.Texto(panel, "GameFontHighlightSmall")
   ui.hogarVinc:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, yH - 22)
-  ui.hogarBoton = GL.CrearBoton(panel, L"Llevarme a la posada", function(self) end, nil, 16)
+  ui.hogarBoton = GL.CrearBoton(panel, L"Llévame a la posada", function(self) end, nil, 16)
   ui.hogarBoton:SetScript("OnClick", function(self) if self.destino and GL.SeguirDesvio then GL.SeguirDesvio(self.destino) end end)
   ui.hogarBoton:SetWidth(132)
   ui.hogarBoton:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, yH - 24)
-  GL.Ayuda(ui.hogarBoton, L"Llevarme a la posada", L"La flecha te lleva al posadero como desvío, sin cambiar tu paso, por si quieres poner allí la piedra.")
+  GL.Ayuda(ui.hogarBoton, L"Llévame a la posada", L"La flecha te lleva al posadero como desvío, sin cambiar tu paso, por si quieres poner allí la piedra.")
   ui.hogarVinc:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -138, yH - 22); GL.UnaLinea(ui.hogarVinc)   -- 7.6.1
   ui.hogarEstado:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 110, yH); GL.UnaLinea(ui.hogarEstado)
   ui.hogarRec = GL.Texto(panel, "GameFontHighlightSmall")
@@ -713,7 +718,7 @@ local function CrearPanel()
     ui.vuelosTodos:SetWidth(96)
     ui.vuelosTodos.texto:SetJustifyH("CENTER")
     ui.vuelosTodos:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, FONDO + VUELOS_ALTO - 2)
-    GL.Ayuda(ui.vuelosTodos, L"Vuelos por descubrir", L"Todos los puntos de vuelo de tu facción que aún no tienes, con Llevarme.")
+    GL.Ayuda(ui.vuelosTodos, L"Vuelos por descubrir", L"Todos los puntos de vuelo de tu facción que aún no tienes, con Llévame.")
   end
   ui.vuelos = {}
   for i = 1, 3 do
@@ -721,7 +726,7 @@ local function CrearPanel()
     f:SetHeight(16)
     f:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 0, FONDO + VUELOS_ALTO - 22 - i * 16)
     f:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, FONDO + VUELOS_ALTO - 22 - i * 16)
-    f.boton = GL.CrearBoton(f, L"Llevarme", function(self) end, nil, 15)
+    f.boton = GL.CrearBoton(f, L"Llévame", function(self) end, nil, 15)
     f.boton:SetScript("OnClick", function(self) if self.destino and GL.SeguirDesvio then GL.SeguirDesvio(self.destino) end end)
     f.boton:SetWidth(64)
     f.boton:SetPoint("RIGHT", f, "RIGHT", 0, 0)
@@ -827,7 +832,7 @@ local function ExploracionClara()
   pcall(RefrescarHogar)
   local rec = TextoDe(ui.hogarRec)
   local hogarBotones = ui.hogarBoton:IsShown() and ui.hogarBoton.destino and
-    { { L"Llevarme a la posada", function() GL.SeguirDesvio(ui.hogarBoton.destino) end, 132 } } or nil
+    { { L"Llévame a la posada", function() GL.SeguirDesvio(ui.hogarBoton.destino) end, 132 } } or nil
   y = y + clara.hogar:Pintar(y, ancho, C.AMARILLO .. L"Piedra de hogar" .. C.FIN, TextoDe(ui.hogarEstado),
     TextoDe(ui.hogarVinc) .. (rec ~= "" and ("\n" .. rec) or ""), hogarBotones) + 8
   -- el vuelo más cercano que te falta
@@ -838,7 +843,7 @@ local function ExploracionClara()
     if f:IsShown() and f.boton:IsShown() and f.boton.destino then vuelo = f; break end
   end
   local botonesVuelo = {}
-  if vuelo then table.insert(botonesVuelo, { L"Llevarme", function() GL.SeguirDesvio(vuelo.boton.destino) end, 96 }) end
+  if vuelo then table.insert(botonesVuelo, { L"Llévame", function() GL.SeguirDesvio(vuelo.boton.destino) end, 96 }) end
   if GL.AbrirVuelos94 then table.insert(botonesVuelo, { L"Por descubrir", function() GL.AbrirVuelos94() end, 96 }) end
   y = y + clara.vuelo:Pintar(y, ancho, C.AMARILLO .. L"Vuelos sin confirmar" .. C.FIN, "",
     vuelo and ((vuelo.distVuelo ~= nil and L"El más cercano: " or L"Vuelo en tu zona: ") .. TextoDe(vuelo.texto)) or (C.VERDE .. L"Tienes los puntos de vuelo cercanos de tu ruta." .. C.FIN),
@@ -852,7 +857,21 @@ table.insert(GL.alIniciar, CrearPanel)
 
 -- El registro del maestro se centraliza en Vuelos94.lua; no inferir descubrimientos por cualquier nombre de PNJ.
 GL._vuelos = function() return VUELOS end
+-- 10.2.4: los datos para la vista nueva (VistaExploracion103.lua)
+GL.Explora103 = {
+  Mapas = MapasDeMiZona, Cerca = ListaCerca, Zonas = ZonasRuta, Estado = Estado, Posada = PosadaRecomendada, Hogar = EstadoHogar,
+  Lista = function(zona, mapas)   -- sin tocar la lista de la vista de siempre
+    local guardada = lista
+    local ok = pcall(RehacerLista, zona, mapas)
+    local r = lista
+    lista = guardada
+    return ok and r or {}
+  end,
+}
 GL._exploUI = ui   -- 9.0: Secciones9.lua pone el botón Tu viaje
+-- A11-D15: el clic en una zona de «Tu viaje» usaba GL._zonas.Fija, y Zonas.lua, que se carga después, pone otra tabla con ese nombre:
+-- el mapa se cerraba sin enseñar las misiones de la zona.
+function GL.VerZonaExploracion(z) modoCerca, modoTodas, zonaFija, claveZona = false, false, z, nil end
 GL._zonas = { Cerca = function(v) modoCerca, modoTodas, zonaFija, claveZona = v, false, nil, nil end, Lista = function() return lista end,
   Todas = function(v) modoTodas, zonaFija, claveZona = v, nil, nil end, Fija = function(z) modoTodas, zonaFija, claveZona = false, z, nil end, Zonas = ZonasRuta }
 GL._hogar = { Posada = PosadaRecomendada, Estado = EstadoHogar, Refrescar = RefrescarHogar, POSADAS = POSADAS }

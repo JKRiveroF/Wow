@@ -28,7 +28,6 @@ local COL = {
   titulo = "|cffffd100", gris = "|cff8a8d99", claro = "|cffd0d2dc", blanco = "|cffffffff",
   A = "|cffa48cff", C = "|cff5ab4ff", T = "|cff4ade80", IR = "|cffa48cff", mision = "|cff8fb8ff",
 }
-local MORADO = { 0.55, 0.42, 1.0 }
 local ETIQUETA = { A = "COGER", C = "HACER", T = "ENTREGAR", IR = "IR" }
 
 ------------------------------------------------------------------------
@@ -122,8 +121,8 @@ local function Dice(t)
 end
 local function Pulir(f)
   f = f:gsub("^%s+", ""):gsub("[%s%.;,:]+$", ""):gsub("%[(.-)%]", "%1"):gsub("<(.-)>", "%1")
-  if #f > 140 then f = (f:sub(1, 140):match("^(.*)%s") or f:sub(1, 140)) .. "..." end
-  return (f:gsub("^%l", string.upper))
+  if #f > 140 then f = (f:sub(1, 140):match("^(.*)%s") or GL.Cortar(f, 140)) .. "..." end
+  return (f:gsub("^[%l\195][\128-\191]?", GL.Mayusculas))
 end
 local function FraseHacer(texto, nombre)
   if type(texto) ~= "string" or not nombre or nombre == "" then return nil end
@@ -288,12 +287,12 @@ local function FilasMision(t, textoPaso)
   local a = t.A[1]
   if a then
     local _, pnj = Partir(a.d.n)
-    filas[1] = { k = "A", d = a.d, i = a.i, hecho = Hecho(a.d), texto = COL.blanco .. (pnj or L"Recoger la misión") .. C.FIN .. Donde(a.d) }
+    filas[1] = { k = "A", d = a.d, i = a.i, hecho = Hecho(a.d), que = pnj or L"Recoger la misión", texto = COL.blanco .. (pnj or L"Recoger la misión") .. C.FIN .. Donde(a.d) }
   else
     local hecho = EnDiario(t.q) or Completada(t.q)
     local otro = idx.A and idx.A.d
     local _, pnj = Partir(otro and otro.n)
-    filas[1] = { k = "A", d = (not hecho) and otro or nil, hecho = hecho,
+    filas[1] = { k = "A", d = (not hecho) and otro or nil, hecho = hecho, sitio = otro, que = pnj or (hecho and L"Ya la llevas" or L"Cógela antes"),
       texto = (pnj and (COL.blanco .. pnj .. C.FIN .. Donde(otro)) or (COL.gris .. (hecho and L"Ya la llevas" or L"Cógela antes") .. C.FIN)) }
   end
   -- Hacer
@@ -308,21 +307,21 @@ local function FilasMision(t, textoPaso)
     c = c or t.C[1]
     local hecho = cTodos
     local resto = (#t.C > 1) and (COL.gris .. "  (+" .. (#t.C - 1) .. L" sitios)" .. C.FIN) or ""
-    filas[2] = { k = "C", d = c.d, i = c.i, hecho = hecho,
+    filas[2] = { k = "C", d = c.d, i = c.i, hecho = hecho, que = frase or L"Completa los objetivos", mas = #t.C - 1,
       texto = QUE .. Donde(c.d) .. resto, sub = objetivos }
   else
     local otro = idx.C and idx.C.d
     local listo = (EnDiario(t.q) and GL.DestinoHecho and GL.DestinoHecho({ q = t.q, a = "C" }) == true) or Completada(t.q)
     if otro then
-      filas[2] = { k = "C", d = (not listo) and otro or nil, hecho = listo,
+      filas[2] = { k = "C", d = (not listo) and otro or nil, hecho = listo, sitio = otro, que = frase or L"Completa los objetivos",
         texto = QUE .. Donde(otro), sub = objetivos }
     elseif objetivos and nObj > 0 then
-      filas[2] = { k = "C", hecho = listo, texto = QUE, sub = objetivos }
+      filas[2] = { k = "C", hecho = listo, texto = QUE, sub = objetivos, que = frase or L"Completa los objetivos" }
     else
       -- Sin un punto C o datos del diario no se puede inferir una entrega directa.
       local indicacion = listo and L"Objetivos listos para entregar" or
           (frase or L"Consulta y completa los objetivos en el diario de misiones")
-      filas[2] = { k = "C", hecho = listo, texto = COL.claro .. indicacion .. C.FIN }
+      filas[2] = { k = "C", hecho = listo, texto = COL.claro .. indicacion .. C.FIN, que = indicacion }
     end
   end
   -- Entregar
@@ -330,17 +329,19 @@ local function FilasMision(t, textoPaso)
   if e then
     local _, pnj = Partir(e.d.n)
     local mismo = a and a.d.m == e.d.m and math.abs((a.d.x or 0) - (e.d.x or 99)) < 0.5 and math.abs((a.d.y or 0) - (e.d.y or 99)) < 0.5
-    filas[3] = { k = "T", d = e.d, i = e.i, hecho = Hecho(e.d),
+    filas[3] = { k = "T", d = e.d, i = e.i, hecho = Hecho(e.d), que = pnj or L"Entregar la misión",
       texto = COL.blanco .. (pnj or L"Entregar la misión") .. C.FIN .. (mismo and (COL.gris .. L" · mismo sitio" .. C.FIN) or Donde(e.d)) }
   else
     local otro = idx.T and idx.T.d
     local _, pnj = Partir(otro and otro.n)
-    filas[3] = { k = "T", d = otro, hecho = Completada(t.q),
+    filas[3] = { k = "T", d = otro, hecho = Completada(t.q), que = pnj or L"Se entrega más adelante", despues = otro ~= nil,
       texto = (pnj and (COL.blanco .. pnj .. C.FIN .. Donde(otro)) or (COL.gris .. L"Se entrega más adelante" .. C.FIN)) ..
         ((otro and idx.T) and (COL.gris .. L" · más adelante en la ruta" .. C.FIN) or "") }
   end
   return filas
 end
+
+GL.FilasMision103, GL.LlevarFila103 = FilasMision, nil   -- 10.2.4: la vista nueva pinta las mismas filas
 
 ------------------------------------------------------------------------
 -- Marcos
@@ -446,7 +447,7 @@ local function PintarFila(card, j, r, y, ancho, numero, objetivo)
   if r.hecho then
     f.circulo:SetVertexColor(0.25, 0.85, 0.35, 0.18); f.circulo:Show(); f.marca:Show()
   elseif objetivo then
-    f.circulo:SetVertexColor(MORADO[1], MORADO[2], MORADO[3], 1); f.circulo:Show(); f.marca:Hide()
+    f.circulo:SetVertexColor(GL.TonoMarca103()); f.circulo:Show(); f.marca:Hide()
   else
     f.circulo:Hide(); f.marca:Hide()
   end
@@ -477,6 +478,14 @@ local function PintarFila(card, j, r, y, ancho, numero, objetivo)
   return h
 end
 
+-- Alpha 10 (U-07): ¿el texto, en una sola línea, es más ancho que su hueco? Entonces va en dos (o las que hagan
+-- falta), igual que con la letra más grande (10.0.1, C6), y la fila crece lo justo.
+local function NoCabe(fs, ancho)
+  local medir = fs.GetUnboundedStringWidth or fs.GetStringWidth
+  local w = medir and medir(fs)
+  return type(w) == "number" and type(ancho) == "number" and ancho > 0 and w > ancho
+end
+
 -- Pinta una tarjeta con sus filas y devuelve su alto.
 local function PintarTarjeta(panel, i, y, ancho, titulo, derecha, filas, ayudaTitulo, ayudaTexto)
   local card = Tarjeta(panel, i)
@@ -489,12 +498,13 @@ local function PintarTarjeta(panel, i, y, ancho, titulo, derecha, filas, ayudaTi
   card.ayudaTitulo, card.ayudaTexto = ayudaTitulo or titulo, ayudaTexto
   local destino = GL.DestinoActual and GL.DestinoActual()
   local h = 28   -- 10.0.1: 32 -> 28
-  if card.titulo.SetWordWrap then card.titulo:SetWordWrap(tamT > 12) end
-  if tamT > 12 then
+  local hueco = card.titulo.GetWidth and card.titulo:GetWidth()
+  if type(hueco) ~= "number" or hueco <= 20 or hueco > ancho then hueco = ancho - 110 end
+  local envolver = tamT > 12 or NoCabe(card.titulo, hueco)
+  if card.titulo.SetWordWrap then card.titulo:SetWordWrap(envolver) end
+  if envolver then
     -- 10.0.1 (C6): con letra más grande, el nombre puede ir en dos líneas y la cabecera crece lo que haga falta
-    local anchoT = card.titulo.GetWidth and card.titulo:GetWidth()
-    if type(anchoT) ~= "number" or anchoT <= 20 or anchoT > ancho then anchoT = ancho - 110 end
-    h = 14 + math.max(tamT + 2, GL.Alto(card.titulo, COL.titulo .. (titulo or "") .. C.FIN, tamT + 2, anchoT))
+    h = 14 + math.max(tamT + 2, GL.Alto(card.titulo, COL.titulo .. (titulo or "") .. C.FIN, tamT + 2, hueco))
   end
   for j, r in ipairs(filas) do
     h = h + PintarFila(card, j, r, h, ancho, j, (not r.hecho) and destino ~= nil and r.d == destino)
@@ -516,7 +526,7 @@ local function Metros(d)
   local ok, este, _, dist = pcall(GL.Vector, d)
   if not (ok and este and type(dist) == "number") then return nil end
   local m = math.floor(dist * 0.9144 + 0.5)
-  if m >= 1000 then return string.format("%.1f km", m / 1000) end
+  if m >= 1000 then return GL.FormatoDecimal(string.format(L"%.1f km", m / 1000)) end   -- A11-D19
   return m .. " m"
 end
 local function Llevar(r)
@@ -625,9 +635,13 @@ PintarPlegada = function(panel, i, y, ancho, t, filas, etiquetaMision)
     f.nombre:SetText("|cff66cc66" .. (t.nombre or L"Misión") .. C.FIN)
     f.sub:SetText(""); f.sub:Hide()
     f.llevar:Hide()
-    f:SetHeight(26)
+    local h = 26
+    local envolver = NoCabe(f.nombre, anchoTexto)
+    if f.nombre.SetWordWrap then f.nombre:SetWordWrap(envolver) end
+    if envolver then h = math.max(h, math.floor(12 + GL.Alto(f.nombre, t.nombre or "", tamN + 3, anchoTexto))) end
+    f:SetHeight(h)
     f:Show()
-    return 26
+    return h
   end
   f.flecha:SetText("|TInterface\\Buttons\\UI-PlusButton-Up:12|t")
   f.etiqueta:SetText((COL[tipo] or COL.blanco) .. L(ETIQUETA[tipo] or "") .. C.FIN)
@@ -639,8 +653,9 @@ PintarPlegada = function(panel, i, y, ancho, t, filas, etiquetaMision)
   f.sub:Show()
   -- 10.0.1 (C6): con letra más grande, el nombre puede ocupar dos líneas en lugar de cortarse
   local altoN = math.max(14, tamN + 4)
-  if f.nombre.SetWordWrap then f.nombre:SetWordWrap(tamN > 10) end
-  if tamN > 10 then altoN = math.max(altoN, GL.Alto(f.nombre, COL.titulo .. (t.nombre or L"Misión") .. (etiquetaMision or "") .. C.FIN, tamN + 3, anchoTexto)) end
+  local envolver = tamN > 10 or NoCabe(f.nombre, anchoTexto)
+  if f.nombre.SetWordWrap then f.nombre:SetWordWrap(envolver) end
+  if envolver then altoN = math.max(altoN, GL.Alto(f.nombre, COL.titulo .. (t.nombre or L"Misión") .. (etiquetaMision or "") .. C.FIN, tamN + 3, anchoTexto)) end
   local h = 6 + altoN + 3 + GL.Alto(f.sub, texto, math.floor(13 * tamN / 10 + 0.5), anchoTexto) + 5   -- 10.0.1: 4 px menos de aire
   GL.Mostrar(f.llevar, r and r.d ~= nil)
   h = math.max(30, math.floor(h))
@@ -655,7 +670,7 @@ end
 function GL.PintarGuiaClara(panel, y, ancho)
   local _, paso = GL.PasoActual()
   if not paso then return 0 end
-  local textoPaso = GL.Colorear and GL.Colorear(paso.t or "") or (paso.t or "")
+  local textoPaso = GL.TextoConAviso(paso)
   local lista, sueltos = Tarjetas(paso)
   local usadas, alto, plegadasUsadas = 0, 0, 0
   -- 9.7.9.7 (Quini): con dos o más misiones en el paso, todas plegadas en una línea con lo que toca;
@@ -716,7 +731,9 @@ function GL.PintarGuiaClara(panel, y, ancho)
 end
 
 -- «Luego: ...» y los botones Atrás y Saltar paso, debajo de todo. Devuelve el alto.
-local function Corto(p, max)
+local Corto
+function GL.CortoPaso103(p, max) return Corto(p, max) end
+function Corto(p, max)
   local t = (p and p.t) or ""
   t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   t = t:gsub("%[(.-)%]", "%1"):gsub("<(.-)>", "%1")
@@ -724,7 +741,7 @@ local function Corto(p, max)
   frase = frase:gsub("[%.:;]$", "")
   max = max or 90
   if #frase > max then
-    frase = (frase:sub(1, max):match("^(.*)%s") or frase:sub(1, max)) .. "..."
+    frase = (frase:sub(1, max):match("^(.*)%s") or GL.Cortar(frase, max)) .. "..."
   end
   return frase
 end
@@ -753,16 +770,14 @@ function GL.PintarLuego(panel, y, ancho)
     if GL.Ayuda then GL.Ayuda(extras.comprobar, L"Comprobar paso", L"Comprueba qué misiones están en el diario y cuáles están entregadas; no altera tu progreso.") end
   end
   local alto = 0
-  local cs, cp
-  if GL.BuscarPasoAplicableR5 and GL.RUTA then
-    cs, cp = GL.BuscarPasoAplicableR5(GL.RUTA, db.seccion, db.paso, 1, false)
-  elseif GL.PasoDespues then cs, cp = GL.PasoDespues(db.seccion, db.paso) end
+  local proximo = GL.RUTA and GL.ProximosPasos and GL.ProximosPasos(1)[1]
+  local cs, cp = proximo and proximo.s, proximo and proximo.p
   extras.raya:ClearAllPoints()
   extras.raya:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
   extras.raya:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -y)
   extras.raya:Show()
   if cs and GL.RUTA and GL.RUTA.secciones[cs] then
-    local sig = GL.PasoDisponible(GL.RUTA.secciones[cs].pasos[cp])
+    local sig = proximo.paso
     local sigP = GL.RUTA.secciones[cs].pasos[cp]
     local t = C.BLANCO .. L"Luego: " .. C.FIN .. (type(sigP) == "table" and sigP.extra == true and (COL.mision .. L"(opcional) " .. C.FIN) or "") ..   -- rc2 (Q21)
       COL.gris .. Corto(sig, 110) .. "." .. C.FIN

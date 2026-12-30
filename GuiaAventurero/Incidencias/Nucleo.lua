@@ -532,7 +532,7 @@ function I.Informe(formato, b)
   local cat = r.categoria
   local nombreCat = L(cat.n)
   local privados = I.FiltrarTexto(b) and Privados() or nil
-  local titulo = "[" .. nombreCat .. "] " .. Bloque(b.descripcion, privados):gsub("\n.*", ""):sub(1, 70)
+  local titulo = "[" .. nombreCat .. "] " .. GL.Cortar(Bloque(b.descripcion, privados):gsub("\n.*", ""), 70)
   local secciones = {
     { L"Descripción", Bloque(b.descripcion, privados) },
     { L"Pasos para reproducir", Bloque(b.pasos, privados) },
@@ -587,7 +587,7 @@ function I.Informe(formato, b)
     A(L"Fecha" .. ": " .. fecha)
     A(L"Categoría" .. ": " .. nombreCat .. " [" .. cat.id .. "]")
     A(L"Módulo" .. ": " .. L(cat.modulo))
-    for _, s in ipairs(secciones) do A(""); A(s[1]:upper() .. ":"); A(s[2]) end
+    for _, s in ipairs(secciones) do A(""); A(GL.Mayusculas(s[1]) .. ":"); A(s[2]) end
     A(""); A(L"INFORMACIÓN TÉCNICA" .. ":")
     for _, t in ipairs(tecnica) do A("- " .. t[1] .. ": " .. t[2]) end
     if #tecnica == 0 then A("- " .. L"ninguna") end

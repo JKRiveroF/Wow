@@ -186,7 +186,7 @@ end
 GL.CantidadReservada60 = function(id) if N.AlMaximo and N.AlMaximo() then return A.Reserva(id) end return 0 end
 
 local function Nombre(id, porDefecto)
-  local n = Seguro(GetItemInfo, id)
+  local n = Seguro(GL.NombreObjetoCliente or GetItemInfo, id)   -- 10.2.4 (EQ-REAL-001)
   if type(n) == "string" and n ~= "" and Publico(n) then return n end
   return L(porDefecto)
 end

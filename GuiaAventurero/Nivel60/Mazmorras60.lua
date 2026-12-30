@@ -25,7 +25,7 @@ local ETQ_FILTRO = { todo = "Todo", equipo = "Equipo útil", misiones = "Misione
 local function Seguro(fn, ...)
   if type(fn) ~= "function" then return nil end
   local r = { pcall(fn, ...) }
-  if r[1] then return unpack(r, 2, 6) end
+  if r[1] then return unpack(r, 2, 7) end
 end
 local function IdValido(v) return type(v) == "number" and v == v and v >= 1 and v < 2^31 and v % 1 == 0 end
 local function Lado()
@@ -72,6 +72,7 @@ M.EstadoMision = EstadoMision
 -- Botín: valoración por objeto con caché (se olvida al cambiar el equipo o al llegar datos de objetos)
 ------------------------------------------------------------------------
 local cacheBotin = {}
+local ranuraDe = {}   -- 10.2.2: ranura que mejora cada pieza valorada como «mejor»
 function M.Olvidar() cacheBotin = {}; M._lista = nil end
 -- N60-13: la comparación depende de la especialización elegida en la guía (Especializacion.lua la cambia sin evento
 -- del cliente). Las cachés se ligan a ese contexto y se vacían si cambia; es una comparación de textos, sin consultas.
@@ -93,10 +94,11 @@ local function Valorar(id, interno)
   local v = cacheBotin[id]
   if v then return v end
   if not GL.BotinUtil then return "desconocido" end
-  local util, mejor, _, pendiente, aviso = Seguro(GL.BotinUtil, id)
+  local util, mejor, _, pendiente, aviso, c = Seguro(GL.BotinUtil, id)
   if pendiente then return "pendiente" end
   -- N60-12: un aviso (requisitos, parcial, nivel, perfil...) manda sobre mejor/útil: no es una comparación firme
   if aviso ~= nil and aviso ~= false then return "desconocido" end
+  ranuraDe[id] = mejor and type(c) == "table" and c.r or nil
   if mejor then v = "mejor" elseif util then v = "util" elseif util == nil then return "desconocido" else v = "no" end
   cacheBotin[id] = v
   return v
@@ -104,9 +106,9 @@ end
 M.Valorar = function(id) return Valorar(id) end
 
 local function Botin(clave)
-  local r = { mejoras = 0, utiles = 0, sinCargar = 0, desconocidos = 0, total = 0, jefes = 0, mejorJefe = nil }
+  local r = { mejoras = 0, utiles = 0, sinCargar = 0, desconocidos = 0, total = 0, jefes = 0, puestos = 0, mejorJefe = nil }
   local jefes = (GL.JefesVisibles976 and Seguro(GL.JefesVisibles976, clave)) or (GL.WH and GL.WH.jefes and GL.WH.jefes[clave]) or {}
-  local vistos = {}
+  local vistos, ranuras = {}, {}
   for _, j in ipairs(jefes) do
     r.jefes = r.jefes + 1
     local mJefe = 0
@@ -116,7 +118,11 @@ local function Botin(clave)
         vistos[o.id] = true
         r.total = r.total + 1
         local v = Valorar(o.id, true)
-        if v == "mejor" then r.mejoras = r.mejoras + 1; mJefe = mJefe + 1
+        if v == "mejor" then
+          r.mejoras = r.mejoras + 1; mJefe = mJefe + 1
+          -- 10.2.2: diez piezas para la misma ranura son un solo puesto por mejorar
+          local puesto = ranuraDe[o.id] or -o.id
+          if not ranuras[puesto] then ranuras[puesto] = true; r.puestos = r.puestos + 1 end
         elseif v == "util" then r.utiles = r.utiles + 1
         elseif v == "pendiente" then r.sinCargar = r.sinCargar + 1
         elseif v == "desconocido" then r.desconocidos = r.desconocidos + 1 end
@@ -254,7 +260,7 @@ function M.Filtrar(filtro)
       local rango = ({ entrega = 3, activa = 2, pendiente = 1 })[estado or ""] or 0
       return { rango, a.hechas or 0, -(a.desconocidas or 0) }
     elseif filtro == "equipo" then
-      return { e.botin and e.botin.mejoras or 0, e.botin and e.botin.utiles or 0 }
+      return { e.botin and (e.botin.puestos or e.botin.mejoras) or 0, e.botin and e.botin.mejoras or 0, e.botin and e.botin.utiles or 0 }
     end
     return { Relevancia(e) }
   end
@@ -333,7 +339,7 @@ function M.Detalle(e)
   end
   local b = e.botin
   if b then
-    if b.mejoras > 0 then p[#p + 1] = C.VERDE .. b.mejoras .. L" mejoras para ti" .. C.FIN .. (b.mejorJefe and (GRIS .. " (" .. tostring(b.mejorJefe.nombre) .. ")|r") or "")
+    if b.mejoras > 0 then p[#p + 1] = C.VERDE .. b.mejoras .. L" mejoras para ti" .. ((b.puestos or 0) > 0 and b.puestos < b.mejoras and (b.puestos == 1 and L" en un solo puesto" or (L" en %d puestos"):format(b.puestos)) or "") .. C.FIN .. (b.mejorJefe and (GRIS .. " (" .. tostring(b.mejorJefe.nombre) .. ")|r") or "")
     elseif b.total > 0 and b.sinCargar == 0 and (b.desconocidos or 0) == 0 then p[#p + 1] = GRIS .. L"sin mejoras para ti" .. "|r" end
     if b.sinCargar > 0 then p[#p + 1] = GRIS .. b.sinCargar .. L" objetos sin cargar" .. "|r" end
     if (b.desconocidos or 0) > 0 then p[#p + 1] = GRIS .. b.desconocidos .. L" objetos sin comparar" .. "|r" end
@@ -378,6 +384,7 @@ local function Fila(i)
   if f.detalle.SetJustifyH then f.detalle:SetJustifyH("LEFT") end
   f.ver = GL.CrearBoton(f, L"Ver", function(self) if self.e then Abrir(self.e) end end, nil, 18)
   f.ver:SetWidth(44)
+  if GL.Ayuda then GL.Ayuda(f.ver, L"Ver", L"Abre la ficha de la mazmorra o la banda. No cambia nada del personaje.") end   -- 10.1.1 (C16 U-06)
   f.ver:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -2)
   f.nombre:SetPoint("RIGHT", f.ver, "LEFT", -6, 0)
   f.detalle:SetPoint("RIGHT", f.ver, "LEFT", -6, 0)
@@ -404,6 +411,9 @@ local function Tarjeta(panel, y, ancho)
       local b = GL.CrearBoton(t, L(ETQ_FILTRO[f]), function() M.PonerFiltro(f); if GL.Refrescar then pcall(GL.Refrescar) end end, nil, 18)
       b:SetWidth(f == "equipo" and 84 or 66)
       b.filtro = f
+      if f == "acceso" and GL.Ayuda then   -- 10.1.1 (C16 U-06): el único filtro cuyo nombre no lo explica
+        GL.Ayuda(b, L"Acceso", L"Muestra solo las bandas cuya cadena de acceso registrada en la guía aún no has completado. Solo filtra la lista.")
+      end
       if i == 1 then b:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -26) else b:SetPoint("LEFT", t.botones[i - 1], "RIGHT", 4, 0) end
       t.botones[i] = b
     end
@@ -439,7 +449,7 @@ local function Tarjeta(panel, y, ancho)
       local e = lista[i]
       local f = Fila(i)
       f.ver.e = e
-      local etq = e.tipo == "banda" and ("|cffa335ee" .. L"BANDA" .. "|r") or ("|cff4fc3f7" .. L"MAZMORRA" .. "|r")
+      local etq = e.tipo == "banda" and ("|cffc27bff" .. L"BANDA" .. "|r") or ("|cff4fc3f7" .. L"MAZMORRA" .. "|r")
       local fv = e.forever and ("  |cffff9f40" .. L"FOREVER" .. "|r") or ""
       f.nombre:SetText(etq .. fv .. "  " .. tostring(e.nombre) .. GRIS .. "  " .. tostring(e.min or "?") .. ((e.max and e.max ~= e.min) and ("-" .. e.max) or "") .. "|r")
       local det = M.Detalle(e)

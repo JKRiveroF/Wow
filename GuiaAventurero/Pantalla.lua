@@ -385,93 +385,117 @@ local function CoberturaAspecto(lista,libro,mios)
   end
 end
 
-local function Calcular()
-  secreto=false; cacheAuras={}
-  local lista = {}
-  local clase = UnitClass and select(2, UnitClass("player"))
-  local libro = Conocidos()
-  local mios = Buffs("player")
-  local db = DB()
-  local rama = type(db) == "table" and db.especializacion or nil
-  local enGrupo = (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid())
-  local nadando = false
-  if clase == "WARLOCK" and IsSwimming then
-    local ok, v = pcall(IsSwimming)
-    nadando = ok and not Secreto(v) and v == true
-  end
-  for _, b in ipairs(BUFFS[clase or ""] or {}) do
-    local nombre, icono, sabe = nil, nil, false
-    local valen = {}
-    for _, id in ipairs(b.ids) do
-      local n, ic = NombreHechizo(id)
-      if n then
-        valen[n] = true
-        if not sabe and Sabe(libro, n, id) then sabe, nombre, icono = true, n, ic end
-      end
-    end
-    for _, id in ipairs(b.alt or {}) do
-      local n, ic = NombreHechizo(id)
-      if n then
-        valen[n] = true
-        if not b.soloAuraAlt and not sabe and Sabe(libro, n, id) then sabe, nombre, icono = true, n, ic end
-      end
-    end
-    if sabe and (not b.roles or b.roles[rama]) and (not b.solo or not enGrupo) and (not b.soloGrupo or enGrupo) and (not b.agua or nadando) then
-      local function Tiene(buffs) for n in pairs(valen) do if buffs[n] then return true end end return false end
-      if b.grupo then
-        local us = Unidades()
-        if b.tanques then
-          local objetivos = {}
-          for _, u in ipairs(us) do
-            local propio = u == "player"
-            if not propio and UnitIsUnit then
-              local ok, v = pcall(UnitIsUnit, u, "player")
-              propio = ok and not Secreto(v) and v == true
-            end
-            local ok, rol = false, nil
-            if UnitGroupRolesAssigned then ok, rol = pcall(UnitGroupRolesAssigned, u) end
-            if propio or (ok and not Secreto(rol) and rol == "TANK") then objetivos[#objetivos+1] = u end
-          end
-          us = objetivos
-        end
-        local con, faltan, metadatos = 0, {}, {}
-        for _, u in ipairs(us) do
-          local auras=u=="player" and mios or Buffs(u)
-          if Tiene(auras) then
-            con=con+1
-            local elegido
-            for n in pairs(valen) do
-              local d=auras[n]
-              if d and (not elegido or (d.vence or 0)>(elegido.vence or 0)) then elegido=d end
-            end
-            if elegido then
-              local vence=elegido.vence and elegido.vence>0 and elegido.vence or nil
-              local cargas=elegido.cargas and elegido.cargas>0 and elegido.cargas or nil
-              if vence or cargas then metadatos[#metadatos+1]={unidad=NombreUnidad(u),vence=vence,cargas=cargas} end
-            end
-          else table.insert(faltan, NombreUnidad(u)) end
-        end
-        if con < #us then
-          table.insert(lista, { icono = icono, texto = con .. "/" .. #us, color = con > 0 and C.AMARILLO or "|cffff7070",
-            titulo = b.n and (L"Te falta " .. b.n .. ": " .. nombre) or nombre, faltan = faltan, metadatos=metadatos })
-        end
-      elseif not Tiene(mios) then
-        if b.situacional then
-          -- Sin contador de incumplimiento: no afirmar que el encuentro necesita este hechizo.
-          table.insert(lista, { icono = icono, texto = "?", color = C.AMARILLO,
-            titulo = (b.n or nombre) .. " - " .. L"Uso situacional, no obligatorio" })
-        else
-        table.insert(lista, { icono = icono, texto = "0/1", color = b.sugerencia and C.AMARILLO or "|cffff7070", titulo = b.n and (L"Te falta " .. b.n .. ": " .. nombre) or nombre })
-        end
-      end
+-- 10.1.1 (C18, Alpha 7, refactorización): partes de Calcular con nombre propio. Los bloques no cambian.
+-- Si se sabe el buff: su nombre e icono, y todos los nombres que lo cumplen (rangos y alternativos).
+local function ConocerBuff(b, libro)
+  local nombre, icono, sabe = nil, nil, false
+  local valen = {}
+  for _, id in ipairs(b.ids) do
+    local n, ic = NombreHechizo(id)
+    if n then
+      valen[n] = true
+      if not sabe and Sabe(libro, n, id) then sabe, nombre, icono = true, n, ic end
     end
   end
-  if clase == "HUNTER" then CoberturaAspecto(lista,libro,mios) end
-  if clase == "DRUID" then PrepararForma(lista,libro,rama) end
-  if clase == "WARRIOR" then PrepararActitud(lista,libro,rama) end
-  if clase == "ROGUE" or clase == "SHAMAN" then PrepararArmas(lista,clase,libro) end
-  if clase == "SHAMAN" then PrepararTotems(lista,libro) end
-  -- Mascota o demonio: comprobar cada estado por separado.
+  for _, id in ipairs(b.alt or {}) do
+    local n, ic = NombreHechizo(id)
+    if n then
+      valen[n] = true
+      if not b.soloAuraAlt and not sabe and Sabe(libro, n, id) then sabe, nombre, icono = true, n, ic end
+    end
+  end
+  return nombre, icono, sabe, valen
+end
+
+-- Buffs de tanque: solo el jugador y quien tenga el rol TANK.
+local function SoloTanques(us)
+  local objetivos = {}
+  for _, u in ipairs(us) do
+    local propio = u == "player"
+    if not propio and UnitIsUnit then
+      local ok, v = pcall(UnitIsUnit, u, "player")
+      propio = ok and not Secreto(v) and v == true
+    end
+    local ok, rol = false, nil
+    if UnitGroupRolesAssigned then ok, rol = pcall(UnitGroupRolesAssigned, u) end
+    if propio or (ok and not Secreto(rol) and rol == "TANK") then objetivos[#objetivos+1] = u end
+  end
+  return objetivos
+end
+
+-- Buff de grupo: cuántos lo tienen, quién falta y su duración o cargas.
+local function ComprobarGrupoBuff(lista, b, nombre, icono, valen, mios, Tiene)
+  local us = Unidades()
+  if b.tanques then
+    us = SoloTanques(us)
+  end
+  local con, faltan, metadatos = 0, {}, {}
+  for _, u in ipairs(us) do
+    local auras=u=="player" and mios or Buffs(u)
+    if Tiene(auras) then
+      con=con+1
+      local elegido
+      for n in pairs(valen) do
+        local d=auras[n]
+        if d and (not elegido or (d.vence or 0)>(elegido.vence or 0)) then elegido=d end
+      end
+      if elegido then
+        local vence=elegido.vence and elegido.vence>0 and elegido.vence or nil
+        local cargas=elegido.cargas and elegido.cargas>0 and elegido.cargas or nil
+        if vence or cargas then metadatos[#metadatos+1]={unidad=NombreUnidad(u),vence=vence,cargas=cargas} end
+      end
+    else table.insert(faltan, NombreUnidad(u)) end
+  end
+  if con < #us then
+    table.insert(lista, { icono = icono, texto = con .. "/" .. #us, color = con > 0 and C.AMARILLO or "|cffff7070",
+      titulo = b.n and (L"Te falta " .. b.n .. ": " .. nombre) or nombre, faltan = faltan, metadatos=metadatos, valen = #us == 1 and valen or nil })
+  end
+end
+
+-- Buff propio que falta (o situacional).
+local function ComprobarPropioBuff(lista, b, nombre, icono, valen)
+  if b.situacional then
+    -- Sin contador de incumplimiento: no afirmar que el encuentro necesita este hechizo.
+    table.insert(lista, { icono = icono, texto = "?", color = C.AMARILLO,
+      titulo = (b.n or nombre) .. " - " .. L"Uso situacional, no obligatorio" })
+  else
+  table.insert(lista, { icono = icono, texto = "0/1", color = b.sugerencia and C.AMARILLO or "|cffff7070", titulo = b.n and (L"Te falta " .. b.n .. ": " .. nombre) or nombre, valen = valen })
+  end
+end
+
+-- Mascota o demonio presente: icono, muerte y felicidad (Cazador) o demonio sugerido (Brujo); devuelve si vive.
+local function MascotaPresente(lista, cazador, brujo, iconoLlamar, libro, mios)
+  local vivo
+  local icono = iconoLlamar
+  if GetPetIcon then
+    local ok,v=pcall(GetPetIcon)
+    if ok and not Secreto(v) and v then icono=v end
+  end
+  local muerto=BooleanoSeguro(UnitIsDead,"pet")
+  if muerto==nil then muerto=BooleanoSeguro(UnitIsDeadOrGhost,"pet") end
+  vivo=muerto==false
+  if muerto==true then
+    table.insert(lista,{icono=icono,insignia="Interface\\TargetingFrame\\UI-TargetingFrame-Skull",titulo=L"Tu mascota está muerta"})
+  elseif muerto==false and cazador and GetPetHappiness then
+    local ok,h=pcall(GetPetHappiness)
+    local CARA="Interface\\PetPaperDollFrame\\UI-PetHappiness"
+    if ok and not Secreto(h) then
+      if h==1 then
+        table.insert(lista,{icono=icono,insignia="Interface\\Icons\\INV_Misc_Food_14",titulo=L"Tu mascota está descontenta y hambrienta: dale de comer"})
+      elseif h==2 then
+        table.insert(lista,{icono=icono,insignia=CARA,coords={0.1875,0.375,0,0.359375},titulo=L"Tu mascota está contenta (pronto tendrá hambre)"})
+      elseif h==3 then
+        table.insert(lista,{icono=icono,insignia=CARA,coords={0,0.1875,0,0.359375},titulo=L"Tu mascota está alegre",alegre=true})
+      end
+    end
+  elseif muerto==false and brujo then
+    SugerirDemonio(lista,libro,mios)
+  end
+  return vivo
+end
+
+-- Mascota o demonio: sin llamar, presente y Sacrificio demoníaco.
+local function ComprobarMascota(lista, clase, libro, mios)
   local cazador, brujo = clase == "HUNTER", clase == "WARLOCK"
   if cazador or brujo then
     local sabe, iconoLlamar = Familia(libro,cazador and {883} or DEMONIOS)
@@ -489,31 +513,7 @@ local function Calcular()
             desaturar=true,insignia=iconoLlamar,titulo=cazador and L"Mascota sin llamar" or L"Sin demonio invocado"})
         end
       elseif existe == true then
-        local icono = iconoLlamar
-        if GetPetIcon then
-          local ok,v=pcall(GetPetIcon)
-          if ok and not Secreto(v) and v then icono=v end
-        end
-        local muerto=BooleanoSeguro(UnitIsDead,"pet")
-        if muerto==nil then muerto=BooleanoSeguro(UnitIsDeadOrGhost,"pet") end
-        vivo=muerto==false
-        if muerto==true then
-          table.insert(lista,{icono=icono,insignia="Interface\\TargetingFrame\\UI-TargetingFrame-Skull",titulo=L"Tu mascota está muerta"})
-        elseif muerto==false and cazador and GetPetHappiness then
-          local ok,h=pcall(GetPetHappiness)
-          local CARA="Interface\\PetPaperDollFrame\\UI-PetHappiness"
-          if ok and not Secreto(h) then
-            if h==1 then
-              table.insert(lista,{icono=icono,insignia="Interface\\Icons\\INV_Misc_Food_14",titulo=L"Tu mascota está descontenta y hambrienta: dale de comer"})
-            elseif h==2 then
-              table.insert(lista,{icono=icono,insignia=CARA,coords={0.1875,0.375,0,0.359375},titulo=L"Tu mascota está contenta (pronto tendrá hambre)"})
-            elseif h==3 then
-              table.insert(lista,{icono=icono,insignia=CARA,coords={0,0.1875,0,0.359375},titulo=L"Tu mascota está alegre",alegre=true})
-            end
-          end
-        elseif muerto==false and brujo then
-          SugerirDemonio(lista,libro,mios)
-        end
+        vivo = MascotaPresente(lista, cazador, brujo, iconoLlamar, libro, mios)
       end
       -- Con Pacto aprendido y un demonio vivo, recordar el sacrificio como
       -- sugerencia, no ordenar sacrificar la mascota ni asegurar que el CD está libre.
@@ -525,6 +525,40 @@ local function Calcular()
       end
     end
   end
+end
+
+local function Calcular()
+  secreto=false; cacheAuras={}
+  local lista = {}
+  local clase = UnitClass and select(2, UnitClass("player"))
+  local libro = Conocidos()
+  local mios = Buffs("player")
+  local db = DB()
+  local rama = type(db) == "table" and db.especializacion or nil
+  local enGrupo = (IsInGroup and IsInGroup()) or (IsInRaid and IsInRaid())
+  local nadando = false
+  if clase == "WARLOCK" and IsSwimming then
+    local ok, v = pcall(IsSwimming)
+    nadando = ok and not Secreto(v) and v == true
+  end
+  for _, b in ipairs(BUFFS[clase or ""] or {}) do
+    local nombre, icono, sabe, valen = ConocerBuff(b, libro)
+    if sabe and (not b.roles or b.roles[rama]) and (not b.solo or not enGrupo) and (not b.soloGrupo or enGrupo) and (not b.agua or nadando) then
+      local function Tiene(buffs) for n in pairs(valen) do if buffs[n] then return true end end return false end
+      if b.grupo then
+        ComprobarGrupoBuff(lista, b, nombre, icono, valen, mios, Tiene)
+      elseif not Tiene(mios) then
+        ComprobarPropioBuff(lista, b, nombre, icono, valen)
+      end
+    end
+  end
+  if clase == "HUNTER" then CoberturaAspecto(lista,libro,mios) end
+  if clase == "DRUID" then PrepararForma(lista,libro,rama) end
+  if clase == "WARRIOR" then PrepararActitud(lista,libro,rama) end
+  if clase == "ROGUE" or clase == "SHAMAN" then PrepararArmas(lista,clase,libro) end
+  if clase == "SHAMAN" then PrepararTotems(lista,libro) end
+  -- Mascota o demonio: comprobar cada estado por separado.
+  ComprobarMascota(lista, clase, libro, mios)
   cacheAuras=nil
   if secreto then return nil end
   return lista
@@ -632,6 +666,25 @@ local function Crear()
   barra:Hide()
 end
 
+-- 10.2.4: desde que empieza un campo de batalla o una arena hasta que acaba, el juego no deja leer los buffs, tampoco fuera de
+-- combate. Lo último leído puede llevar media partida viejo: ahí no se avisa de nada que no se pueda comprobar.
+local function EnPartidaJcJ()
+  if type(IsInInstance) ~= "function" then return false end
+  local ok, dentro, tipo = pcall(IsInInstance)
+  return ok and not Secreto(dentro) and not Secreto(tipo) and dentro == true and (tipo == "pvp" or tipo == "arena")
+end
+-- Lo que lanzas tú sí se sabe siempre: si acabas de ponerte lo que faltaba, su icono se va aunque los buffs no se puedan leer.
+local function AlLanzar(id)
+  if Secreto(id) or type(id) ~= "number" or not GL._ultimaListaBuffs then return end
+  local n = NombreHechizo(id)
+  if type(n) ~= "string" or Secreto(n) then return end
+  local r, quitado = {}, false
+  for _, d in ipairs(GL._ultimaListaBuffs) do
+    if d.valen and d.valen[n] then quitado = true else r[#r + 1] = d end
+  end
+  if quitado then GL._ultimaListaBuffs = r end
+end
+
 local function Actualizar(recalcular)
   local db = DB()
   if type(db) ~= "table" then return end
@@ -652,6 +705,7 @@ local function Actualizar(recalcular)
     desactualizada=not (ok and type(l)=="table" and not secreto)
     if not desactualizada then lista=l;GL._ultimaListaBuffs=l end
   end
+  if desactualizada and EnPartidaJcJ() then lista = listaVacia end
   lista = lista or GL._ultimaListaBuffs or listaVacia
   -- La lista guardada no se modifica al caducar el aviso alegre.
   local hayAlegre = false
@@ -716,7 +770,13 @@ local dbAnterior,ramaAnterior,opcionAnterior,combateAnterior
 local function EnCombate()
   return (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) or false
 end
-ev:SetScript("OnEvent",function(_,evento,unidad)
+-- los lanzamientos, solo los tuyos
+if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player") end
+ev:SetScript("OnEvent",function(_,evento,unidad,_,hechizo)
+  if evento=="UNIT_SPELLCAST_SUCCEEDED" then
+    if unidad=="player" then AlLanzar(hechizo); pendiente=true end
+    return
+  end
   if eventosLibro[evento] then conocidos=nil end
   if evento=="UNIT_AURA" or evento=="UNIT_FLAGS" or evento=="UNIT_CONNECTION" then
     if unidad and unidad~="player" and unidad~="pet" and not unidad:match("^party%d+$") and not unidad:match("^raid%d+$") then return end
@@ -756,4 +816,4 @@ GL.InformeBuffs = function()
     L", iconos " .. (okL and type(lista)=="table" and (#lista .. (#lista > 0 and (" (" .. table.concat(nombres, ", ") .. ")") or "")) or (L"error: " .. tostring(lista))) ..
     L", barra " .. ((barra and barra:IsShown()) and "visible" or "oculta") .. (db.posBuffs and L", movida" or "")
 end
-GL._pantalla = { Calcular = Calcular, Actualizar = Actualizar, Olvidar = function() conocidos = nil; cacheAuras=nil; pendiente=true end, Ordenar=Ordenar }
+GL._pantalla = { Calcular = Calcular, Actualizar = Actualizar, Olvidar = function() conocidos = nil; cacheAuras=nil; pendiente=true end, Ordenar=Ordenar, AlLanzar=AlLanzar, Barra=function() return barra, botones end }

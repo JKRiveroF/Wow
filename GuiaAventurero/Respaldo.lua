@@ -77,6 +77,15 @@ local function Fallo()
 end
 -- Capturar antes de migrar; si aún no hay GUID, conservar la captura en memoria hasta PLAYER_LOGIN.
 local pendiente, completado = nil, false
+-- Mantener la copia anterior hasta que la guía acepte el nuevo guardado.
+local anteriorAlInicio
+function GL.FinalizarRespaldoInicio(aceptado)
+  local a = anteriorAlInicio
+  anteriorAlInicio = nil
+  if aceptado or not a then return end
+  if a.pj and a.almacen.pj[a.guid] == a.nuevoPJ then a.almacen.pj[a.guid] = a.pj end
+  if a.cuenta and a.almacen.cuenta == a.nuevaCuenta then a.almacen.cuenta = a.cuenta end
+end
 GL.NecesitaRespaldoEstructuralR6 = function()
   local db = type(pendiente)=="table" and pendiente.db or GuiaAventureroDB
   return type(db)=="table" and next(db)~=nil and RevisionPendiente(db)
@@ -130,6 +139,10 @@ local function Hacer(motivo, captura)
   if c then c.version = cuentaAnterior and cuentaAnterior.nueva or nil end
   A = Almacen(true)
   if not A then return Fallo() end
+  if not manual and ((p and anterior) or (c and cuentaAnterior)) then
+    anteriorAlInicio = { almacen=A, guid=guid, pj=p and anterior, cuenta=c and cuentaAnterior,
+      nuevoPJ=p, nuevaCuenta=c }
+  end
   if p then A.pj[guid] = p end
   if c then A.cuenta = c end
   return true
@@ -176,6 +189,10 @@ local function Restaurar(conCuenta)
   local guid, nombre = Clave()
   local p = guid and A and A.pj and A.pj[guid]
   if not RegistroValido(p) or p.guid ~= guid then GL.Mensaje(L"no hay copia de este personaje."); return false end
+  if GL.EsquemaFuturo(p.datos) then
+    GL.Mensaje(GL.ingles and "This backup requires a newer guide." or "Esta copia requiere una versión más reciente de la guía.")
+    return false
+  end
   if conCuenta and not RegistroValido(A.cuenta) then GL.Mensaje(L"No hay una copia válida de la cuenta; no se restauró nada."); return false end
   if type(ReloadUI) ~= "function" or not GL.AccionProtegidaPermitidaR13 or not GL.AccionProtegidaPermitidaR13() then
     GL.Mensaje(L"La restauración requiere poder recargar la interfaz fuera de combate."); return false
@@ -205,11 +222,19 @@ local function Restaurar(conCuenta)
 end
 
 GL.comandos = GL.comandos or {}
+GL.COMANDOS_SIN_VENTANA = GL.COMANDOS_SIN_VENTANA or {}
+GL.COMANDOS_SIN_VENTANA.restaurar = true
 GL.comandos["restaurar"] = function(orden)
+  if orden == "copia" and (not GL.frame or GL.GuardadosEsquemaPosterior) then
+    GL.Mensaje(GL.ingles and "Backup skipped because the guide could not start." or
+      "No se puede crear otra copia mientras la guía no arranque.")
+    return
+  end
   if orden == "si" or orden == "sí" then Restaurar(false) return end
   if orden == "cuenta" then Restaurar(true) return end
   if orden == "copia" then local ok, err = Hacer(L"a mano"); GL.Mensaje(ok and (L"copia hecha: " .. tostring(Texto() or "")) or err) return end
   local t = Texto()
+  if not t and not GL.frame then GL.Mensaje(L"no hay copia de este personaje."); return end
   if not t then GL.Mensaje(L"aún no hay copia de seguridad: se hace sola al instalar una versión nueva (o con /ga restaurar copia).") return end
   GL.Mensaje(L"copia de seguridad: " .. t .. L". /ga restaurar si la pone en este personaje; /ga restaurar cuenta, también en la cuenta.")
 end

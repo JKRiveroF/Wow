@@ -1,6 +1,6 @@
 -- MisionesClase.lua (9.4): pestaña Personaje › Clase. Las misiones de clase importantes como rutas cortas: forma
 -- de oso, tótems, demonios y monturas del brujo, Destrero del paladín, Rhok'delar del cazador, actitudes del
--- guerrero, venenos del pícaro... Cada misión con Llevarme (a recogerla o, si ya la llevas, a entregarla).
+-- guerrero, venenos del pícaro... Cada misión con Llévame (a recogerla o, si ya la llevas, a entregarla).
 -- Datos en Datos94.lua (QuestieDB). Arriba, tu especialización y el botón para cambiarla. Creado por JKRiveroF.
 local _, GL = ...
 if type(GL) ~= "table" or not GL.colores then return end
@@ -120,7 +120,7 @@ local function CadenasPaladin(R)
     end
   end
   local function punto(q, a, m, x, y, z, npc, es, en)
-    return {q=q,a=a,m=m,x=x,y=y,z=L(z),n=idioma(a=="A" and "Recoger: " or "Entregar: ",a=="A" and "Accept: " or "Turn in: ")..idioma(es,en).." ("..npc..")"}
+    return {q=q,a=a,m=m,x=x,y=y,z=L(z),n=idioma(a=="A" and "Recoger: " or "Entregar: ",a=="A" and "Accept: " or "Turn in: ")..idioma(es,en).." ("..(GL.ingles and GL.EnIngles and GL.EnIngles(npc) or npc)..")"}
   end
   local function paso(q, nv, es, en, wp)
     if not wp then
@@ -152,7 +152,7 @@ local function CadenasPaladin(R)
   local dan = {1420,22.1,44.7,"Claros de Tirisfal","Danitha Morr"}
   local zay = {1454,35.7,86.9,"Orgrimmar","Zayus"}
   local ott = {1424,60.4,26.2,"Laderas de Trabalomas","Ott"}
-  local nath = {1423,26.6,74.8,"Tierras de la Peste del Este","Nathanos Clamañublo"}
+  local nath = {1423,22.2,63.5,"Tierras de la Peste del Este","Nathanos Clamañublo"}
   local gr = {1453,48.4,50.2,"Ciudad de Ventormenta","Lord Grisillo Quiebrasombras"}
   local du = {1453,50.5,47.5,"Ciudad de Ventormenta","Duthorian Rall"}
   local ro = {1455,24.7,8.2,"Forjaz","Sumo Sacerdote Rohan"}
@@ -1073,6 +1073,7 @@ local function Filas()
       abierta = siguiente ~= nil and empezada and not c.repetible
     end
     table.insert(filas, {
+      cadena103 = c, hechas103 = hechas, total103 = total, siguiente103 = siguiente, bloqueada103 = bloqueado, porNivel103 = porNivel, nota103 = notaObjeto,
       titulo = true, hecha = objetoPresente or aprendidas or finalHecho or (not c.incompleta and hechas == total),
       texto = (abierta and "[-] " or "[+] ") .. c.titulo .. C.GRIS .. L"  · nivel " .. c.nivel .. C.FIN,
       abierta983 = abierta, clave983 = clave983,
@@ -1097,6 +1098,7 @@ local function Filas()
       elseif p.preparacion and not Llevo(p.q) and not Hecha(p.q) then estado = GL.ingles and "Repeatable preparation (if needed)" or "Preparación repetible (si hace falta)"
       elseif c.incompleta and not Hecha(p.q) then estado = estado .. (GL.ingles and " · Route pending verification" or " · Recorrido pendiente de verificar") end
       table.insert(filas, {
+        paso103 = p, llevo103 = Llevo(p.q), numero103 = i, estado103 = estado,
         hecha = hecha, texto = i .. ". " .. p.n .. C.GRIS .. " (" .. p.nivel .. ")" .. C.FIN,
         detalle = estado .. (p.nota and (" · " .. p.nota) or "") .. ((d and d.n) and (" · " .. (d.n:match("%((.-)%)$") or "")) or ""),
         destino = (not objetoPresente and not aprendidas and not finalHecho and not c.sinGuiado and not bloqueado and not porNivel and not (c.clase=="WARLOCK" and Nivel()<(p.nivel or c.nivel)) and not (p.opcionalInicio and inicioSuperado) and not Hecha(p.q)) and d or nil,
@@ -1107,6 +1109,9 @@ local function Filas()
   return filas, #cadenas
 end
 
+GL.FilasClase103 = Filas   -- 10.2.4: los datos de esta lista para la vista nueva (VistaPersonaje103.lua)
+GL.AbiertasClase103 = Abiertas983
+
 local panel, lista, boton
 local function Refrescar()
   if not panel or not panel:IsShown() then return end
@@ -1114,7 +1119,7 @@ local function Refrescar()
   local filas, n = Filas()
   local esp = GuiaAventureroDB and GuiaAventureroDB.especializacion
   boton.texto:SetText(L"Especialización" .. (esp and (": " .. L(esp)) or ""))
-  lista:Poner(filas, nil,   -- 9.4.2: sin la frase de explicación (Llevarme ya tiene su ayuda)
+  lista:Poner(filas, nil,   -- 9.4.2: sin la frase de explicación (Llévame ya tiene su ayuda)
     n == 0 and L"Tu clase no tiene misiones de clase importantes en la guía." or nil)
 end
 

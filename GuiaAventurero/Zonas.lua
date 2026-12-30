@@ -316,12 +316,15 @@ end
 GL.PintarZonasMinimapaR33 = PintarMiniSeguroR33
 
 local reloj = 0
-local ev = CreateFrame("Frame")
+local ev = GL.MarcoInicio(CreateFrame("Frame"))
 ev:SetScript("OnUpdate", function(_, dt)
   reloj = reloj + (dt or 0)
   if reloj < 0.2 then return end
   reloj = 0
-  PintarMiniSeguroR33()
+  if GL.EnRelojA04 then   -- 10.1.1 A-04: caché del paso en este fotograma; los errores siguen saliendo igual
+    local ok, e = GL.EnRelojA04(PintarMiniSeguroR33)
+    if not ok then error(e, 0) end
+  else PintarMiniSeguroR33() end
 end)
 
 GL.ajustesInterfaz = GL.ajustesInterfaz or {}

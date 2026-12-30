@@ -94,6 +94,11 @@ local function Exportar()
   local inicio = ruta and (ruta.inicio or (ruta.faccion and GL.InicioJugador(ruta.faccion)))
   local datos = { v = 1, ajustes = {}, inicio = inicio }
   for _, k in ipairs(CLAVES) do datos[k] = db[k] end
+  -- En una salida conjunta el destino cuenta los puntos de todas sus misiones: puede no existir en el paso solo y el
+  -- código sería rechazado al importarlo.
+  local sec = ruta and ruta.secciones and ruta.secciones[db.seccion]
+  local paso = sec and sec.pasos and sec.pasos[db.paso]
+  if paso and Entero(datos.destino) and datos.destino > math.max(1, #(paso.wp or {})) then datos.destino = 1 end
   for _, k in ipairs(GL.AJUSTES_COPIABLES or {}) do datos.ajustes[k] = db[k] end
   local cuerpo = CodificarSeguro(datos)
   return cuerpo and PREFIJO .. cuerpo or ""
@@ -284,6 +289,7 @@ local function Ventana(modo)
     if GL.Acento then GL.Acento(ven, 2) end
     ven.titulo = GL.Texto(ven, "GameFontNormalLarge")
     ven.titulo:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -12)
+    GL.Cabecera103(ven, { icono = "Interface\\Icons\\INV_Letter_15", titulo = ven.titulo, alto = 34, margen = 12 })
     local caja = CreateFrame("EditBox", nil, ven, PLANTILLA)
     caja:SetHeight(24)
     caja:SetPoint("TOPLEFT", ven, "TOPLEFT", 14, -40)

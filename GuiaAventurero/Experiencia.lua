@@ -111,18 +111,29 @@ local function ColocarBotonRetrato()
   b:Show()
 end
 
-local function CrearPopup(ancho, y)
+local function CrearPopup(ancho, y, icono)
   local f = CreateFrame("Frame", nil, UIParent, PLANTILLA)
   f:SetWidth(ancho); f:SetHeight(120)
   f:SetPoint("TOP", UIParent, "TOP", 0, y)
   f:SetFrameStrata("DIALOG")
-  if GL.Caja and GL.COLOR then GL.Caja(f, { 0.04, 0.05, 0.07, 0.96 }, GL.COLOR.botonBorde) end
+  -- 10.2.4: mismo marco que la ventana, y con icono, la misma ficha que las vistas
+  if GL.PorTema then GL.PorTema(function() GL.Caja(f, GL.COLOR.fondo, GL.COLOR.borde) end) elseif GL.Caja and GL.COLOR then GL.Caja(f, GL.COLOR.fondo, GL.COLOR.borde) end
+  if GL.Sombra then GL.Sombra(f) end
   if GL.Acento then GL.Acento(f, 2) end
   f.titulo = GL.Texto(f, "GameFontNormalLarge", "CENTER")
   f.titulo:SetPoint("TOP", f, "TOP", 0, -14)
   f.texto = GL.Texto(f, "GameFontHighlight", "CENTER")
   f.texto:SetPoint("TOP", f.titulo, "BOTTOM", 0, -8)
   f.texto:SetWidth(ancho - 30)
+  if icono then
+    f.icono = f:CreateTexture(nil, "ARTWORK")
+    f.icono:SetSize(48, 48); f.icono:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -14)
+    f.icono:SetTexture(icono); f.icono:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    f.titulo:ClearAllPoints(); f.titulo:SetPoint("TOPLEFT", f.icono, "TOPRIGHT", 12, 0)
+    f.texto:ClearAllPoints(); f.texto:SetPoint("TOPLEFT", f.titulo, "BOTTOMLEFT", 0, -6)
+    f.texto:SetWidth(ancho - 100)
+    if f.texto.SetJustifyH then f.titulo:SetJustifyH("LEFT"); f.texto:SetJustifyH("LEFT") end
+  end
   f.cerrar = GL.CrearBoton(f, "x", function() f:Hide() end, nil, 18, "cerrar")
   f.cerrar:SetWidth(18)
   f.cerrar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
@@ -152,7 +163,10 @@ local function Celebrar(titulo, texto, hechizos)
     local f = filasCel[i]
     if not f then
       f = CreateFrame("Frame", nil, cel)
-      f:SetHeight(20)
+      f:SetHeight(22)
+      f.fondo = f:CreateTexture(nil, "BACKGROUND")
+      f.fondo:SetPoint("TOPLEFT", f, "TOPLEFT", -6, 0); f.fondo:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 6, 1)
+      f.fondo:SetColorTexture(GL.COLOR.caja[1], GL.COLOR.caja[2], GL.COLOR.caja[3], 1)
       f.icono = f:CreateTexture(nil, "ARTWORK")
       f.icono:SetWidth(18); f.icono:SetHeight(18)
       f.icono:SetPoint("LEFT", f, "LEFT", 0, 0)
@@ -193,7 +207,7 @@ local function CelebrarNivel(nivel)
   local e = db.estadisticas and db.estadisticas.niveles and db.estadisticas.niveles[nivel - 1]
   local texto = nil
   if e and e.t and e.t >= 60 then
-    texto = L"El nivel " .. (nivel - 1) .. L" te llevó " .. C.AMARILLO .. Duracion(e.t) .. C.FIN .. " y " .. C.AMARILLO .. (e.q or 0) ..
+    texto = L"El nivel " .. (nivel - 1) .. L" te llevó " .. C.AMARILLO .. Duracion(e.t) .. C.FIN .. L" y " .. C.AMARILLO .. (e.q or 0) ..
       L" misiones" .. C.FIN .. " (" .. math.floor(e.xp / e.t * 3600) .. L" XP/h)."
   end
   local hechizos = GL.HechizosNuevos and GL.HechizosNuevos(nivel) or {}
@@ -206,17 +220,17 @@ end
 local seccionAnt = nil
 local function MirarSeccion()
   local db = DB()
-  if type(db) ~= "table" or not db.seccion then return end
-  if seccionAnt and db.seccion == seccionAnt + 1 and GL.RUTA and GL.RUTA.secciones then
-    local hecha, sig = GL.RUTA.secciones[seccionAnt], GL.RUTA.secciones[db.seccion]
+  if type(db) ~= "table" or type(db.seccion) ~= "number" then return end   -- A11-D10: con el guardado dañado puede no ser un número
+  local tramo = select(2, GL.TramoActual()) or db.seccion   -- una opcional de otra sección no completa el tramo
+  if seccionAnt and tramo == seccionAnt + 1 and GL.RUTA and GL.RUTA.secciones then
+    local hecha, sig = GL.RUTA.secciones[seccionAnt], GL.RUTA.secciones[tramo]
     local okT, mostrada = false, false
-    if GL.TarjetaSeccion then okT, mostrada = pcall(GL.TarjetaSeccion, seccionAnt, db.seccion) end   -- 8.8: tarjeta tipo logro
+    if GL.TarjetaSeccion then okT, mostrada = pcall(GL.TarjetaSeccion, seccionAnt, tramo) end   -- 8.8: tarjeta tipo logro
     if hecha and sig and not (okT and mostrada) then
-      Celebrar(L"¡Sección completada!", C.BLANCO .. hecha.titulo .. C.FIN .. "\n" .. C.GRIS .. L"Ahora: " .. sig.titulo ..
-        L" (niveles " .. sig.min .. "-" .. sig.max .. ")" .. C.FIN)
+      Celebrar(L"¡Sección completada!", C.BLANCO .. GL.TituloTramo(hecha) .. C.FIN .. "\n" .. C.GRIS .. L"Ahora: " .. GL.TituloTramo(sig) .. C.FIN)
     end
   end
-  seccionAnt = db.seccion
+  seccionAnt = tramo
 end
 
 -- Bienvenida
@@ -228,10 +242,10 @@ local function Bienvenida()
   -- 9.0: si va a salir el tutorial, no sale también la bienvenida (una sola ventana al conectar)
   if not GL.TutorialPendienteR12 or GL.TutorialPendienteR12() then return end
   if (db.seccion or 1) == 1 and (db.paso or 1) <= 1 then return end   -- personaje nuevo: no hay nada que retomar
-  local s = GL.RUTA.secciones[db.seccion]
+  local s, tramo = GL.TramoActual()
   if not s then return end
   if not bien then
-    bien = CrearPopup(360, -120)
+    bien = CrearPopup(360, -120, "Interface\\Icons\\INV_Misc_Map_01")
     bien.seguir = GL.CrearBoton(bien, L"Seguir", function()
       bien:Hide()
       if GL.MostrarVentanaCompletaR10 then GL.MostrarVentanaCompletaR10() else
@@ -256,7 +270,7 @@ local function Bienvenida()
     if GL.Ayuda then GL.Ayuda(bien.nunca, L"No volver a mostrar", L"Quita esta ventana en todos tus personajes. Se vuelve a activar en Ajustes › General › Bienvenida al conectar.") end
   end
   local nombre = (UnitName and UnitName("player")) or "aventurero"
-  local texto = L"Lo dejaste en " .. C.AMARILLO .. s.titulo .. C.FIN .. L", paso " .. db.paso .. L" de la sección " .. db.seccion .. "."
+  local texto = L"Lo dejaste en " .. C.AMARILLO .. GL.TituloTramo(s) .. C.FIN .. L", paso " .. db.paso .. L" de la sección " .. tramo .. "."
   local nivel = (UnitLevel and UnitLevel("player")) or 1
   local e = db.estadisticas and db.estadisticas.niveles and db.estadisticas.niveles[nivel]
   local xp, max = UnitXP and UnitXP("player"), UnitXPMax and UnitXPMax("player")
@@ -360,12 +374,13 @@ ev:SetScript("OnUpdate", function(_, dt)
   if espera < 0.1 then return end
   espera = 0
   if mundoSuspendidoR31 then return end
-  pcall(ActualizarMinimapa)
+  local enReloj = GL.EnRelojA04 or pcall   -- 10.1.1 A-04: caché del paso en este fotograma
+  enReloj(ActualizarMinimapa)
   -- 9.7.6: section and portrait checks do not need ten calls per second.
   ev.ga976Lento = (ev.ga976Lento or 0) + 0.1
   if ev.ga976Lento >= 0.5 then
     ev.ga976Lento = 0
-    pcall(MirarSeccion)
+    enReloj(MirarSeccion)
     pcall(ColocarBotonRetrato)
   end
 end)
@@ -582,7 +597,7 @@ ev2:SetScript("OnUpdate", function(_, dt)
   espera2 = espera2 + dt
   if espera2 < 0.5 then return end
   espera2 = 0
-  if not mundoSuspendidoR31 then pcall(MirarPaso) end
+  if not mundoSuspendidoR31 then (GL.EnRelojA04 or pcall)(MirarPaso) end   -- 10.1.1 A-04
 end)
 
 GL._exp.EnlaceMision, GL._exp.Seguir, GL._exp.PrimerUso, GL._exp.MirarPaso = EnlaceMision, SeguirMisionesPaso, MostrarPrimerUso, MirarPaso

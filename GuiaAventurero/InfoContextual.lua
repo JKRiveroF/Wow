@@ -8,6 +8,7 @@ local function Activo()
   return type(GuiaAventureroDB) == "table" and GuiaAventureroDB.infoContextual ~= false
 end
 
+local function Cabecera() return GL.ingles and "You have:" or "Tienes:" end   -- con dos espacios detrás: así la reconoce el filtro de secciones repetidas
 
 local function AmpliarObjeto(tooltip)
   if not Activo() or not tooltip or not tooltip.GetItem then return end
@@ -19,7 +20,6 @@ local function AmpliarObjeto(tooltip)
   if not obtener then return end
   local datos = { pcall(obtener, enlace) }
   if not datos[1] then return end
-  local nivel, requerido, clase, subclase, equip, venta = datos[5], datos[6], datos[7], datos[8], datos[10], datos[12]
   local lineas = {}
   -- 9.7.4: cuántos tienes en total (bolsas y banco) y cuántos guardan tus otros personajes
   local id = tonumber(tostring(enlace):match("item:(%d+)"))
@@ -40,29 +40,15 @@ local function AmpliarObjeto(tooltip)
         end
       end
     end
-    if bolsas + banco > 0 then
-      lineas[#lineas+1] = L"Tienes en total: " .. (bolsas + banco) .. "  (" .. L"bolsas " .. bolsas .. " · " .. L"banco " .. banco .. ")"
-    end
-    if #otros > 0 then lineas[#lineas+1] = L"Otros personajes: " .. table.concat(otros, ", ") end
+    -- prueba 07: una sola línea con quién lo tiene. El nivel, el requisito y el tipo ya los pone el juego.
+    local puesto = bolsas == 1 and IsEquippedItem and select(2, pcall(IsEquippedItem, id)) == true
+    if bolsas > 0 and not puesto then lineas[#lineas+1] = L"bolsas " .. bolsas end
+    if banco > 0 then lineas[#lineas+1] = L"banco " .. banco end
+    for _, t in ipairs(otros) do lineas[#lineas+1] = t end
   end
-  if tonumber(nivel) and nivel > 0 then lineas[#lineas+1] = L"Nivel de objeto: " .. nivel end
-  if tonumber(requerido) and requerido > 0 then lineas[#lineas+1] = L"Nivel necesario: " .. requerido end
-  if clase and clase ~= "" then
-    local tipo = clase .. (subclase and subclase ~= "" and (" · " .. subclase) or "")
-    -- 7.9.4: el juego da la ranura como código (INVTYPE_...); se traduce con su texto o no se pone
-    if type(equip) == "string" and equip ~= "" and not equip:find("NON_EQUIP") then
-      local texto = _G[equip]
-      if type(texto) == "string" and texto ~= "" then tipo = tipo .. " · " .. texto end
-    end
-    if GL.ingles ~= GL.clienteIngles then tipo = tipo .. " (" .. L"idioma del cliente" .. ")" end
-    lineas[#lineas+1] = tipo
-  end
-  -- 7.9.4: el precio de venta ya lo pone el juego en el tooltip; no se repite
   if #lineas == 0 then return end
-  tooltip:AddLine(" ")
-  tooltip:AddLine(L"Guía del Aventurero · Información", 0.41, 0.80, 0.94)
-  for _, linea in ipairs(lineas) do tooltip:AddLine(linea, 0.85, 0.85, 0.85, true) end
+  tooltip:AddLine(Cabecera() .. "  |cffd9d9d9" .. table.concat(lineas, " · ") .. "|r", 0.41, 0.80, 0.94, true)
   tooltip:Show()
 end
 
-if GL.EngancharTooltipObjeto then GL.EngancharTooltipObjeto(AmpliarObjeto, L"información de objetos", function() return L"Guía del Aventurero · Información" end) end
+if GL.EngancharTooltipObjeto then GL.EngancharTooltipObjeto(AmpliarObjeto, L"información de objetos", Cabecera, true) end

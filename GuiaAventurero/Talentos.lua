@@ -744,6 +744,24 @@ local ALIAS = {
   swiftjudgement = { "juiciopresto", "sentenciaveloz", "sentenciarapida" },
   reckoning = { "lahoradelaverdad", "desagravio" }, ironcreed = { "credoferreo", "credodehierro" },
   shieldsworn = { "juramentodeescudo", "juramentodelescudo" },
+  -- 10.2.2 (crítico): nombres que da el cliente en español 1.60.1.71619 y no son los del plan. Sin ellos el plan se paraba ahí.
+  entrenamientoderobustez = { "entrenamientoenaguante" }, prestezabestial = { "rapidezdebestias" }, disciplinabestial = { "disciplinadebestias" },
+  coleradelasbestias = { "iradebestias" }, ojodehalcon = { "ojodeaguila" }, tromba = { "aluvion" }, superviviente = { "sobrevividor" },
+  pasofirme = { "piesdeplomo" }, filodeldepredador = { "filodedepredador" }, disciplinadelsuperviviente = { "disciplinadesuperviviente" },
+  reflejosrelampago = { "reflejosderelampago" }, respuesta = { "estocada" }, aguante = { "robustez" }, periciaconarmas = { "experienciaconarmas" },
+  aluviondeacero = { "rafagaconespada" }, cortarytajar = { "cortaryrebanar" }, malicia = { "maldad" }, despiadado = { "crueldad" },
+  venenosviles = { "venenosinmundos" }, golpesimplacables = { "golpesdespiadados" }, sellareldestino = { "sellodeldestino" },
+  malasartes = { "trabajossucios" }, hojasserradas = { "espadasdentadas" }, golpedeespiritu = { "transfusiondeespiritu" },
+  torturamental = { "despellejemental" }, abrazovampirico = { "unirseavampirica" }, inspiracionoscura = { "inspiracionmacabra" },
+  sanacionmejorada = { "curacionmejorada" }, vinculosagrado = { "vinculacionsagrada" }, espirituderedencion = { "espirituderedenccion" },
+  sanacionespiritual = { "curacionespiritual" }, palabradepoderescudomejorada = { "poderdelapalabramejoradoescudo" },
+  protecciondelalma = { "amparodealma" }, enfoquechamanico = { "enfoquechamanistico" }, atencionplena = { "conciencia" },
+  prestezaelemental = { "prontitudelemental" }, resguardoelemental = { "custodiaelemental" }, maestriaconrelampagos = { "maestriaderelampago" },
+  sanacionancestral = { "curacionancestral" }, enfoquedesanacion = { "enfoquecurativo" }, totemmareademana = { "totemdemareademana" },
+  prestezadelanaturaleza = { "rapidezdelanaturaleza" }, caminodesanacion = { "formacurativa" }, oladesanacionmejorada = { "ondadecuracionmejorada" },
+  corrupcionmejorada = { "corrupcionmejorado" }, maestrodemonologo = { "maestrodemonogista" }, coleraestelar = { "coleradeluzestelar" },
+  majestaddelanaturaleza = { "majestuosidaddelanaturaleza" }, estadodesueno = { "estadoonirico" }, reflejo = { "refraccion" },
+  cambiodeformanatural = { "metamorfosisnatural" }, dondelanaturaleza = { "regalodelanaturaleza" }, aliviopresto = { "arreglorapido" },
 
 }
 -- Un nombre o alias solo identifica un talento si todas las coincidencias apuntan a la misma entrada.
@@ -792,6 +810,14 @@ local function BuscarNodo(mapa, t)
       for _, otro in ipairs(alias[clave] or {}) do Considerar(otro) end
     end
     for _, otro in ipairs(ALIAS[clave] or {}) do Considerar(otro) end
+  end
+  -- 10.2.2: el nombre que da el cliente de Forever en español (DatosTalentos.lua), cuando el del plan es una traducción propia
+  if not elegido and not ambiguo and GL.TalentosLeveo then
+    local clase = GL.RUTA and GL.RUTA.clase
+    for _, clave in ipairs({ en, es }) do
+      local oficial = GL.TalentosLeveo.NombreCliente(clase, clave)
+      if oficial then Considerar(oficial); break end
+    end
   end
   if not ambiguo then return elegido end
 end
@@ -899,6 +925,20 @@ function GL.TalentosCambiosPendientes()
   local config = Configuracion()
   if not config then return C_Traits and type(C_Traits.GetConfigInfo)=="function" or false end
   return CambiosPendientes(config)
+end
+
+-- 10.2.4: icono y hechizo de una definición del árbol (nil si el juego no los da)
+function GL.IconoDefinicion103(def)
+  if not (def and C_Traits and C_Traits.GetDefinitionInfo) then return nil end
+  local ok, d = pcall(C_Traits.GetDefinitionInfo, def)
+  if not ok or type(d) ~= "table" then return nil end
+  local icono = d.overrideIcon
+  if (not icono or icono == 0) and d.spellID and C_Spell and C_Spell.GetSpellTexture then
+    local ok2, t = pcall(C_Spell.GetSpellTexture, d.spellID)
+    icono = ok2 and t or nil
+  end
+  if issecretvalue and issecretvalue(icono) then icono = nil end
+  return icono, d.spellID
 end
 
 -- Nombre e icono (número de archivo) del talento de una entrada del árbol.
@@ -1055,7 +1095,10 @@ local function PonerTalentos(manual)
     return 0
   end
   local mapa = MapaNodos(config, info)
-  if not mapa then return 0 end
+  if not mapa then   -- Alpha 11: al pulsar el botón no decía nada
+    Decir(L"no encuentro tu árbol de talentos: ponlos a mano siguiendo la pestaña Talentos.")
+    return 0
+  end
   local secuencia = Secuencia()
   -- 9.8.3 (opción A): no poner lo que el plan ya no tiene sitio para poner por tus talentos propios; los tuyos no se tocan
   if GL._AjustePlan983 then
@@ -1082,7 +1125,10 @@ local function PonerTalentos(manual)
     local actual, n = 0, nil
     if nodo then
       actual, n = RangoActual(config, nodo.nodo)
-      if not n then break end
+      if not n then   -- Alpha 11: sin leer el nodo decía «ya tienes puestos todos los talentos»
+        motivo = L"no puedo poner " .. paso.t.nombre .. L" todavía"
+        break
+      end
       local activa = type(n.activeEntry) == "table" and n.activeEntry.entryID
       local tipoSeleccion = Enum and Enum.TraitNodeType and Enum.TraitNodeType.Selection ~= nil and n.type == Enum.TraitNodeType.Selection
       local seleccion = tipoSeleccion or (type(n.entryIDs) == "table" and #n.entryIDs > 1)
@@ -1187,6 +1233,55 @@ function GL.PuntosTalentoLibres()
 end
 GL.Normalizar = Normalizar
 
+-- Talentoso (Aventura) adelanta el primer punto, sin aumentar el límite de 51.
+-- Consultar el rango aplicado, nunca currentRank ni una selección pendiente.
+local function RangoTalentoso()
+  local k = Constants and Constants.LegacyConsts
+  if not (k and C_Traits and C_Traits.GetConfigIDByTreeID and C_Traits.GetNodeInfo
+      and k.LEGACY_TREE_ADVENTURE_ID and k.LEGACY_TREE_ADVENTURE_TALENTED_NODE_ID) then return end
+  local id = C_Traits.GetConfigIDByTreeID(k.LEGACY_TREE_ADVENTURE_ID)
+  if not IdConfigR14(id) then return end
+  local nodo = C_Traits.GetNodeInfo(id, k.LEGACY_TREE_ADVENTURE_TALENTED_NODE_ID)
+  local r = nodo and nodo.activeRank
+  if RangoValido(r) and r <= 5 then return r end
+end
+
+-- Una lectura por refresco. El plan original siempre conserva sus niveles 10–60.
+function GL.ProgresoTalentos(nivel, libres, reales)
+  local ok, r = pcall(RangoTalentoso)
+  if not ok then r = nil end
+  local gastados = reales and not reales.parcial and reales.total
+  local total
+  if gastados and libres and gastados + libres <= 51 then total = gastados + libres end
+  -- Si la API de legado aún no responde, solo deducir el adelanto cuando es inequívoco.
+  if not r and total and total > 0 and total < 51 then
+    local adelanto = total + 9 - nivel
+    if adelanto >= 0 and adelanto <= 5 then r = adelanto end
+  end
+  local inicio = r and 10 - r
+  local disponible = (libres or 0) > 0 or (gastados or 0) > 0 or nivel >= (inicio or 10)
+  local previstos = inicio and math.min(51, math.max(0, nivel - inicio + 1))
+  local puntos = total or (gastados == 51 and 51) or previstos
+  local texto
+  if not disponible then
+    if inicio then
+      texto = (GL.ingles and "Talents start at level " or "Los talentos empiezan al nivel ") .. inicio .. "."
+    else
+      texto = GL.ingles and "Your first point depends on your Legacy talents." or "El primer punto depende de tus talentos de legado."
+    end
+  end
+  return { adelanto = r, inicio = inicio, disponible = disponible, puntos = puntos, texto = texto,
+    tope = puntos == 51 or nivel >= 60 or previstos == 51 }
+end
+
+-- La elección de especialización debe preceder a cualquier gasto automático.
+function GL.NivelPrimerTalento(nivel)
+  local ok, r = pcall(RangoTalentoso)
+  local inicio = ok and r and (10 - r) or 10
+  if nivel >= 5 and nivel < inicio and (GL.PuntosTalentoLibres() or 0) > 0 then return nivel end
+  return inicio
+end
+
 -- 9.7.7.1: puntos que tienes de verdad en cada rama. Quini tenía 12 puntos en Furia y la guía seguía el plan de
 -- Armas (los puntos de las ramas eran los del plan). Cada talento con puntos se asigna a una rama por su nombre
 -- (plan de la ruta y talentos clave de las especializaciones); si el juego da un árbol por rama, los que no
@@ -1197,7 +1292,11 @@ local function RamasPorNombre()
     if type(nombre) ~= "string" or type(rama) ~= "string" then return end
     local es, en = string.match(nombre, "^(.-)%s*%((.-)%)%s*$")
     for _, n in ipairs({ es or nombre, en }) do
-      if n and n ~= "" then local k = Normalizar(n); if mapa[k] == nil then mapa[k] = rama elseif mapa[k] ~= rama then mapa[k] = false end end
+      if n and n ~= "" then
+        local k = Normalizar(n)
+        if mapa[k] == nil then mapa[k] = rama elseif mapa[k] ~= rama then mapa[k] = false end
+        for _, o in ipairs(ALIAS[k] or {}) do if mapa[o] == nil then mapa[o] = rama elseif mapa[o] ~= rama then mapa[o] = false end end
+      end
     end
   end
   -- Cazador: los puntos fuera de los tres planes también cuentan si el nombre coincide.
@@ -1210,6 +1309,10 @@ local function RamasPorNombre()
       Poner(e[3] .. " (" .. e[2] .. ")", GL.L(e[1]))
       for _, nombre in ipairs((dc.variantes or {})[e[2]] or {}) do Poner(nombre, GL.L(e[1])) end
     end
+  end
+  -- 10.2.2: todos los talentos de la clase con el nombre del cliente (DatosTalentos.lua)
+  for _, rama in ipairs(GL.TalentosLeveo and GL.TalentosLeveo.Arbol(clase) or {}) do
+    for _, t in ipairs(rama) do Poner(t.es .. " (" .. t.en .. ")", GL.L(rama.nombre)) end
   end
   -- primero el plan original de la ruta (rama segura), después el plan en uso y las especializaciones
   for _, t in ipairs((GL.TalentosDeLaGuia and GL.TalentosDeLaGuia()) or {}) do Poner(t.nombre, t.rama) end
@@ -1276,7 +1379,8 @@ local function PuntosRealesPorRama()
   end
   if not alguno then diag.paso = "sin nodos"; return nil end
   diag.paso = "ok"
-  return { ramas = ramas, total = total, rangosPorNombre = rangosPorNombre, sinClasificar = sinClasificar }
+  return { ramas = ramas, total = total, rangosPorNombre = rangosPorNombre, sinClasificar = sinClasificar,
+    parcial = diag.nodosSinLeer > 0 or diag.sinRango > 0 }
 end
 
 -- 9.7.4: lo que llevas puesto de verdad. Para cada fila del plan, si ya tiene en tu árbol los puntos que pide
@@ -1365,7 +1469,11 @@ local function AjustePlan983(config, mapa, talentos)
   --    tú en esa rama (Quini: 5 puntos propios en la fila 1 de Arcano en vez de Canalización mejorada 5)
   local quitado = {}
   local presupuesto = {}
-  for r, v in pairs(res.fueraRama) do presupuesto[r] = v end
+  -- Alpha 11: solo con los puntos cuya rama se sabe. Con una rama supuesta se quitaban talentos de las filas bajas del plan y
+  -- las altas no se abrían nunca (hasta 45 puntos sin poner): esos puntos se descuentan de lo último del plan, que siempre cabe.
+  for _, f in ipairs(res.fuera) do
+    if f.rama and not f.ramaSupuesta then presupuesto[f.rama] = (presupuesto[f.rama] or 0) + (f.extra or f.rango) end
+  end
   local cands = {}
   for _, o in ipairs(orden) do if presupuesto[o.t.rama] and (actual[o.t.nombre] or 0) == 0 then cands[#cands + 1] = o end end
   table.sort(cands, function(x, y)
@@ -1511,6 +1619,45 @@ function GL.DiagnosticoTalentos979()
   return { fuera = fuera, puestos = puestos, resto = resto }
 end
 
+-- 10.2.2 (T07): lectura del árbol para el comparador. Solo lee: rango comprado, definición y nombre de cada talento.
+-- Un nodo que no se deja leer se cuenta en «sinLeer» y no se da por vacío. Sin árbol fiable devuelve nil y el motivo.
+local function LecturaTalentos60()
+  if not (C_Traits and C_Traits.GetNodeInfo and C_Traits.GetTreeNodes) then return nil, "sinarbol" end
+  local ok, config, info, grupo = pcall(Configuracion)
+  if not ok or not config or type(info) ~= "table" or type(info.treeIDs) ~= "table" then return nil, "sinarbol" end
+  if CambiosPendientes(config) then return nil, "pendientes" end
+  local r = { talentos = {}, sinLeer = 0, grupo = grupo, config = config }
+  local vistos = {}
+  for _, arbol in ipairs(info.treeIDs) do
+    local okN, nodos = pcall(C_Traits.GetTreeNodes, arbol)
+    if not okN or type(nodos) ~= "table" then return nil, "sinarbol" end
+    for _, nodo in ipairs(nodos) do
+      if not vistos[nodo] then
+        vistos[nodo] = true
+        local rango, n = RangoActual(config, nodo)
+        if not n then r.sinLeer = r.sinLeer + 1
+        elseif n.ID and n.ID ~= 0 and n.isVisible ~= false then
+          local entrada = type(n.activeEntry) == "table" and n.activeEntry.entryID or nil
+          if not entrada and type(n.entryIDs) == "table" and #n.entryIDs == 1 then entrada = n.entryIDs[1] end
+          local nombre, icono, _, definicion
+          if entrada then nombre, icono, _, definicion = NombreNodo(config, entrada) end
+          if (issecretvalue and issecretvalue(nombre)) or type(nombre) ~= "string" then nombre = nil end
+          r.talentos[#r.talentos + 1] = { rango = rango, definicion = definicion, nombre = nombre, icono = icono ~= 0 and icono or nil }
+        end
+      end
+    end
+  end
+  if #r.talentos == 0 then return nil, "sinarbol" end
+  local okL, libres = pcall(PuntosLibres, config, info)
+  r.libres = okL and libres or nil
+  return r
+end
+function GL.LecturaTalentos60()
+  local ok, r, motivo = pcall(LecturaTalentos60)
+  if ok then return r, motivo end
+  return nil, "error"
+end
+
 function GL.EstadoTalentosReal()
   local ok, resultado = pcall(EstadoTalentosReal)
   if ok then return resultado end
@@ -1518,7 +1665,7 @@ end
 
 -- Al cambiar los talentos (también a mano en la ventana del juego) se repinta la pestaña.
 do
-  local f = CreateFrame("Frame")
+  local f = GL.MarcoInicio(CreateFrame("Frame"))
   for _, ev in ipairs({ "CHARACTER_POINTS_CHANGED", "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED" }) do pcall(f.RegisterEvent, f, ev) end
   local esperando = false
   f:SetScript("OnEvent", function()
@@ -1653,7 +1800,8 @@ eventos:SetScript("OnEvent", function(self, event, ...)
         GL.Mensaje(L"el juego no aplicó los talentos: lo intento otra vez en unos segundos.")
         local contexto = ContextoAutomatico()
         Despues(4, function()
-          if g == generacionAuto and ContextoVigente(contexto) then Reintentar(ruta, config, plan) end
+          -- con cambios sin aplicar el contexto no vale, y sin esto el reintento anunciado se quedaba en nada sin decirlo
+          if g == generacionAuto and (ContextoVigente(contexto) or CambiosImpidenAsignar(config)) then Reintentar(ruta, config, plan) end
         end)
       else
         GL.Mensaje(L"el juego no aplicó los talentos. Pulsa 'Poner talentos' en la pestaña Talentos o ponlos a mano.")

@@ -116,38 +116,27 @@ local function Icono(id, info)
 end
 
 local function ColorCalidad(q)
-  local c = ITEM_QUALITY_COLORS and q and ITEM_QUALITY_COLORS[q]
-  if type(c) == "table" and type(c.hex) == "string" then return c.hex end
-  local t = { [0] = "|cff9d9d9d", [1] = "|cffffffff", [2] = "|cff1eff00", [3] = "|cff0070dd", [4] = "|cffa335ee", [5] = "|cffff8000" }
-  return t[q or 1] or "|cffffffff"
+  return GL.ColorCalidad103(q)   -- 10.2.4: azul y morado más claros, para leerlos sobre fondo oscuro
 end
 
 -- útil (lo puedes llevar) y mejor (puntúa más que lo que llevas en esa ranura)
 local function EvaluarBotin(id, infoConsultada)
   if not IdValido(id) then return false, false end
   local u = GL.EquipoUtil
-  local equipo = GL.RUTA and GL.RUTA.equipo
+  local equipo = GL.EquipoEnUso and GL.EquipoEnUso() or GL.RUTA and GL.RUTA.equipo   -- 10.2.4: el del módulo de equipo que se está pintando
   if not u or not equipo then return false, false, false, false, "perfil" end
   local i = infoConsultada
   if i == nil then i = Info(id) end
   local enlace = i and i.enlace
+  if enlace and tonumber(enlace:match("item:(%d+)")) ~= id then return false, false, false, true end
   local info = enlace and u.InfoObjeto(enlace)
   if not info then return false, false, false, true end
   local nivel = type(UnitLevel) == "function" and UnitLevel("player") or nil
   if not IdValido(nivel) then return false, false, false, false, "nivel" end
-  if not u.Usable(info, equipo, nivel) then return false, false end
-  local requisitos = u.RequisitosEspeciales and u.RequisitosEspeciales(enlace, info)
-  if requisitos == false then return false, false end
-  local aviso = requisitos ~= true and "requisitos" or nil
-  local ranuras = u.RANURAS and u.RANURAS[info.ranura or ""]
-  if not ranuras or not u.CosteSustitucion or not u.DiferenciaEquipo then return true, false, false, false, aviso or "comparacion" end
-  local pesos = equipo.pesos or {}
-  local suya = u.Puntuar(enlace, info, pesos)
-  local mia, _, piezas = u.CosteSustitucion(info, equipo, pesos)
-  if u.ComparacionParcial and u.ComparacionParcial(info, piezas) then return true, false, false, false, "parcial" end
-  local dif = u.DiferenciaEquipo(suya, mia)
-  if dif == nil then return true, false, false, false, aviso or "comparacion" end
-  return true, dif > 0, dif < 0, false, aviso, { enlace = enlace, piezas = piezas }
+  local c = u.CompararEquipo(info, equipo, nivel)
+  if not c.util then return false, false end
+  local firme = not c.aviso and c.dif ~= nil
+  return true, firme and c.dif > 0, firme and c.dif < 0, c.aviso == "pendiente", c.aviso, c
 end
 local function EsUtil(id, infoConsultada)
   local ok, util, mejor, peor, pendiente, aviso, comparado = pcall(EvaluarBotin, id, infoConsultada)
@@ -167,6 +156,9 @@ local function TextoDiferencia984(d, color)
   return (d.delta > 0 and C.VERDE or "|cffff7070") .. t .. C.FIN
 end
 local function AvisoBotin(aviso)
+  if aviso == "pendiente" then return L"Cargando datos de equipo…" end
+  if aviso == "manos" then return L"Necesitas otra combinación de armas" end
+  if aviso == "limite" then return L"Límite de equipo único" end
   if aviso == "requisitos" then return L"Requisitos especiales sin confirmar" end
   if aviso == "parcial" then return L"Estadísticas o efectos sin valorar" end
   if aviso == "nivel" then return L"Nivel del personaje sin confirmar" end
@@ -185,6 +177,13 @@ local function CrearFila(b)
   f.icono = f:CreateTexture(nil, "ARTWORK")
   f.icono:SetWidth(24); f.icono:SetHeight(24)
   f.icono:SetPoint("LEFT", f, "LEFT", 2, 0)
+  f.verde = f:CreateTexture(nil, "BACKGROUND")   -- 10.2.4: lo que mejora lo que llevas, con fondo verde y flecha
+  f.verde:SetAllPoints()
+  f.verde:SetColorTexture(0.2, 0.8, 0.3, 0.10)
+  f.sello = f:CreateTexture(nil, "OVERLAY")
+  f.sello:SetSize(12, 12)
+  f.sello:SetPoint("BOTTOMRIGHT", f.icono, "BOTTOMRIGHT", 3, -2)
+  GL.V103.Sello(f.sello, "mejora")
   f.pct = GL.Texto(f, "GameFontHighlightSmall", "RIGHT")
   f.pct:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, -2)
   f.pct:SetWidth(40)
@@ -204,16 +203,17 @@ local function CrearFila(b)
     if self.id then
       if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) else GameTooltip:SetHyperlink("item:" .. self.id) end
     elseif GameTooltip.SetText then GameTooltip:SetText(NombreBotinR11(o)) end
-    if self.difs and #self.difs > 0 then
+    -- prueba 07: con el comparador puesto, qué cambia ya sale en la ayuda del objeto
+    local compara = self.id and type(GuiaAventureroDB) == "table" and GuiaAventureroDB.comparador ~= false
+    if not compara and self.difs and #self.difs > 0 then
       local todas = {}
       for _, d in ipairs(self.difs) do todas[#todas + 1] = TextoDiferencia984(d) end
       GameTooltip:AddLine(L"Cambia respecto a lo que llevas: " .. table.concat(todas, ", ") .. ".", 0.6, 1, 0.6, true)
     end
     if o.origenGrupo977 then GameTooltip:AddLine(L(o.origenGrupo977), 1, 1, 1, true) end
     if o.origen977 then GameTooltip:AddLine(L(o.origen977), 1, 1, 1, true) end
-    if o.pendiente977 then GameTooltip:AddLine(L"Asociación pendiente de contraste", 1, 0.8, 0, true) end
-    if self.aviso then GameTooltip:AddLine(AvisoBotin(self.aviso), 1, 0.8, 0, true) end
-    if o.mision977 then GameTooltip:AddLine(L"Objeto de misión", 1, 1, 1, true) end
+    if self.aviso and not compara then GameTooltip:AddLine(AvisoBotin(self.aviso), 1, 0.8, 0, true) end
+    if o.mision977 and not self.id then GameTooltip:AddLine(L"Objeto de misión", 1, 1, 1, true) end
     if not self.id then GameTooltip:AddLine(L"Identificador de objeto sin confirmar.", 1, 0.8, 0, true) end
     GameTooltip:Show()
   end)
@@ -225,37 +225,39 @@ local function CrearFila(b)
 end
 
 -- Bloque de botín dentro de otro marco. b:Mostrar(objetos) devuelve su alto.
-GL.CrearBloqueBotin = function(padre)
+GL.CrearBloqueBotin = function(padre, ruedaExterna)
   local b = CreateFrame("Frame", nil, padre, PLANTILLA)
   if GL.Caja then GL.Caja(b, { 0, 0, 0, 0.35 }, { 1, 1, 1, 0.08 }) end
   bloques[b] = true
-  b.modo, b.filas, b.objetos = "todo", {}, {}
+  b.modo, b.filas, b.objetos = "auto", {}, {}   -- "auto": lo útil para ti si hay algo; si no, todo (10.2.4)
   local function Cambiar(modo)
     b.modo = modo
     if b.alCambiar then b.alCambiar() else b:Mostrar(b.objetos) end
   end
   b.todo = GL.CrearBoton(b, L"Todo el botín", function() Cambiar("todo") end, nil, 18)
   b.todo:SetWidth(112)
-  b.todo:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -5)
   b.util = GL.CrearBoton(b, L"Útil para ti", function() Cambiar("util") end, nil, 18)
   b.util:SetWidth(112)
-  b.util:SetPoint("LEFT", b.todo, "RIGHT", 4, 0)
+  b.util:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -5)
+  b.todo:SetPoint("LEFT", b.util, "RIGHT", 4, 0)
   b.vacio = GL.Texto(b, "GameFontHighlightSmall")
   b.vacio:SetPoint("TOPLEFT", b, "TOPLEFT", 8, -28)
   b.vacio:SetPoint("RIGHT", b, "RIGHT", -6, 0)
   -- 9.4.2: como mucho MAX_FILAS a la vez; el resto con la rueda (el botín de una banda tiene casi 200 objetos)
-  local MAX_FILAS = 16   -- 9.8.4: filas de dos líneas
   b.desde = 0
-  b:EnableMouseWheel(true)
-  b:SetScript("OnMouseWheel", function(self, delta)
-    self.desde = math.max(0, (self.desde or 0) - delta * 3)
-    if self.alCambiar then self.alCambiar() else self:Mostrar(self.objetos) end
-  end)
+  if not ruedaExterna then
+    b:EnableMouseWheel(true)
+    b:SetScript("OnMouseWheel", function(self, delta)
+      self.desde = math.max(0, (self.desde or 0) - delta * 3)
+      if self.alCambiar then self.alCambiar() else self:Mostrar(self.objetos) end
+    end)
+  end
   b.Mostrar = function(self, objetos)
     if objetos ~= self.objetos and objetos ~= self.fuenteObjetos then self.desde = 0 end
     if objetos ~= self.objetos then self.fuenteObjetos = objetos end
     self.objetos = GL.NormalizarBotin977(objetos)
     local lista, utiles, pendientes, sinID, sinComparar = {}, 0, 0, 0, 0
+    self.equipoPendiente = {}
     for i = 1, #self.objetos do
       local o = self.objetos[i]
       local util, mejor, peor = false, false, false
@@ -264,19 +266,31 @@ GL.CrearBloqueBotin = function(padre)
         info = Info(o.id) or false
         local pendiente
         util, mejor, peor, pendiente, aviso, comparado = EsUtil(o.id, info)
+        if comparado and comparado.pendientes then
+          for id in pairs(comparado.pendientes) do self.equipoPendiente[id] = true end
+        end
         if pendiente or not info or not info.enlace then pendientes = pendientes + 1 end
         if aviso and not util then sinComparar = sinComparar + 1 end
       end
       if not o.id then sinID = sinID + 1 end
-      if o.mision977 then mejor, peor = false, false end
+      if o.mision977 then mejor, peor, comparado = false, false, nil end
       if util then utiles = utiles + 1 end
-      if self.modo == "todo" or util then table.insert(lista, { o = o, mejor = mejor, peor = peor, info = info, aviso = aviso, comparado = comparado }) end
+      do table.insert(lista, { util = util, n = i, o = o, mejor = mejor, peor = peor, info = info, aviso = aviso, comparado = comparado }) end
+    end
+    local soloUtil = self.modo == "util" or (self.modo == "auto" and utiles > 0)
+    if soloUtil then   -- primero lo que mejora
+      local t = {}
+      for _, e in ipairs(lista) do if e.util then t[#t + 1] = e end end
+      table.sort(t, function(a, b) if a.mejor ~= b.mejor then return a.mejor == true end return a.n < b.n end)
+      lista = t
     end
     self.todo.texto:SetText(L"Todo el botín (" .. #self.objetos .. ")")
     self.util.texto:SetText(L"Útil para ti (" .. utiles .. ")")
-    self.todo:SetActivo(self.modo == "todo"); self.util:SetActivo(self.modo == "util")
+    self.todo:SetActivo(not soloUtil); self.util:SetActivo(soloUtil)
     for i = 1, #self.filas do self.filas[i]:Hide() end
     local y = -27
+    -- Ficha C desplaza un jefe completo en el visor exterior, sin una segunda rueda.
+    local MAX_FILAS = ruedaExterna and #lista or 16
     self.desde = math.max(0, math.min(self.desde or 0, #lista - MAX_FILAS))
     local completa = lista
     lista = {}
@@ -290,23 +304,27 @@ GL.CrearBloqueBotin = function(padre)
       f.icono:SetTexture(o.id and Icono(o.id, info) or "Interface\\Icons\\INV_Misc_QuestionMark")
       local tipo = info and ((info.ranura and info.ranura ~= "" and _G[info.ranura]) or info.subtipo) or nil
       local e = lista[i]
+      GL.Mostrar(f.verde, e.mejor and true or false); GL.Mostrar(f.sello, e.mejor and true or false)
       f.nombre:SetText((info and (ColorCalidad(info.calidad) .. NombreBotinR11(o, info) .. C.FIN) or (o.n and ("|cffffffff" .. NombreBotinR11(o) .. C.FIN)) or (C.GRIS .. L"Objeto " .. tostring(o.id or "?") .. C.FIN)) ..
         (o.pendiente977 and (C.AMARILLO .. " [?]" .. C.FIN) or ""))
       -- 2.ª línea: lo importante primero (mejora y en qué), luego tipo y origen
       local partes = {}
-      f.difs = (e.mejor or e.peor) and Diferencias984(e.comparado) or nil
+      f.difs = e.comparado and e.comparado.dif and Diferencias984(e.comparado) or nil
+      local provisional = e.comparado and GL.EquipoUtil.TextoProvisional(e.comparado)
       if e.mejor then
-        partes[#partes + 1] = e.aviso and (C.AMARILLO .. L"posible mejora" .. C.FIN) or (C.VERDE .. (L"  ▲ mejor"):gsub("^%s+", "") .. C.FIN)
-      elseif e.peor and not e.aviso then
+        partes[#partes + 1] = C.VERDE .. (L"  ▲ mejor"):gsub("^%s+", "") .. C.FIN
+      elseif e.peor then
         partes[#partes + 1] = "|cfff05050" .. (L"  ▼ peor"):gsub("^%s+", "") .. C.FIN
+      elseif provisional then
+        partes[#partes + 1] = (e.aviso and C.AMARILLO or C.GRIS) .. provisional .. C.FIN
       end
       if f.difs then   -- con aviso también: las estadísticas son las del objeto
         local d = {}
-        for k = 1, math.min(2, #f.difs) do d[#d + 1] = TextoDiferencia984(f.difs[k], true) end
+        for k = 1, math.min(2, #f.difs) do d[#d + 1] = TextoDiferencia984(f.difs[k], not e.aviso) end
         if #d > 0 then partes[#partes + 1] = table.concat(d, C.GRIS .. ", " .. C.FIN) end
       end
       if type(tipo) == "string" and tipo ~= "" then partes[#partes + 1] = C.GRIS .. tipo .. C.FIN end
-      if e.aviso and not e.mejor then partes[#partes + 1] = C.AMARILLO .. AvisoBotin(e.aviso) .. C.FIN end   -- con «posible mejora», el porqué al pasar el ratón
+      if e.aviso and not provisional then partes[#partes + 1] = C.AMARILLO .. AvisoBotin(e.aviso) .. C.FIN end   -- con «posible mejora», el porqué al pasar el ratón
       if o.mision977 then partes[#partes + 1] = C.GRIS .. L"Objeto de misión" .. C.FIN end
       if o.origenGrupo977 then partes[#partes + 1] = C.GRIS .. L(o.origenGrupo977) .. C.FIN end
       if o.origen977 then partes[#partes + 1] = C.GRIS .. L(o.origen977) .. C.FIN end
@@ -322,7 +340,7 @@ GL.CrearBloqueBotin = function(padre)
     if #self.objetos == 0 then txt = C.GRIS .. L"No se conoce botín propio confirmado. El contenido de Forever pendiente de verificar se incorporará en próximas versiones." .. C.FIN
     elseif #lista == 0 and pendientes == 0 and sinID == 0 then txt = C.GRIS .. L"Nada útil para tu clase." .. C.FIN
     elseif #completa > MAX_FILAS then
-      txt = C.GRIS .. (self.desde + 1) .. "-" .. (self.desde + #lista) .. L" de " .. #completa .. L" (rueda del ratón)" .. C.FIN
+      txt = C.GRIS .. (self.desde + 1) .. "-" .. (self.desde + #lista) .. L" de " .. #completa .. C.FIN
     end
     if pendientes > 0 then
       txt = txt .. (txt ~= "" and " — " or "") .. C.GRIS .. L"Datos de botín pendientes de cargar." .. C.FIN
@@ -337,7 +355,7 @@ GL.CrearBloqueBotin = function(padre)
     self.vacio:SetPoint("TOPLEFT", self, "TOPLEFT", 8, y - 1)
     self.vacio:SetPoint("RIGHT", self, "RIGHT", -6, 0)
     self.vacio:SetText(txt)
-    if txt ~= "" then y = y - 16 end
+    if txt ~= "" then y = y - (ruedaExterna and math.max(16, self.vacio:GetStringHeight() + 2) or 16) end
     local alto = -y + 6
     self:SetHeight(alto)
     return alto
@@ -358,17 +376,18 @@ GL.VerBotin = function(titulo, objetos)
     ven:SetScript("OnDragStart", function(self) self:StartMoving() end)
     ven:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     if UISpecialFrames then GL.RegistrarCierreEscapeR13("GuiaAventureroBotin") end   -- 9.7.6: Esc la cierra
-    if GL.Caja and GL.COLOR then GL.Caja(ven, { 0.04, 0.05, 0.07, 0.97 }, GL.COLOR.botonBorde) end
+    GL.PorTema(function() GL.Caja(ven, GL.COLOR.fondo, GL.COLOR.borde) end)
     if GL.Acento then GL.Acento(ven, 2) end
     ven.titulo = GL.Texto(ven, "GameFontNormal")
     ven.titulo:SetPoint("TOPLEFT", ven, "TOPLEFT", 10, -9)
+    GL.Cabecera103(ven, { icono = "Interface\\Icons\\INV_Misc_Bag_10", titulo = ven.titulo, alto = 30, margen = 26 })
     ven.cerrar = GL.CrearBoton(ven, "x", function() ven:Hide() end, nil, 18, "cerrar")
     ven.cerrar:SetWidth(18)
     ven.cerrar:SetPoint("TOPRIGHT", ven, "TOPRIGHT", -4, -4)
     ven.bloque = GL.CrearBloqueBotin(ven)
-    ven.bloque:SetPoint("TOPLEFT", ven, "TOPLEFT", 8, -28)
-    ven.bloque:SetPoint("TOPRIGHT", ven, "TOPRIGHT", -8, -28)
-    ven.bloque.alCambiar = function() ven:SetHeight(36 + ven.bloque:Mostrar(ven.bloque.objetos)) end
+    ven.bloque:SetPoint("TOPLEFT", ven, "TOPLEFT", 8, -34)
+    ven.bloque:SetPoint("TOPRIGHT", ven, "TOPRIGHT", -8, -34)
+    ven.bloque.alCambiar = function() ven:SetHeight(42 + ven.bloque:Mostrar(ven.bloque.objetos)) end
   end
   ven.titulo:SetText(titulo or L"Botín")
   ven:ClearAllPoints()
@@ -376,7 +395,7 @@ GL.VerBotin = function(titulo, objetos)
   if grande and grande.grande and grande:IsShown() then ven:SetPoint("TOPLEFT", grande, "TOPRIGHT", 8, 0)
   elseif GL.frame and GL.frame:IsShown() then ven:SetPoint("TOPLEFT", GL.frame, "TOPRIGHT", 8, -60)
   else ven:SetPoint("CENTER", UIParent, "CENTER", 0, 60) end
-  ven:SetHeight(36 + ven.bloque:Mostrar(objetos))
+  ven:SetHeight(42 + ven.bloque:Mostrar(objetos))
   ven:Show()
   return ven
 end
@@ -389,7 +408,7 @@ if GL.Evento then GL.Evento(evBotin, "GET_ITEM_INFO_RECEIVED") else pcall(evBoti
 for _, evento in ipairs({"PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "SPELLS_CHANGED", "PLAYER_TALENT_UPDATE", "UPDATE_FACTION", "SKILL_LINES_CHANGED"}) do
   if GL.Evento then GL.Evento(evBotin, evento) else pcall(evBotin.RegisterEvent, evBotin, evento) end
 end
-evBotin:SetScript("OnEvent", function(_, evento, id, exito)
+local function AlCambiarBotin(_, evento, id, exito)
   if evento ~= "GET_ITEM_INFO_RECEIVED" then id, exito = nil, nil end
   -- Un evento de otro objeto no necesita repintar los paneles de botín.
   if not Publico(id) then id = nil end
@@ -399,8 +418,8 @@ evBotin:SetScript("OnEvent", function(_, evento, id, exito)
   local visible = false
   for b in pairs(bloques) do
     if b:IsVisible() then
-      local afectado = not filtrar
-      if filtrar then
+      local afectado = not filtrar or (b.equipoPendiente and b.equipoPendiente[id])
+      if filtrar and not afectado then
         for _, o in ipairs(b.objetos or {}) do
           if o.id == id then afectado = true; break end
         end
@@ -424,4 +443,8 @@ evBotin:SetScript("OnEvent", function(_, evento, id, exito)
     if pcall(C_Timer.After, 0.5, Pintar) then return end
   end
   Pintar()
-end)
+end
+evBotin:SetScript("OnEvent", AlCambiarBotin)
+function GL.ActualizarBotinEquipo()
+  AlCambiarBotin(nil, "ESPECIALIZACION")
+end

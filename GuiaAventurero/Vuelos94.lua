@@ -1,4 +1,4 @@
--- Vuelos94.lua (9.4): los puntos de vuelo de tu facción que aún no tienes, por continente y por cercanía, con Llevarme.
+-- Vuelos94.lua (9.4): los puntos de vuelo de tu facción que aún no tienes, por continente y por cercanía, con Llévame.
 -- Cuáles tienes: al abrir el mapa de vuelo, cada nodo que el juego da como conocido se busca entre los maestros de
 -- vuelo por su posición (y el maestro con el que hablas queda apuntado). Se guarda por personaje (vuelosNPC).
 -- Botón «Por descubrir» en Exploración › Puntos de vuelo y /ga vuelos. Datos: Datos94.lua y Exploracion.lua.
@@ -25,14 +25,14 @@ local function Distancia(v)
 end
 
 -- Todos los maestros de vuelo (Datos94 y los de Exploración, sin repetir)
-local lista, porNombre = nil, {}
+local lista, porNombre, porNPC = nil, {}, {}
 local function Maestros()
   if lista then return lista end
   lista = {}
   local visto = {}
   local function Poner(v)
     if v.npc and not visto[v.npc] and v.m and v.x and v.y then
-      visto[v.npc] = true; table.insert(lista, v)
+      visto[v.npc] = true; porNPC[v.npc] = v; table.insert(lista, v)
       local function Alias(nombre)
         if type(nombre) ~= "string" or nombre == "" then return end
         local previo = porNombre[nombre]
@@ -62,30 +62,37 @@ local function Coordenadas(pos)
   if type(x) == "number" and type(y) == "number" and x >= 0 and x <= 1 and y >= 0 and y <= 1 then return x, y end
 end
 
+local function PNJ(unidad)
+  if not UnitGUID then return nil end
+  local ok, guid = pcall(UnitGUID, unidad)
+  if ok and not (issecretvalue and issecretvalue(guid)) and type(guid) == "string" then
+    return tonumber(guid:match("^Creature%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)%-[^-]+$"))
+  end
+end
+-- Solo el maestro identificado en el catálogo y compatible con la facción.
+local function Registrar(id)
+  local db, lado = DB(), Lado()
+  if not id or type(db) ~= "table" then return false end
+  for _, v in ipairs(Maestros()) do
+    if v.npc == id and DeMiLado(v, lado) then
+      if type(db.vuelosNPC) ~= "table" then db.vuelosNPC = {} end
+      db.vuelosNPC[id] = true
+      if type(db.vuelos) ~= "table" then db.vuelos = {} end
+      if type(v.n) == "string" and v.n ~= "" then db.vuelos[v.n] = true end
+      if type(v.ing) == "string" and v.ing ~= "" then db.vuelos[v.ing] = true end
+      return true
+    end
+  end
+  return false
+end
+
 -- Al abrir el mapa de vuelo: el PNJ con el que hablas y los nodos conocidos, por su posición en el mapa del continente
 local function Apuntar()
   local db = DB()
   if type(db) ~= "table" then return end
   if type(db.vuelosNPC) ~= "table" then db.vuelosNPC = {} end
   local lado = Lado()
-  local okG, guid = false, nil
-  if UnitGUID then okG, guid = pcall(UnitGUID, "npc") end
-  local id
-  if okG and not (issecretvalue and issecretvalue(guid)) and type(guid) == "string" then
-    id = tonumber(guid:match("^Creature%-[^-]+%-[^-]+%-[^-]+%-[^-]+%-(%d+)%-[^-]+$"))
-  end
-  -- Solo el maestro identificado en el catálogo y compatible con la facción.
-  if id then
-    for _, v in ipairs(Maestros()) do
-      if v.npc == id and DeMiLado(v, lado) then
-        db.vuelosNPC[id] = true
-        if type(db.vuelos) ~= "table" then db.vuelos = {} end
-        if type(v.n) == "string" and v.n ~= "" then db.vuelos[v.n] = true end
-        if type(v.ing) == "string" and v.ing ~= "" then db.vuelos[v.ing] = true end
-        break
-      end
-    end
-  end
+  Registrar(PNJ("npc"))
   if not (C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and GetTaxiMapID and C_Map and C_Map.GetWorldPosFromMapPos and C_Map.GetMapPosFromWorldPos and CreateVector2D) then return end
   local okM, mapa = pcall(GetTaxiMapID)
   if not okM or (issecretvalue and issecretvalue(mapa)) or type(mapa) ~= "number" or mapa <= 0 or mapa >= math.huge or mapa % 1 ~= 0 then return end
@@ -128,7 +135,40 @@ local function Apuntar()
 end
 local ev = CreateFrame("Frame")
 GL.Evento(ev, "TAXIMAP_OPENED")
-ev:SetScript("OnEvent", function() pcall(Apuntar) end)
+if GL.EventoOpcional then -- el catálogo de maestros también se usa suelto, sin el resto del addon
+  GL.EventoOpcional(ev, "UI_INFO_MESSAGE")
+  GL.EventoOpcional(ev, "CHAT_MSG_SYSTEM")
+end
+
+-- La primera vez que hablas con un maestro el juego puede decir solo «ruta de vuelo nueva», sin abrir el mapa. Vale el
+-- PNJ con el que hablas o tu objetivo; si no se sabe, el maestro sin descubrir que tengas al lado o el único de la zona.
+local CERCA = 100   -- metros: las posiciones de algunos maestros son orientativas
+local function Descubierto(a1, a2)
+  local aviso = ERR_NEWTAXIPATH
+  if type(aviso) ~= "string" or aviso == "" then return end
+  local function Es(x) return not (issecretvalue and issecretvalue(x)) and x == aviso end
+  if not Es(a1) and not Es(a2) then return end
+  if not (Registrar(PNJ("npc")) or Registrar(PNJ("target"))) then
+    local lado = Lado()
+    local mapa = GL.MapaUnidadR14 and GL.MapaUnidadR14()
+    local filas = mapa and lado and GL.VuelosParadaR17(mapa, lado == "H" and "Horde" or "Alliance") or {}
+    local mejor, menos, medido
+    for _, v in ipairs(filas) do
+      local d = Distancia(v)
+      if d then
+        medido = true
+        if d <= CERCA and (not menos or d < menos) then mejor, menos = v, d end
+      end
+    end
+    if not medido and #filas == 1 then mejor = filas[1] end
+    if not (mejor and Registrar(mejor.npc)) then return end
+  end
+  GL._genEstados = (GL._genEstados or 0) + 1
+  if GL.RUTA and GL.ProgramarSync then GL.ProgramarSync() end
+end
+ev:SetScript("OnEvent", function(_, evento, a1, a2)
+  if evento == "UI_INFO_MESSAGE" or evento == "CHAT_MSG_SYSTEM" then pcall(Descubierto, a1, a2) else pcall(Apuntar) end
+end)
 
 -- ¿Lo tienes? Por PNJ o, como antes, por el nombre del maestro (Exploración guarda db.vuelos[nombre])
 local function Tengo(v)
@@ -142,6 +182,25 @@ local function Tengo(v)
   return type(db) == "table" and type(db.vuelos) == "table" and (AliasConocido(v.n) or AliasConocido(v.ing)) and true or false
 end
 
+-- Maestro de cada localidad que comprueban las rutas, sacado de sus propios pasos «activa el vuelo con».
+local MAESTRO = {
+  ["Forjaz"] = 1573, ["Menethil"] = 1571, ["Thelsamar"] = 1572,
+  ["Orgrimmar"] = 3310, ["El Cruce"] = 3615, ["Entrañas"] = 4551, ["El Sepulcro"] = 2226, ["Cima del Trueno"] = 2995,
+  ["Taurajo"] = 10378, ["Trinquete"] = 16227, ["Roca del Sol"] = 4312, ["Hachazo"] = 12616, ["Viento Libre"] = 4317,
+  ["Molino Tarren"] = 2389, ["Sentencia"] = 2851, ["Grom'gol"] = 1387, ["Sombraprensa"] = 6726, ["Juncobrezo"] = 11899,
+  ["Kargath"] = 2861, ["Rocal"] = 6026, ["Gadgetzan"] = 7824, ["Mojache"] = 8020, ["Sañadiente"] = 4314,
+  ["Valormok"] = 8610, ["Sangrevenenosa"] = 11900, ["Vista Eterna"] = 11139, ["Bahía del Botín"] = 2858,
+}
+-- Con el cliente en inglés las rutas llevan el nombre inglés, que no siempre es el del mapa («The Crossroads», «Crossroads»).
+local maestroIngles
+local function MaestroDe(nombre)
+  if MAESTRO[nombre] then return MAESTRO[nombre] end
+  if not maestroIngles then
+    maestroIngles = {}
+    for n, id in pairs(MAESTRO) do maestroIngles[GL.EnIngles and GL.EnIngles(n) or n] = id end
+  end
+  return maestroIngles[nombre]
+end
 -- L23: la ruta puede comprobar un maestro por nombre aunque el mapa de
 -- vuelo solo haya identificado su ID. No convertir una coincidencia ambigua
 -- ni un maestro de la facción contraria en una comprobación positiva.
@@ -149,7 +208,12 @@ function GL.VueloConocidoPorNombreL23(nombre)
   if type(nombre) ~= "string" or nombre == "" then return nil end
   Maestros()
   local encontrado = porNombre[nombre]
-  if encontrado == nil then return nil end -- conservar alias de localidades antiguos
+  -- Las rutas nombran la localidad: su maestro la acredita en cualquier idioma y aunque el mapa no se haya abierto.
+  if encontrado == nil then
+    local maestro = porNPC[MaestroDe(nombre) or 0]
+    -- nil: conservar alias de localidades antiguos. Tengo también vale tras importar un código, que solo lleva los nombres.
+    return maestro and DeMiLado(maestro, Lado()) and Tengo(maestro) or nil
+  end
   if encontrado == false or not DeMiLado(encontrado,Lado()) then return false end
   if Tengo(encontrado) then return true end
   return nil -- permitir los nombres históricos de localidades/maestros con sufijo
@@ -225,6 +289,18 @@ local function Filas()
   local cab = L"Sin confirmar: " .. #faltan .. L" de " .. total .. L" puntos de vuelo de tu facción en este continente, los más cercanos primero. " ..
     L"Los que tienes se apuntan al abrir el mapa de vuelo."
   return filas, cab
+end
+
+GL.FilasVuelos103 = function(c)   -- 10.2.4: para la vista nueva; c = "R" o "K", o nil para el continente donde estás
+  local antes = cont
+  if not c then
+    local m = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    c = type(m) == "number" and not (issecretvalue and issecretvalue(m)) and Continente(m) or "R"
+  end
+  cont = c
+  local ok, filas = pcall(Filas)
+  cont = antes
+  return ok and filas or {}, c
 end
 
 local ventana

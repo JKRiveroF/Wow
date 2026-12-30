@@ -3,7 +3,7 @@
 -- recomendación pasa a depender del destino actual: el objetivo activo, si tiene un sitio conocido (el intendente de
 -- una reputación, de las fichas de la guía); si no hay destino, un texto neutro sin sección siguiente.
 -- No cambia Exploracion.lua: envuelve, solo en este personaje y solo en modo nivel 60, el texto de la recomendación
--- y el botón «Llevarme a la posada» de esa pestaña. En nivel 1–59 y en modo ruta todo queda como en la 10.0.1.
+-- y el botón «Llévame a la posada» de esa pestaña. En nivel 1–59 y en modo ruta todo queda como en la 10.0.1.
 -- No toca la ruta, la flecha ni el motor. Creado por JKRiveroF.
 
 local _, GL = ...

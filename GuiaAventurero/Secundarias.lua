@@ -13,6 +13,7 @@ local ICONOS = { [185] = "Interface\\Icons\\INV_Misc_Food_15", [356] = "Interfac
   [333] = "Interface\\Icons\\Trade_Engraving", [202] = "Interface\\Icons\\Trade_Engineering", [165] = "Interface\\Icons\\Trade_LeatherWorking",
   [186] = "Interface\\Icons\\Trade_Mining", [182] = "Interface\\Icons\\Trade_Herbalism", [393] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
   [129] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice" }
+function GL.IconoProfesion103(skill) return ICONOS[skill] or "Interface\\Icons\\INV_Misc_QuestionMark" end   -- 10.2.4
 -- en el orden de la ventana de habilidades: principales y luego secundarias. es/en: para reconocerlas por el nombre.
 local ORDEN = {
   { 171, "Alquimia", "Alchemy" }, { 164, "Herrería", "Blacksmithing" }, { 333, "Encantamiento", "Enchanting" },

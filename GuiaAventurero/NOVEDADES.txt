@@ -1,3 +1,872 @@
+Versión 11.0.0
+  La leyenda deja sitio al mapa y a la lista de jefes.
+  Mapas. La leyenda se ajusta al ancho disponible. Los rótulos se adaptan al cambiar de planta. El recuento de mejoras se actualiza al recibir los datos pendientes. Los avisos de salida comprueban tu ubicación.
+  Idioma y grupo. Las plantas, los jefes y la ayuda del recorrido usan el idioma de la guía. Las ayudas de equipo siguen el idioma de la guía. Se conservan las tildes al compartir la zona.
+  Talentos. Talentoso adelanta los niveles del plan y permite usar el primer punto antes del nivel 10. El límite sigue siendo de 51 puntos.
+  The map legend stays clear of the map and boss list.
+  Maps. The legend fits the available width. Room names adjust as you switch floors. Upgrade counts refresh when missing item data arrives. Departure alerts check your current location.
+  Language and groups. Floor labels, boss names and route tips follow the guide language. Gear tips follow the guide language. Group updates preserve accented zone names.
+  Talents. Talented shifts the plan to earlier levels and lets you use your first point before level 10. The cap remains 51 points.
+
+Versión 10.2.4-beta1.2
+  Las mecánicas de cada jefe van plegadas y el botín se ve antes.
+  Mecánicas. Debajo del botín, pulsa «Mecánicas» para verlas u ocultarlas. Se pliegan al cerrar el botín o cambiar de jefe.
+  Mapas. «Recorrido» aparece junto a las plantas o en una fila propia para dejar libre la leyenda.
+  Boss mechanics are now collapsed so the loot comes first.
+  Mechanics. Below the loot, click "Mechanics" to show or hide them. Closing the loot or choosing another boss collapses them.
+  Maps. The Route button sits next to the floors or on a separate row to keep the legend clear.
+
+Versión 10.2.4-beta1.1
+  Tu posición en los campos de batalla y una estrella azul para los jefes raros.
+  Campos de batalla. Al abrir el mapa en partida, busca la flecha y los aros. Si el cliente no admite los aros, la flecha funciona por separado.
+  Jefes raros. Los raros solo cuentan al derrotarlos o marcarlos. No aparecen como siguiente jefe.
+  Beta 1. Se mantienen la protección de guardados, los informes sin copias de progreso y la reparación con permiso.
+  Your location in battlegrounds and a blue star for rare bosses.
+  Battlegrounds. Look for the arrow and rings when you open the map in a match. The arrow works independently if rings are unavailable.
+  Rare bosses. Rares count once defeated or marked. They never appear as the next boss.
+  Beta 1. Saved data protection, reports without progress backups and opt-in repairs are included.
+
+Versión 10.2.4-beta1
+  Beta 1. Los informes omiten las copias de progreso y la reparación con oro requiere tu permiso.
+  Tus datos. Consulta la copia con /ga restaurar aunque falle la carga de la ruta. Si tus datos requieren una versión más reciente, la guía se detiene.
+  Grupo y Uldaman. El grupo compara pasos de rutas compatibles. La baja de Baelog ya no completa por sí sola el encuentro de los enanos.
+  Automatismos y ayuda. Revisa la reparación con tu oro en Automatismos. Vuelven /ga opciones, /ga novedades y /ga version.
+
+Version 10.2.4-beta1
+  Beta 1. Reports omit progress backups and spending gold on repairs requires your permission.
+  Your data. Use /ga restaurar to check your backup even if the route fails to load. The guide stops if your saved data requires a newer version.
+  Group and Uldaman. The group compares steps on compatible routes. Defeating Baelog alone no longer completes the Lost Dwarves encounter.
+  Automation and help. Review repairs with your gold under Automation. You can use /ga opciones, /ga novedades and /ga version again.
+
+Versión 10.2.4-visual-prueba19
+  Tu flecha en el mapa de los campos de batalla. Provisional: probado en simulación, no en Forever.
+  Tu posición: Se ve dónde estás y hacia dónde miras en los cuatro campos de batalla. Al abrir el mapa, unos aros te señalan.
+  En las mazmorras: El juego no da tu posición ahí dentro a ningún addon, así que su mapa sigue sin flecha.
+  Your arrow on the battleground maps. Provisional: tested in a simulation, not in Forever.
+  Your position: See where you are and which way you face in all four battlegrounds. Rings point you out when the map opens.
+  In dungeons: The game gives no addon your position in there, so their map still has no arrow.
+
+Versión 10.2.4-visual-prueba18
+  Los jefes raros llevan su etiqueta junto al nombre. Provisional: probado en simulación, no en Forever.
+  Jefes raros: Una estrella azul y «Raro» en el modo mazmorra, en la ficha, en el mapa y en el buscador.
+  No cuentan si no están: Un raro solo suma en el contador si lo matas, y nunca sale como siguiente jefe.
+  Rare bosses have their tag next to the name. Provisional: tested in a simulation, not in Forever.
+  Rare bosses: A blue star and “Rare” in dungeon mode, on the card, on the map and in search.
+  They don't count if absent: A rare only counts if you kill it, and is never shown as the next boss.
+
+Versión 10.2.4-visual-prueba17
+  Los jefes muertos se apuntan aunque el juego los llame de otra forma. Provisional: probado en simulación, no en Forever.
+  Jefes muertos: Tendris Alabeo y los demás se marcan al caer. Los raros, al ver su cadáver o recoger su botín. Clic derecho en uno lo marca a mano.
+  Siguiente jefe: En las mazmorras con alas, el siguiente es del ala en la que estás.
+  Killed bosses are recorded even when the game calls them something else. Provisional: tested in a simulation, not in Forever.
+  Bosses killed: Tendris Warpwood and the rest are marked as they fall. Rares, when you see the body or loot it. Right-click one to mark it by hand.
+  Next boss: In dungeons with wings, the next one is from the wing you are in.
+
+Versión 10.2.4-visual-prueba16
+  Campos de batalla con cada bando en su lado. Provisional: probado en simulación, no en Forever.
+  Campos de batalla: Lo vuestro a la izquierda y lo suyo a la derecha. Lo que está en disputa o destruido, en el lado de quien lo tenía.
+  Battlegrounds with each side in its own column. Provisional: tested in a simulation, not in Forever.
+  Battlegrounds: Yours on the left and theirs on the right. Contested and destroyed ones stay on the side of whoever held them.
+
+Versión 10.2.4-visual-prueba15
+  Los encantamientos que tienes que llevar, en Equipo JcE y en Equipo JcJ. Provisional: probado en simulación, no en Forever.
+  Encantamientos: En Equipo actual, el que toca en cada pieza: en verde si ya lo llevas, en rojo si te falta. Cambian según tu especialización y según sea JcE o JcJ.
+  Sus materiales: Pulsa uno para ver quién lo pone, qué materiales pide y cuáles tienes.
+  Nivel 60: Debajo de cada pieza, su encantamiento.
+  The enchants you should wear, in PvE Gear and PvP Gear. Provisional: tested in a simulation, not in Forever.
+  Enchants: In Current gear, the one for each item: green if you have it, red if it is missing. They change with your specialization and between PvE and PvP.
+  Their materials: Click one to see who applies it, what materials it needs and which ones you have.
+  Level 60: Under each item, its enchant.
+
+Versión 10.2.4-visual-prueba14
+  Buscador fijo en Recetas y la X que faltaba en algunas ventanas. Provisional: probado en simulación, no en Forever.
+  Recetas: El buscador y los filtros se quedan arriba, con tus profesiones, al bajar por la lista.
+  Ver una sección: Ya tiene su X para cerrarla, y los pasos se leen enteros. También el editor de rutas.
+  Search stays in place in Recipes, and the missing X is back on some windows. Provisional: tested in a simulation, not in Forever.
+  Recipes: The search box and filters stay at the top, with your professions, as you scroll.
+  Look at a section: It now has its X to close it, and steps read in full. The route editor too.
+
+Versión 10.2.4-visual-prueba13
+  Todo más visual, con iconos para reconocer cada cosa. Provisional: probado en simulación, no en Forever.
+  Más visual: Cada mazmorra, banda, jefe, misión y apartado lleva su icono. También Ajustes, Oro, Cuenta, Mascotas, la compacta, la franja y las ventanas sueltas.
+  Qué da cada reputación: Los objetos de cada facción por rango, con su precio y quién los vende. «Para ti» deja solo lo que sirve a tu clase.
+  Recetas con espera: La tela lunar y las transmutaciones dicen cuánto falta y qué día vuelven. Abre la profesión una vez para que lo lea.
+  Campos de batalla: Los objetivos salen en casillas, con sus contadores. En Alterac, también las torres y los búnkeres destruidos.
+  Ventanas
+  Los modos mazmorra y campo de batalla se agrandan desde la esquina.
+  El tutorial es más corto y abre cada sección.
+  Profesiones
+  Tus profesiones se quedan arriba al bajar y hay un botón para volver al principio.
+  Everything is more visual, with icons to recognise each thing. Provisional: tested in a simulation, not in Forever.
+  More visual: Every dungeon, raid, boss, quest and section has its icon. So do Settings, Gold, Account, Pets, the compact view, the strip and the separate windows.
+  Reputation rewards: Each faction's items by rank, with price and vendor. For you keeps only what suits your class.
+  Recipes with a cooldown: Mooncloth and transmutes show the time left and the day they are ready. Open the profession once so it can be read.
+  Battlegrounds: Objectives show as tiles with their timers. In Alterac, destroyed towers and bunkers too.
+  Windows
+  Dungeon and battleground modes can be resized from the corner.
+  The tutorial is shorter and opens each section.
+  Professions
+  Your professions stay at the top when you scroll, with a button to go back up.
+
+Versión 10.2.4-visual-prueba12
+  Profesiones te dice dónde aprender lo que te toca. Provisional: probado en simulación, no en Forever.
+  Receta sin aprender: En «Ahora» sale quién la enseña, con su flecha, en lugar de «Crear». También en las siguientes.
+  Límite de la profesión: Te avisa de cuándo puedes ampliarlo, a quién ir y el nivel que pide.
+  Recetas
+  De menos a más habilidad. Los vendedores e instructores neutrales salen para los dos bandos.
+  Professions tells you where to learn what comes next. Provisional: tested in a simulation, not in Forever.
+  Unlearned recipe: Now shows who teaches it, with its arrow, instead of the Craft button. The next ones too.
+  Profession cap: It tells you when you can raise it, who to visit and the level required.
+  Recipes
+  From lowest to highest skill. Neutral vendors and trainers show for both factions.
+
+Versión 10.2.4-visual-prueba11
+  Los textos que no cabían ya no salen cortados. Provisional: probado en simulación, no en Forever.
+  Textos completos: Las filas y las fichas crecen cuando el texto no cabe en una línea.
+  Mascotas: Las cuatro pestañas caben con la ventana estrecha y, antes del nivel 10, te dice cuándo tendrás la primera.
+  Botones
+  Los filtros reparten el ancho según su texto: «Supervivencia» se lee entero.
+  Texts that did not fit are no longer cut off. Provisional: tested in a simulation, not in Forever.
+  Full texts: Rows and cards grow when the text does not fit on one line.
+  Pets: All four tabs fit in a narrow window and, before level 10, it tells you when you will get your first one.
+  Buttons
+  Filters share the width according to their text, so Survival is shown in full.
+
+Versión 10.2.4-visual-prueba10
+  Todas las recetas de tus profesiones, como en la ventana del juego. Provisional: probado en simulación, no en Forever.
+  Recetas: Pestaña nueva en Profesiones: las tuyas, las que puedes crear ya, las que suben, las que puedes aprender o todas. Con buscador y por grupos.
+  Ficha: Pulsa una receta: probabilidad de subir, niveles en que pasa a amarillo, verde y gris, materiales, crear y quién la enseña.
+  Materiales: En «Ahora», lo que tienes, lo que pide una y lo que pide todo el tramo.
+  Ventana
+  Vuelven la versión y el autor a la parte inferior.
+  Every recipe of your professions, as in the game's window. Provisional: tested in a simulation, not in Forever.
+  Recipes: New tab in Professions: yours, the ones you can craft now, the ones that raise your skill, the ones you can learn, or all. With search and groups.
+  Recipe card: Click a recipe: chance to skill up, where it turns yellow, green and gray, materials, crafting and who teaches it.
+  Materials: In "Now": what you have, what one craft needs and what the whole stretch needs.
+  Window
+  The version and the author are back at the bottom.
+
+Versión 10.2.4-visual-prueba09
+  Fabrica desde Profesiones sin abrir la ventana del juego. Provisional: probado en simulación, no en Forever.
+  Crear: «Crear todo», elegir cuántas o «Crear», en la receta del tramo y en cada material que puedas hacer, como las madejas.
+  Dónde se consigue: Cada material que te falta dice quién lo vende, con flecha para ir, o si sale de botín, de una profesión o de la subasta.
+  Corregido: El botón decía «Te faltan materiales» aunque tuvieras los paños.
+  Clics
+  El juego pide un clic cada vez que fabricas. Si aún no ha cargado las recetas, el botón pide otro.
+  Craft from Professions without opening the game's window. Provisional: tested in a simulation, not in Forever.
+  Craft: "Craft all", pick how many, or "Craft", for this stretch's recipe and for every material you can make, such as bolts.
+  Where to get it: Each missing material says who sells it, with an arrow to go there, or whether it comes from loot, a profession or the auction house.
+  Fixed: The button said "Missing materials" even when you had the cloth.
+  Clicks
+  The game needs a click each time you craft. If it has not loaded the recipes yet, the button asks for another one.
+
+Versión 10.2.4-visual-prueba08
+  Fabrica desde Profesiones. Provisional: probado en simulación, no en Forever.
+  Botón «Crear»: En Profesiones › Ahora. Primero crea los materiales que te faltan, como las madejas, y después la receta del tramo.
+  Cuántos: Los que necesitas para acabar el tramo o los que te den los materiales de las bolsas.
+  Clics
+  El juego pide un clic cada vez. El primero abre la profesión y el siguiente fabrica. En Encantamiento solo abre la receta.
+  Craft from Professions. Provisional: tested in a simulation, not in Forever.
+  Craft button: In Professions › Now. It first crafts the materials you are missing, such as bolts, and then the recipe for this stretch.
+  How many: What you need to finish the stretch, or as many as the materials in your bags allow.
+  Clicks
+  The game needs a click each time. The first one opens the profession and the next one crafts. For Enchanting it only opens the recipe.
+
+Versión 10.2.4-visual-prueba07
+  Cada pestaña de equipo, lo suyo, y ayudas de objetos más cortas. Provisional: probado en simulación, no en Forever.
+  Equipo JcJ: Solo piezas que se compran con honor, rango o reputación de campos de batalla. Las de banda y pre-banda ya no salen.
+  Equipo JcE: Solo Pre-banda y Banda: las piezas de JcJ que había se quitan y entra la siguiente opción.
+  Ayudas de objetos: Si es mejor, qué cambia, lo que cuesta o de dónde sale, y si ya la tienes. Lo demás ya lo dice el juego.
+  Equipo JcJ
+  Las varitas y las reliquias no tienen pieza de JcJ: esa ranura no sale en Nivel 60.
+  Each gear tab keeps to its own, and shorter item tooltips. Provisional: tested in a simulation, not in Forever.
+  PvP Gear: Only pieces bought with honor, rank or battleground reputation. Raid and pre-raid pieces no longer show.
+  PvE Gear: Only Pre-Raid and Raid: the PvP pieces it had are gone and the next option takes their place.
+  Item tooltips: Whether it is better, what changes, what it costs or where it comes from, and if you already own it. The game says the rest.
+  PvP Gear
+  Wands and relics have no PvP piece: that slot does not show in Level 60.
+
+Versión 10.2.4-visual-prueba06
+  Mejoras de JcJ con piezas de JcJ y su precio, y el modo campo de batalla siempre a la vista. Provisional: probado en simulación, no en Forever.
+  Mejoras de JcJ: Ahora propone lo que se compra con honor, con rango y con la reputación de los campos de batalla. Lo de misiones y mazmorras queda plegado al final.
+  Lo que cuesta cada pieza: Honor, marcas, rango, oro y reputación, en Mejoras y en Nivel 60. «Llévame» va a su intendente.
+  Modo campo de batalla: El panel quedaba tapado por la ventana de la guía. Ahora se pone delante o a su lado.
+  Equipo JcJ
+  Una pieza épica suma el precio de la azul y el de su sello. Si ya tienes la azul, solo cuenta el sello.
+  Si te falta rango o reputación, la pieza sale pero no cuenta como mejora a tu alcance.
+  PvP upgrades with PvP gear and its price, and battleground mode always in view. Provisional: tested in a simulation, not in Forever.
+  PvP upgrades: It now suggests what honor, rank and battleground reputation can buy. Quests and dungeons stay collapsed at the bottom.
+  What each piece costs: Honor, marks, rank, gold and reputation, in Upgrades and in Level 60. “Take me” goes to its quartermaster.
+  Battleground mode: The panel was hidden behind the guide window. It now shows in front of it or beside it.
+  PvP Gear
+  An epic piece adds the price of the blue one and its seal. If you already own the blue one, only the seal counts.
+  If you lack rank or reputation, the piece shows but does not count as an upgrade within reach.
+
+Versión 10.2.4-visual-prueba05
+  Equipo JcE y Equipo JcJ, cada uno en su icono, y el modo campo de batalla. Provisional: probado en simulación, no en Forever.
+  Equipo JcE y Equipo JcJ: Dos iconos en la barra lateral, después de Personaje. Cada uno guarda su especialización, sus filtros y por dónde ibas, y uno no cambia al otro.
+  Modo campo de batalla: Al entrar en un campo salen su mapa, sus objetivos y quién tiene cada uno. Al salir vuelve la guía.
+  Buffs en los campos de batalla: Durante la partida el juego no deja leerlos, así que la guía ya no te dice que te faltan los que llevas puestos.
+  Equipo
+  Los dos tienen Equipo actual, Mejoras y Nivel 60, desde el nivel 1.
+  Pre-banda y Banda están solo en Equipo JcE.
+  En Mejoras y en Nivel 60 eliges la especialización con un clic, sin tocar la de tu ruta.
+  Tus filtros de antes se conservan en los dos.
+  Personaje
+  Se queda con Talentos, Hechizos y Clase.
+  Campos de batalla
+  Lo que está en disputa sale primero, con el tiempo que lleva así, y una flecha te lleva a cada objetivo.
+  Para mirarlos antes de entrar: el botón de Equipo JcJ, el buscador o /ga campo.
+  Se apaga en Ajustes.
+  PvE Gear and PvP Gear, each with its own icon, and battleground mode. Provisional: tested in a simulation, not in Forever.
+  PvE Gear and PvP Gear: Two icons in the sidebar, right after Character. Each one keeps its own specialization, filters and place, and one never changes the other.
+  Battleground mode: When you enter a battleground you see its map, its objectives and who holds each one. The guide returns when you leave.
+  Buffs in battlegrounds: During the match the game does not let addons read them, so the guide no longer says you are missing buffs you have.
+  Gear
+  Both have Current gear, Upgrades and Level 60, from level 1.
+  Pre-Raid and Raid are only in PvE Gear.
+  In Upgrades and Level 60 you pick the specialization with one click, without touching the one in your route.
+  Your previous filters are kept in both.
+  Character
+  It keeps Talents, Spells and Class.
+  Battlegrounds
+  What is contested shows first, with how long it has been that way, and an arrow takes you to each objective.
+  To look at them before entering: the button in PvP Gear, the search or /ga campo.
+  Turn it off in Settings.
+
+Versión 10.2.4-visual-prueba04
+  Equipo de nivel 60 con el diseño nuevo, resumen al salir de una mazmorra y sugerencias de qué te conviene hacer. Provisional: probado en simulación, no en Forever.
+  ¿Qué me conviene ahora?: Guía › Ahora te da hasta tres sugerencias, cada una con su motivo: una mejora que ya llevas, una mazmorra, algo que entregar o reparar.
+  Resumen al salir de una mazmorra: Jefes que han caído, misiones por entregar con su flecha y el botín que te llevas. Si mueres y sales como fantasma, espera a que termines.
+  Equipo de nivel 60: La planificación usa ya las mismas fichas, filas y filtros que el resto del addon.
+  Mazmorras y bandas
+  Cuatro grupos que se pliegan: recomendadas para ti, de tu nivel, anteriores y superiores. Cada una dice qué ganas.
+  En Acceso, lo que conviene mirar antes de entrar: misiones, llave, bolsas y durabilidad.
+  Lo que conviene llevar sale con iconos, y los consejos, el recorrido y los enemigos se abren con un clic.
+  Si mueres y vuelves a por tu cuerpo, el modo mazmorra recuerda los jefes que ya habían caído.
+  Equipo
+  En Mejoras, cada sitio se pliega con un clic en su nombre, y «Recoger todo» deja solo los nombres.
+  El comparador dice «mejor» cuando una pieza mejora de verdad la tuya, y solo duda si perderías un efecto que no se puede medir.
+  Reputación
+  Las facciones salen en los mismos grupos que en el juego y se pliegan con un clic.
+  Oro
+  Qué vender enseña cada profesión con su icono y se pliega con un clic.
+  Talentos
+  Comparar a 60 enseña con iconos lo que te falta y lo que te sobra.
+  Favoritos
+  Una estrella en objetos, recetas y mazmorras. Los tienes juntos en Guía › Ahora.
+  Moverte por la ventana
+  Una flecha junto al nombre de la sección vuelve a la anterior, donde la dejaste. Al reconectar, la sección vuelve con su pestaña.
+  Un jefe se ve en el mapa y un objeto abre la mazmorra, la profesión o la reputación de donde sale.
+  Level 60 gear with the new design, a summary when you leave a dungeon and suggestions on what to do next. Provisional: tested in a simulation, not in Forever.
+  What should I do now?: Guide › Now gives you up to three suggestions, each with its reason: an upgrade you already carry, a dungeon, something to turn in or repair.
+  Summary when you leave a dungeon: Bosses killed, quests to turn in with their arrow and the loot you brought out. If you die and leave as a ghost, it waits until you finish.
+  Level 60 gear: Planning now uses the same cards, rows and filters as the rest of the addon.
+  Dungeons and raids
+  Four groups that fold: recommended for you, your level, below and above. Each dungeon says what you gain.
+  Under Access, what to check before you go in: quests, key, bags and durability.
+  What to bring shows as icons, and tips, route and enemies open with a click.
+  If you die and run back to your body, dungeon mode remembers the bosses already down.
+  Gear
+  Under Upgrades, each place folds with a click on its name, and «Collapse all» leaves only the names.
+  The comparison says «better» when an item really beats yours, and only hesitates if you would lose an effect it cannot measure.
+  Reputation
+  Factions come in the same groups as in the game and fold with a click.
+  Gold
+  What to sell shows each profession with its icon and folds with a click.
+  Talents
+  Compare at 60 shows with icons what you are missing and what is extra.
+  Favorites
+  A star on items, recipes and dungeons. They are all together in Guide › Now.
+  Moving around
+  An arrow next to the section name takes you back to the previous one, where you left it. After relogging, the section comes back on the same tab.
+  A boss opens on the map, and an item opens the dungeon, profession or reputation it comes from.
+
+Versión 10.2.4-visual-prueba03
+  Las vistas del addon con el diseño nuevo de Mazmorras y bandas. Provisional: probado en simulación, no en Forever.
+  Mazmorras y bandas de un vistazo: Icono, tu avance y cuántas misiones llevas hechas en cada una, sin abrir nada. Salen siempre todas, seas de la facción que seas.
+  Todo con la misma ficha: Equipo, Talentos, Hechizos, Profesiones, Reputación, Oro y Cuenta: arriba lo importante, debajo la lista, y un botón que te lleva.
+  Modo mazmorra con vuelta atrás: Si pulsas Salir, en la ficha de la mazmorra y en la guía sale un botón para volver, sin reconectar.
+  Guía
+  La tarjeta del paso enseña el retrato, la distancia y un botón para ir. Los pasos siguientes salen con su icono.
+  Mazmorras y bandas
+  Lista por niveles con icono, avance y misiones hechas. Dentro, el camino de cada jefe, las misiones y el botín.
+  Aparecen todas las mazmorras, también Sima Ígnea para la Alianza y Las Mazmorras para la Horda.
+  El modo mazmorra, la ventana compacta y la franja tienen el diseño nuevo.
+  Personaje
+  Equipo enseña el muñeco con cada ranura y separa lo que puedes mejorar ya. Talentos y Hechizos dicen lo siguiente que toca.
+  Clase ordena las misiones por lo que puedes hacer a tu nivel.
+  Mundo
+  Profesiones enseña lo que toca ahora y cuántos materiales te faltan. Exploración junta misiones, vuelos y zonas.
+  Cuenta
+  Un personaje por fila, con sus bolsas en cuadrícula. La colección enseña en gris lo que te falta.
+  En Grupo ves la cara de cada compañero y por qué paso va.
+  Ajustes
+  Cada tema se ve en pequeño antes de elegirlo, y los automatismos son interruptores.
+  Every view of the addon with the new Dungeons and raids design. Provisional: tested in a simulation, not in Forever.
+  Dungeons and raids at a glance: Icon, progress and how many quests you've done in each, without opening anything. All of them always show, whatever your faction.
+  The same card everywhere: Gear, Talents, Spells, Professions, Reputation, Gold and Account: what matters on top, the list below, and a button that takes you there.
+  Dungeon mode with a way back: If you press Leave, a button on the dungeon card and in the guide brings it back, with no relogging.
+  Guide
+  The step card shows the portrait, the distance and a button to go. The next steps have their icon.
+  Dungeons and raids
+  List by level with icon, progress and quests done. Inside, the path to each boss, the quests and the loot.
+  Every dungeon shows up, including Ragefire Chasm for the Alliance and The Stockade for the Horde.
+  Dungeon mode, the compact window and the strip have the new design.
+  Character
+  Gear shows the paper doll with each slot and sets apart what you can upgrade now. Talents and Spells say what comes next.
+  Class sorts the quests by what you can do at your level.
+  World
+  Professions shows what to do now and how many materials you're missing. Exploration brings together quests, flights and zones.
+  Account
+  One character per row, with its bags in a grid. The collection shows what you're missing in grey.
+  Group shows each companion's face and which step they're on.
+  Settings
+  Each theme shows a small preview before you pick it, and automations are switches.
+
+Versión 10.2.3-alpha-integracion1
+  Primera versión de integración de la 10.2.3: suma a la 10.2.2 las mejoras de profesiones y economía y las de calidad técnica. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.2-alpha-integracion1», que sigue más abajo. No cambia rutas, experiencia, coordenadas ni jefes.
+  Profesiones
+  Recetas con el nombre inglés del juego en 12 casos, como Rough Sharpening Stone, Coarse Dynamite o Brilliant Smallfish.
+  Pellejo curado ligero se aprende a 30, y Contacto de plata da 5 unidades.
+  Con el banco cerrado, la compra estimada dice cuántas unidades de cada material viste en el banco de este personaje y cuándo. No las descuenta: abre el banco para contarlas.
+  Las especializaciones de Ingeniería, Peletería y Herrería se reconocen también por su hechizo, aunque el nombre no coincida con el del juego.
+  /ga compararplanes usa tu precio guardado y, si no hay, el precio de vendedor conocido de 87 materiales, y dice cuántos lo llevan. Nunca inventa un precio de subasta.
+  Novedades
+  La pestaña enseña las versiones más recientes, y todas las que haya desde la última que usaste. Las anteriores se abren con la línea del final: ya no se crean unas 3.000 líneas de texto cada vez.
+  Idioma
+  Con la guía en inglés, el botín del buscador dice la mazmorra en inglés, y buscar en inglés ya no encuentra palabras españolas de esa descripción.
+  First 10.2.3 integration build: adds the professions and economy and the technical quality improvements to 10.2.2. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.2-alpha-integracion1», listed below. No change to routes, experience, coordinates or bosses.
+  Professions
+  Recipes show the game's English name in 12 cases, such as Rough Sharpening Stone, Coarse Dynamite or Brilliant Smallfish.
+  Cured Light Hide is learnt at 30, and Silver Contact makes 5.
+  With the bank closed, the estimated shopping list says how many of each material you saw in this character's bank, and when. They are not subtracted: open the bank to count them.
+  Engineering, Leatherworking and Blacksmithing specialisations are also recognised by their spell, even when the name does not match the game's.
+  /ga compararplanes uses your saved price and, if there is none, the known vendor price of 87 materials, and says how many have one. It never makes up an auction price.
+  News
+  The tab shows the latest versions, plus every one since the last you used. Older ones open from the line at the bottom: about 3,000 text lines are no longer created each time.
+  Language
+  With the guide in English, catalogue loot names the dungeon in English, and English searches no longer match Spanish words in that description.
+
+Versión 10.2.2-alpha-integracion1
+  Primera versión de integración de la 10.2.2: une el leveo, el equipo y los talentos, y la Alpha 2 de mazmorras y bandas. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.1-alpha1», que sigue más abajo. No mueve ningún jefe de los mapas.
+  Un guardado de la 10.0.1 ya no deja la guía sin ruta al entrar con un personaje de nivel alto.
+  Leveo
+  Veintidós grupos de misiones cercanas se hacen juntos: en Normal, unos nueve viajes entre zonas y dos cruces de continente menos por personaje.
+  Los pasos sueltos de vuelos, compras y viajes se dan por hechos solos.
+  Una misión extra a medias, muy por debajo de tu nivel, ya no te manda a sus objetivos; si está lista, sigue diciéndote dónde entregarla.
+  Treinta y cinco niveles mínimos de misión, según el cliente de Forever.
+  Si el PNJ del paso no te ofrece la misión, la guía lo dice y puedes continuar con «Siguiente».
+  Avisa de una misión de la zona cuya recompensa mejora tu equipo. En «Solo ruta» no sale.
+  Un aviso y «Antes de salir» dicen qué misiones de mazmorra recoger antes de entrar y qué entregar al volver. Las mazmorras siguen siendo opcionales.
+  La tarjeta de tu nivel dice si la entrada de una mazmorra pilla de camino en tu tramo o en cuál pasarás por allí.
+  «Antes de salir» también cuenta tus vendas, la profesión que está cerca de su tope y, desde el nivel 48, los accesos a banda que puedes adelantar.
+  Talentos
+  «Poner talentos» reconoce además los nombres que da el cliente de Forever en español.
+  En Especialización puedes elegir, para tu rama, el plan de la guía o uno de leveo en solitario o en mazmorras. El de la guía sigue siendo el de siempre.
+  Cada especialización dice para qué conviene, y la recomendada depende de tu estilo de ruta.
+  Cada punto dice qué pide y cuántos llevas en cada rama.
+  «Ahora» explica para qué sirve el siguiente talento y qué otros valen. Solo te aconseja reasignar si con tus puntos ya no llegas al talento final del plan.
+  En la pestaña Talentos, una tarjeta plegada compara tus puntos con las configuraciones completas de nivel 60 para bandas, mazmorras y JcJ. No pone ningún talento.
+  Equipo
+  «Mejor a tu nivel» conoce las recompensas de 739 misiones (antes 195), además de las de mazmorra, y más piezas fabricadas y de vendedor o reputación.
+  Tener una especialización de fabricación, tener otra o no saberlo son tres respuestas distintas.
+  «Equipo útil» ordena las mazmorras por puestos que mejoran, no por número de piezas.
+  Pre-banda: 50 piezas nuevas y otro orden en 14 puestos, medido con los talentos nuevos. La ayuda de cada puesto enseña hasta tres alternativas y lo que cuesta conseguirlas.
+  El anillo de Don Julio pide Exaltado con tu bando de Alterac.
+  Mazmorras y bandas
+  Recorrido dibujado en 85 de las 87 plantas: 73 enteros y 12 a los que falta algún tramo. La Cumbre de Roca Negra Superior ya tiene los suyos.
+  8 misiones de mazmorra nuevas y 45 que solo salían para una facción y ya salen para las dos. Cada una dice qué hay que hacer antes, a quién se entrega y si te toca por nivel, clase, profesión o reputación.
+  Las misiones salen por el orden que aprovecha mejor la visita: primero las que ya puedes coger y al final las hechas.
+  Los enemigos salen agrupados por lo que hay que hacer con ellos: cortar, disipar, controlar, huir de ellos o matarlos primero.
+  Unos 300 consejos nuevos para tanque, sanador y daño, y el orden de las salas en todas las mazmorras y bandas abiertas.
+  «Preparación» suma qué llevar: disipaciones, cortes, resistencias y llaves que de verdad se usan dentro.
+  Botín de Cima Hyjal, Cavernas del Túmulo y Onyxia comparado con miles de muertes en Forever. Onyxia ya no enseña los nueve cascos de conjunto de Classic: en su lugar caen los tres yelmos corruptos.
+  Rey Op ya tiene botín, con [?], y consejos. Siete objetos de Classic que nadie ha visto caer en Forever vuelven a llevar [?].
+  First 10.2.2 integration build: brings together levelling, gear and talents, and the dungeons and raids Alpha 2. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.1-alpha1», listed below. No boss moves on the maps.
+  A 10.0.1 save no longer leaves the guide without a route when you log in with a high-level character.
+  Levelling
+  Twenty-two groups of nearby quests are done together: in Normal, about nine fewer zone trips and two fewer continent crossings per character.
+  The loose flight, shopping and travel steps complete themselves.
+  A half-done extra quest far below your level no longer sends you to its objectives; if it is ready, the guide still tells you where to turn it in.
+  Thirty-five quest minimum levels, as the Forever client gives them.
+  If the step's NPC does not offer the quest, the guide says so and you can continue with «Next».
+  It points out a quest in the zone whose reward is an upgrade for you. Not shown in «Route only».
+  A notice and «Before leaving» say which dungeon quests to pick up before going in and what to turn in afterwards. Dungeons remain optional.
+  The card for your level says whether a dungeon entrance is on your way in this section, or in which one you will pass by.
+  «Before leaving» also counts your bandages, the profession close to its cap and, from level 48, the raid access steps you can get ahead on.
+  Talents
+  «Place talents» also recognizes the names the Forever client gives in Spanish.
+  Under Specialization you can pick, for your spec, the guide plan or a solo or dungeon leveling plan. The guide plan is still the default.
+  Each specialization says what it suits, and the recommended one depends on your route style.
+  Each point says what it needs and how many you have in each tree.
+  «Now» explains what the next talent does and which others also work. It only suggests a reset if your points can no longer reach the plan's final talent.
+  In the Talents tab, a folded card compares your points with complete level 60 builds for raids, dungeons and PvP. It does not place any talent.
+  Gear
+  «Best at your level» knows the rewards of 739 quests (195 before), plus the dungeon ones, and more crafted, vendor and reputation pieces.
+  Having a crafting specialization, having another one or not knowing are three different answers.
+  «Useful gear» orders dungeons by slots that improve, not by number of pieces.
+  Pre-raid: 50 new pieces and a new order in 14 slots, measured with the new talents. Each slot's tooltip shows up to three alternatives and what they cost to get.
+  Don Julio's ring asks for Exalted with your Alterac faction.
+  Dungeons and raids
+  Route drawn on 85 of the 87 floors: 73 complete and 12 missing some stretch. Upper Blackrock Spire now has its own.
+  8 new dungeon quests, and 45 that only showed for one faction now show for both. Each one says what comes first, who takes it and whether your level, class, profession or reputation allows it.
+  Quests are listed in the order that makes the most of a visit: first the ones you can pick up now, last the ones already done.
+  Enemies are grouped by what to do about them: interrupt, dispel, control, avoid or kill first.
+  About 300 new tips for tank, healer and damage, and the room order in every open dungeon and raid.
+  «Preparation» adds what to bring: dispels, interrupts, resistances and keys that are really used inside.
+  Loot of Hyjal Summit, Barrow Deeps and Onyxia checked against thousands of Forever kills. Onyxia no longer lists the nine Classic set helms: the three corrupted helms drop instead.
+  King Op now has loot, marked [?], and advice. Seven Classic items nobody has seen drop in Forever carry [?] again.
+
+Versión 10.2.1-alpha1
+  Primera versión de pruebas de la 10.2.1: une las mejoras de leveo, el equipo de Pre-banda medido y la Alpha 3 de mazmorras y bandas. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.0-alpha-integracion3», con la entrada de Cima Hyjal y los arreglos críticos de leveo, que sigue más abajo. No mueve ningún jefe de los mapas.
+  Leveo
+  Horda: el paso que solo se cumple dentro del Templo de Atal'Hakkar es opcional, para no frenar a quien juega en solitario.
+  La posada recomendada está en la zona a la que vas, no en la de las misiones opcionales.
+  El instructor solo se recomienda cuando hay algo que aprender.
+  Con el juego en español, «Poner talentos» ya no se para a medias en Druida, Cazador, Sacerdote, Pícaro, Chamán y Brujo.
+  Equipo
+  Pre-banda: 193 piezas nuevas de 113 objetos, con las mismas estadísticas en WoWSims Forever y en ForeverDB, y 50 puestos ordenados según lo medido.
+  Cada pieza de Pre-banda dice si es fácil de conseguir, de dificultad media, difícil o si depende del azar.
+  «Mejor a tu nivel» tiene en cuenta las recompensas de 167 misiones de mazmorra.
+  Salen 13 candidatos que eran de otro papel, como Hand of Justice en los sanadores, y Blackhand's Breadth en Chamán restauración y Paladín sagrado.
+  Mazmorras y bandas
+  Recorrido dibujado en 83 de las 87 plantas (antes 37): 61 enteros y 22 a los que falta algún tramo, que el mapa llama «recorrido parcial».
+  La ayuda de cada recorrido dice hasta qué punto lo confirman las posiciones de Classic.
+  En «Jefes y botín», una fila nueva despliega la preparación, el orden de las salas, los enemigos y patrullas y las recetas que sueltan.
+  Consejos para tanque, sanador y daño en casi todos los jefes de las mazmorras y de las tres bandas abiertas, con los cambios que publicó Blizzard hasta el 18 de diciembre.
+  600 objetos nuevos en las listas de botín, cada uno con su fuente, y 15 encuentros raros o invocados que faltaban. Salen 68 atribuciones que solo eran botín general del mundo o estaban en el jefe equivocado.
+  Las habilidades de un jefe dicen si se han visto en Forever, si las cita una guía de Forever o si vienen de Classic.
+  21 misiones más, el nivel desde el que se aceptan y cuáles se pueden compartir.
+  Diecisiete jefes que no tenían marca ya salen en el mapa, entre ellos Lord Pythas, Skum, Meshlok y Pusillín.
+  Entrada corregida: Ciudad de Dalaran.
+  First 10.2.1 test build: brings together the levelling improvements, the measured pre-raid gear and the dungeons and raids Alpha 3. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.0-alpha-integracion3», with the Hyjal Summit entrance and the critical levelling fixes, listed below. No boss moves on the maps.
+  Levelling
+  Horde: the step that can only be done inside the Temple of Atal'Hakkar is optional, so solo players are not held back.
+  The recommended inn is in the zone you are heading to, not the one with the optional quests.
+  The trainer is only recommended when there is something to learn.
+  With the game in Spanish, «Place talents» no longer stops halfway for Druid, Hunter, Priest, Rogue, Shaman and Warlock.
+  Gear
+  Pre-raid: 193 new pieces from 113 items, with the same stats in WoWSims Forever and ForeverDB, and 50 slots ordered by measurement.
+  Each pre-raid piece says whether it is easy to get, medium, hard or down to luck.
+  «Best at your level» takes into account the rewards of 167 dungeon quests.
+  13 candidates meant for another role are gone, such as Hand of Justice for healers, and Blackhand's Breadth for Restoration Shaman and Holy Paladin.
+  Dungeons and raids
+  Route drawn on 83 of the 87 floors (37 before): 61 complete and 22 missing some stretch, which the map calls a «partial route».
+  The tooltip of each route says how far Classic positions back it up.
+  In «Bosses and loot», a new row opens the preparation, the room order, the enemies and patrols and the recipes they drop.
+  Tank, healer and damage advice for nearly every boss in the dungeons and the three open raids, with the changes Blizzard published up to 18 December.
+  600 new items in the loot lists, each with its source, and 15 rare or summoned encounters that were missing. 68 attributions that were just general world drops or sat on the wrong boss are gone.
+  Boss abilities say whether they were seen in Forever, cited by a Forever guide or come from Classic.
+  21 more quests, the level you can accept them from and which ones can be shared.
+  Seventeen bosses that had no marker now show on the map, among them Lord Pythas, Skum, Meshlok and Pusillin.
+  Corrected entrance: City of Dalaran.
+
+Versión 10.2.0-alpha-integracion3
+  Tercera versión de integración de la 10.2.0: une en un solo addon las mejoras de leveo, los mapas Alpha 4, el equipo definitivo y las profesiones P-R58.3. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.0-alpha-integracion2» y de «10.2.0-mapas-alpha4», que siguen más abajo.
+  Leveo
+  La guía reconoce una ruta de vuelo nueva aunque no llegues a abrir el mapa de vuelo; con eso la ruta de la Horda se completa entera.
+  Si abandonas la misión de un paso, te lo saltas y entregas el resto, «Siguiente» ya no se queda atascado en ese paso.
+  Los 84 destinos de clase de Ventormenta señalan el sitio correcto en el mapa de Forever.
+  Once misiones guía ya no salen cuando ya tienes la misión a la que llevan.
+  Nombres ingleses de PNJ y títulos de misión iguales que en la base de datos de Forever.
+  Si haces algunas misiones por tu cuenta, la guía ya no se salta otras que tenías pendientes.
+  Con el diario lleno, la guía ya no se queda parada en «faltan huecos».
+  El código de progreso copiado durante una salida conjunta ya se puede importar.
+  Equipo
+  Pícaro Asesinato: Distracting Dagger como primera opción de la mano izquierda antes de banda, con su fuente (WoWSims Forever).
+  Las piezas de sello de banda avisan del canje y de lo demás que pide la misión, sin consultar al cliente al pasar el ratón.
+  Tres procedencias de la lista de Pre-banda corregidas.
+  Mazmorras y bandas
+  La entrada de Cima Hyjal pasa a (90, 33) en el Monte Hyjal, según Warcraft Tavern y QuestieDB.
+  Profesiones
+  Alquimia: la Poción excelente de maná pide la mitad de Solea y Carolina, según los datos de Forever.
+  Herrería: Piedra de pulir basta con su nombre correcto, y Botas de bronce férreas y Piedrafuerte pesada en su tramo.
+  Cocina: el Omelet curiosamente sabroso pide el Huevo de raptor correcto.
+  Si el juego confirma tus ventajas de profesión Legacy, la tarjeta del tramo dice cuántas tienes activas. Es opcional y no cambia el plan.
+  Third 10.2.0 integration build: one addon with the levelling improvements, Alpha 4 maps, final gear and P-R58.3 professions. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.0-alpha-integracion2» and «10.2.0-mapas-alpha4», listed below.
+  Levelling
+  The guide spots a newly learned flight path even if you never open the flight map; this completes the whole Horde route.
+  If you abandon a step's quest, skip that step and hand in the rest, «Next» no longer gets stuck on it.
+  The 84 class destinations in Stormwind point to the right place on the Forever map.
+  Eleven lead-in quests no longer show up once you already have the quest they lead to.
+  English NPC names and quest titles match the Forever database.
+  If you do some quests on your own, the guide no longer skips others you still had pending.
+  With a full quest log, the guide no longer gets stuck on «not enough slots».
+  A progress code copied during a group outing can now be imported.
+  Gear
+  Assassination Rogue: Distracting Dagger as the first pre-raid off-hand choice, with its source (WoWSims Forever).
+  Raid token pieces mention the exchange and whatever else the quest asks for, without querying the client on hover.
+  Three pre-raid list sources corrected.
+  Dungeons and raids
+  The Hyjal Summit entrance moves to (90, 33) on Mount Hyjal, per Warcraft Tavern and QuestieDB.
+  Professions
+  Alchemy: Superior Mana Potion asks for half the Sungrass and Blindweed, per the Forever data.
+  Blacksmithing: Rough Grinding Stone under its right name, plus Rough Bronze Boots and Heavy Weightstone in their stretch.
+  Cooking: Curiously Tasty Omelet asks for the right Raptor Egg.
+  If the game confirms your Legacy profession perks, the stretch card says how many are active. Optional; it does not change the plan.
+
+Versión 10.2.0-alpha-integracion2
+  Segunda versión de integración de la 10.2.0: solo corrige incidencias de la primera. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.0-alpha-integracion1», que sigue más abajo.
+  Correcciones
+  Las mejoras de equipo que salen de una misión nombran el tramo como la pestaña Guía («Nivel 12–18» en vez del título antiguo).
+  Second 10.2.0 integration build: it only fixes issues found in the first one. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.0-alpha-integracion1», listed below.
+  Fixes
+  Gear upgrades that come from a quest name the stretch like the Guide tab («Level 12–18» instead of the old title).
+
+Versión 10.2.0-alpha-integracion1
+  Primera versión de integración de la 10.2.0: une en un solo addon las correcciones de leveo, el equipo de nivel 60 y los mapas. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.0-alpha1» y de «10.2.0-mapas-alpha3» a «10.2.0-mapas-alpha1», que siguen más abajo, y las correcciones de leveo de la 10.1.5.
+  Leveo
+  «Paso 3 de 9» cuenta solo lo que tu personaje puede hacer, igual en la ventana, la compacta y la franja.
+  «Siguiente», «Atrás», el avance automático y las listas de próximos pasos siguen el mismo recorrido.
+  Las opcionales se hacen agrupadas antes de salir de cada zona. Si vas corto de nivel, la guía busca otra zona con misiones de tu nivel.
+  Si empiezas tarde o te saltas un paso, la guía recupera la misión que lo desbloquea.
+  Rápida, Normal, Completa y Mazmorras dan recorridos distintos.
+  Clarofluvial y Monte Hyjal entran como opcionales.
+  Los títulos dicen «Nivel XX–XX» y debajo las zonas reales del tramo, con la actual marcada.
+  First integration build of 10.2.0: brings the levelling fixes, level 60 gear and the maps together in a single addon. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.0-alpha1» and in «10.2.0-mapas-alpha3» to «10.2.0-mapas-alpha1», listed below, plus the 10.1.5 levelling fixes.
+  Levelling
+  «Step 3 of 9» only counts what your character can do, the same in the window, the compact view and the strip.
+  «Next», «Back», auto-advance and the upcoming-steps lists follow the same path.
+  Optional quests are grouped before you leave each zone. If you are short on level, the guide looks for another zone with quests for your level.
+  If you start late or skip a step, the guide brings back the quest that unlocks it.
+  Fast, Normal, Full and Dungeons now give different paths.
+  Riverglades and Mount Hyjal are added as optional zones.
+  Titles read «Level XX–XX», with the section's actual zones underneath and the current one highlighted.
+
+Versión 10.2.0-alpha1
+  Equipo de nivel 60: la guía dice si puedes conseguir cada pieza y cómo. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.1.5-alpha1», que sigue más abajo.
+  Equipo
+  Al pasar el ratón por un objetivo de nivel 60 ves qué te falta para conseguirlo: bando, reputación, profesión, misión previa o banda. Si se puede encargar o comprar, también lo dice.
+  En Pre-banda, una pieza que exige banda o es del otro bando deja su sitio a otra que sí puedes conseguir, con el motivo. Black Dragonscale Boots e Idol of Health ya no salen: las dos dependen de una banda.
+  Los objetivos salen con su nombre aunque el juego todavía no los haya cargado, y pasan solos al nombre de tu idioma.
+  Las notas de cada objetivo dan el nivel y los efectos que las fuentes ya confirman, en vez de señalar la duda.
+  Level 60 gear: the guide tells you whether you can get each piece, and how. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.1.5-alpha1», listed below.
+  Gear
+  Hover over a level 60 target to see what you still need to get it: faction, reputation, profession, previous quest or raid. It also says when another player can craft or sell it.
+  In Pre-raid, a piece that needs a raid or belongs to the other faction gives way to one you can get, with the reason. Black Dragonscale Boots and Idol of Health are gone: both depend on a raid.
+  Targets show their name even before the game has loaded them, and switch to the name in your language on their own.
+  Each target's notes give the item level and effects the sources now confirm instead of pointing out the doubt.
+
+Versión 10.2.0-mapas-alpha4
+  Cuarta versión de pruebas de los mapas de la 10.2.0: mazmorras y bandas repasadas una por una. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.0-mapas-alpha3», que sigue más abajo. No mueve ningún jefe de los mapas.
+  Mazmorras y bandas
+  Más de 450 objetos nuevos en las listas de botín, vistos en Forever, y sin los 23 que estaban en un jefe equivocado, como los del General Drakkisath en Lord Valthalak.
+  Ocho encuentros que faltaban: Ribbly, Plugger, Los Siete, la princesa Moira, Mor Pezuña Gris, Isalien, Lord Hel'nurath y el Forjador de martillos carmesí.
+  70 misiones de mazmorra más, con quién las da, sus coordenadas y el nivel mínimo.
+  Al pasar el ratón por un jefe se ven sus habilidades y qué hace cada papel: tanque, sanador, cuerpo a cuerpo y distancia. Pone cuáles se han visto en Forever.
+  Cada mazmorra dice desde qué nivel se puede entrar y qué enemigos vigilar.
+  Recorrido dibujado en 37 plantas. El botón «Recorrido» del mapa quita o pone la línea. Las otras 50 no lo llevan porque el camino no está acreditado.
+  Niveles de nueve mazmorras y entradas de otras diez puestos al día.
+  Nombres ingleses de siete jefes corregidos con los del juego.
+  Fourth test build of the 10.2.0 maps: every dungeon and raid reviewed. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.0-mapas-alpha3», listed below. No boss moves on the maps.
+  Dungeons and raids
+  More than 450 new items in the loot lists, seen in Forever, and without the 23 listed on the wrong boss, such as General Drakkisath's on Lord Valthalak.
+  Eight missing encounters: Ribbly, Plugger, The Seven, Princess Moira, Mor Grayhoof, Isalien, Lord Hel'nurath and the Crimson Hammersmith.
+  70 more dungeon quests, with their giver, coordinates and minimum level.
+  Hover a boss to see its abilities and what each role does: tank, healer, melee and ranged. It says which ones were seen in Forever.
+  Each dungeon shows the level you can enter from and which enemies to watch.
+  Route drawn on 37 floors. The «Route» button on the map hides or shows the line. The other 50 have none because the path is not backed by a source.
+  Updated levels for nine dungeons and entrances for ten.
+  English names of seven bosses corrected to match the game.
+
+Versión 10.2.0-mapas-alpha3
+  Tercera versión de pruebas de los mapas de la 10.2.0. Las 87 plantas tienen ya dibujo propio. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.0-mapas-alpha2», que sigue más abajo. No cambia ninguna posición de jefe, entrada o escalera.
+  Mapas
+  Las dos plantas de la Prisión de Alcaz y las seis del Bastión Faucenegra están dibujadas con el estilo de los demás mapas.
+  Al elegir un jefe que comparte marca con otro, como Gyth, se abre la planta donde está esa marca.
+  Si falta la imagen de un mapa, la guía lo avisa y deja las marcas a la vista.
+  Con la guía en inglés, los títulos y rótulos de los mapas antiguos también salen en inglés.
+  Third test build of the 10.2.0 maps. All 87 floors now have their own drawing. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.0-mapas-alpha2», listed below. No boss, entrance or stairs position changes.
+  Maps
+  Both floors of Alcaz Prison and all six of Blackmaw Hold are drawn in the style of the other maps.
+  Picking a boss that shares its mark with another one, such as Gyth, opens the floor with that mark.
+  If a map image is missing, the guide says so and keeps the marks visible.
+  With the guide in English, titles and labels on the older maps are in English too.
+
+Versión 10.2.0-mapas-alpha2
+  Segunda versión de pruebas de los mapas de la 10.2.0. Todos los mapas comparten ya el mismo estilo. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.2.0-mapas-alpha1», que sigue más abajo. No cambia ninguna posición de jefe, entrada o escalera.
+  Mapas
+  Las bandas, Scholomance y la primera planta de Uldaman están dibujadas con el estilo de los mapas clásicos.
+  La Excavación y las dos primeras plantas de la Cumbre superior ya tienen dibujo propio.
+  Sima Ígnea y Bancal del Creador llevan el mismo fondo, cartela y marcas que los demás.
+  Todas las calaveras son iguales.
+  Alcaz y Faucenegra siguen mostrando el minimapa del juego, con el marco y las marcas de los demás mapas.
+  Second test build of the 10.2.0 maps. All maps now share the same style. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.2.0-mapas-alpha1», listed below. No boss, entrance or stairs position changes.
+  Maps
+  The raids, Scholomance and the first floor of Uldaman are drawn in the style of the classic maps.
+  The Excavation Site and the first two floors of Upper Blackrock Spire now have their own drawing.
+  Ragefire Chasm and The Shaper's Terrace use the same background, title plate and marks as the rest.
+  All boss skulls look the same.
+  Alcaz and Blackmaw still show the game's minimap, with the frame and marks of the other maps.
+
+Versión 10.2.0-mapas-alpha1
+  Primera versión de pruebas de los mapas de la 10.2.0. Añade los mapas de las bandas y corrige los de las mazmorras. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.1.5-alpha1», que sigue más abajo.
+  Bandas
+  Las ocho bandas de la guía tienen mapa: Guarida de Onyxia, Núcleo de Magma, Guarida Alanegra, Zul'Gurub, las dos de Ahn'Qiraj, Cavernas del Túmulo y Cima Hyjal.
+  Cavernas del Túmulo y Cima Hyjal recuperan sus botones Mapa y Entrada.
+  Mazmorras
+  Prisión de Alcaz, Bastión Faucenegra, la parte superior de Cumbre de Roca Negra y la Excavación muestran el minimapa del propio juego con los jefes encima.
+  Scholomance y la primera planta de Uldaman están dibujadas de nuevo.
+  49 jefes estaban mal situados en los mapas, casi siempre con el nombre de otro. Se han corregido y 45 más tienen marca por primera vez.
+  Krol'dok y la Ciudad Sumergida ya marcan a sus jefes. Las posiciones siguen siendo orientativas.
+  First test build of the 10.2.0 maps. Adds the raid maps and corrects the dungeon ones. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.1.5-alpha1», listed below.
+  Raids
+  All eight raids in the guide have a map: Onyxia's Lair, Molten Core, Blackwing Lair, Zul'Gurub, both Ahn'Qiraj raids, Barrow Deeps and Hyjal Summit.
+  Barrow Deeps and Hyjal Summit get their Map and Entrance buttons back.
+  Dungeons
+  Alcaz Prison, Blackmaw Hold, Upper Blackrock Spire and the Excavation Site show the game's own minimap with the bosses on top.
+  Scholomance and the first floor of Uldaman have been redrawn.
+  49 bosses were misplaced on the maps, mostly under another boss's name. They are fixed, and 45 more are marked for the first time.
+  Krol'dok and the Drowned City now mark their bosses. Positions are still approximate.
+
+Versión 10.1.5-alpha1
+  Primera versión de pruebas de la 10.1.5: une las correcciones de la 10.1.1 (hasta su Alpha 11) con el desarrollo de equipo de nivel 60 de la 10.1.5. Provisional: sin pruebas en Forever.
+  Contenido
+  Incluye todo lo de «10.1.5-dev» y de «10.1.1-alpha11» a «10.1.1-alpha1», que siguen más abajo.
+  Equipo
+  En «Planificar nivel 60», los objetivos que reutilizan la lectura del cliente conservan su icono.
+  First 10.1.5 test build: combines the 10.1.1 fixes (up to its Alpha 11) with the 10.1.5 level 60 gear development. Provisional: not tested in Forever.
+  Contents
+  Includes everything in «10.1.5-dev» and in «10.1.1-alpha11» to «10.1.1-alpha1», listed below.
+  Gear
+  In “Plan level 60”, targets that reuse the client's reading keep their icon.
+
+Versión 10.1.5-dev
+  Desarrollo de equipo de nivel 60. Los objetivos siguen siendo provisionales.
+  En Ajustes > Avanzado > Datos puedes activar la auditoría de 678 objetos. Se pausa en combate y guarda las lecturas aparte. Puedes reanudarla o borrar solo sus datos.
+  La comparación conserva los atributos legibles si falla parte de la consulta. Verás los DPS calculados sin puntuar, posibles cambios de bonificación de conjunto y avisos sobre atributos en disputa y materiales de banda.
+  Los avisos de equipo consumen menos memoria. Al pasar el ratón por un objetivo, verás si las fuentes discrepan sobre su nivel, si algún efecto depende del enemigo o si la pieza de Hyjal puede requerir un canje.
+  Verás la especialización usada al comparar equipo. La guía reconoce más requisitos de nivel en español, comprueba las bonificaciones mixtas de daño y sanación y avisa si el cambio de pieza afecta a un encantamiento sin valorar.
+  El comparador revisa las dos columnas del tooltip y reconoce más bonificaciones fijas sin sumarlas dos veces. Si una pieza tarda en cargar, la guía vuelve a comprobar la recompensa mientras el diálogo siga abierto.
+  El tooltip, el botín y las recompensas comparan las mismas piezas. Verás cuándo faltan datos y cuándo solo se puede calcular una parte de la puntuación. Una moneda distingue la recompensa sugerida para vender.
+  El comparador comprueba objetivos completos de nivel 60 y distingue las piezas equipadas de las que están en las bolsas cuando dispone de lecturas verificadas. El cálculo interno de costes JcJ separa honor, marcas y sellos y descuenta las copias disponibles de cada arma. Una oferta sin verificar deja el coste pendiente. El motor distingue las bonificaciones compartidas al cambiar de conjunto y deja pendientes las reglas de acumulación desconocidas.
+  La guía reutiliza el nombre, el enlace y la calidad leídos del cliente al mostrar los objetivos. Al planificar desde el nivel 1, verás cuándo un arma de dos manos deja sin uso la mano secundaria.
+  El motor comprueba las combinaciones de armas, los efectos de conjunto y el contexto de los límites antes de comparar. Las configuraciones con datos incompletos quedan pendientes.
+
+Version 10.1.5-dev
+  Level 60 gear in development. Targets remain provisional.
+  In Settings > Advanced > Data you can start an optional audit of 678 items. It pauses in combat and stores readings separately. You can resume it or delete only its data.
+  Gear comparisons keep readable stats when a query is incomplete. You can see calculated DPS without scoring it, possible changes in set bonuses, and notes on disputed stats and raid materials.
+  Gear notices use less memory. Hover over a gear target to see conflicting item levels, effects that depend on the enemy type, and possible token exchanges in Hyjal.
+  Gear comparisons show the specialization used, recognize more level requirements in Spanish, check mixed healing and damage bonuses, and flag unscored enchantment changes.
+  Gear comparisons check both tooltip columns and recognize more permanent bonuses without double counting. If an item takes time to load, the guide checks the reward again while the dialogue is open.
+  Tooltips, loot and quest rewards compare the same items. You can see when data is missing or only part of the score can be calculated. A coin marks the reward suggested for sale.
+  The comparison engine checks full level 60 sets and distinguishes equipped pieces from those in bags when verified readings are available. The internal PvP cost calculation tracks honor, marks and seals separately and accounts for each weapon copy you already own. Unverified offers leave the cost pending. The engine tracks shared bonuses when switching sets and leaves unknown stacking rules pending.
+  The guide reuses the name, link and quality read from the client when displaying targets. When planning from level 1, you can see when a two-handed weapon leaves no room for an off-hand item.
+  The engine checks weapon combinations, set effects and the context of stat caps before comparing gear. Incomplete configurations remain pending.
+
+Versión 10.1.1-alpha11
+  Undécima versión de pruebas de la 10.1.1: correcciones pequeñas encontradas al ampliar las pruebas a todas las clases y razas.
+  Avisos
+  «¡Objetivo listo!» dice a quién entregar la misión, y ya no nombra a veces una entregada.
+  A los brujos les dice que consigan fragmentos de alma con Drenar alma, no que los compren.
+  Los avisos de comida, reactivos, munición y piedra de hogar salen también si el juego solo trae sus funciones nuevas de objetos.
+  Si el juego rechaza los talentos y deja cambios sin aplicar, la guía dice qué hacer.
+  Con talentos tuyos que la guía no conoce, el plan ya no se queda a medias. «Poner talentos» lo dice cuando no puede leer tu árbol.
+  Pantalla
+  Los títulos en mayúsculas ponen también las tildes y la ñ.
+  En Exploración, pulsar una zona de «Tu viaje» vuelve a enseñar sus misiones.
+  «Restablecer esta pestaña» deja como al principio todos sus ajustes.
+  Los druidas Skyborne ven Forma acuática y Curar veneno en los filtros de Hechizos, y los brujos, Invocar íncubo.
+  Los kilómetros llevan coma decimal en español.
+  Guardado
+  Si el guardado tiene campos dañados, los paneles de sección y de resumen ya no dan error.
+  Eleventh 10.1.1 test build: small fixes found while extending the tests to every class and race.
+  Notices
+  «Objective ready!» says who to turn the quest in to, and no longer names one you already turned in.
+  Warlocks are told to get soul shards with Drain Soul instead of buying them.
+  The food, reagent, ammo and hearthstone notices also work if the game only has its new item functions.
+  If the game rejects your talents and leaves changes unapplied, the guide says what to do.
+  With talents of yours that the guide doesn't know, the plan no longer stops halfway. The button that places your talents says so when it can't read your tree.
+  Display
+  In English, words that were still in Spanish are now translated, five new dungeons use their official names and your pet's happiness is no longer swapped.
+  In Exploration, clicking a zone in «Your journey» shows its quests again.
+  «Reset this tab» restores all of its settings.
+  Skyborne druids see Aquatic Form and Cure Poison in the Spells filters, and warlocks see Summon Incubus.
+  Saved data
+  If the saved data has damaged fields, the section and summary panels no longer show an error.
+
+Versión 10.1.1-alpha10
+  Décima versión de pruebas de la 10.1.1: los textos largos ya no se cortan en Equipo, la Guía y Grupo, y dos mapas de mazmorra ocupan la mitad.
+  Textos
+  Si no caben en su sitio, el nombre de un objeto recomendado o de una misión, los títulos de Equipo y el paso de tus compañeros siguen en otra línea en vez de cortarse; el título de la sección baja un poco la letra. Los resúmenes recortados ya no acaban a veces en un cuadro raro. La nota de «Me falta XP» ya no se sale de la ventana estrecha.
+  Mapas
+  Los dibujos de la Sima Ígnea y del Bancal del Creador se guardan comprimidos, como los demás: mismo tamaño y mismas posiciones, y la descarga instalada ocupa 1 MB menos.
+  Rutas propias
+  Volver de una ruta propia a la guía ya no pierde el paso en que la dejaste ni tus notas, aunque sigas con la ventana abierta antes de recargar.
+  Tenth 10.1.1 test build: long texts are no longer cut off in Gear, the Guide and Group, and two dungeon maps take half the space.
+  Texts
+  When they do not fit, the name of a recommended item or a quest, the Gear titles and your companions' step continue on another line instead of being cut off; the section title uses slightly smaller letters. Shortened summaries no longer end in an odd box sometimes. The «I need XP» note no longer runs out of a narrow window.
+  Maps
+  The Ragefire Chasm and Maker's Terrace drawings are now stored compressed, like the others: same size and same positions, and the installed addon takes 1 MB less.
+  Custom routes
+  Going back from a custom route to the guide no longer loses the step where you left it or your notes, even if you keep the window open before reloading.
+
+Versión 10.1.1-alpha9
+  Novena versión de pruebas de la 10.1.1: lista de compra de materiales por vendedor y misiones de tu ruta que suben cada reputación.
+  Materiales
+  En «Materiales para futuras misiones», si te falta algo que se vende, una línea dice a qué vendedor ir y qué comprarle, agrupado para hacer las menos paradas posibles. Datos de QuestieDB para Forever, sin comprobar en el juego; las existencias pueden ser limitadas.
+  Reputación
+  La ficha de cada facción dice cuántas misiones de tu ruta la suben, cuántas te quedan y cuánta reputación dan, y nombra las cinco siguientes desde tu paso. Datos de QuestieDB para Forever (sobre todo de partidas reales), sin comprobar en el juego; valores base, sin bonificaciones.
+  Ninth 10.1.1 test build: a shopping list of materials by vendor and the route quests that raise each reputation.
+  Materials
+  In «Materials for future quests», if you are missing something that is sold, a line says which vendor to visit and what to buy, grouped to make as few stops as possible. Data from QuestieDB for Forever, not verified in game; stock may be limited.
+  Reputation
+  Each faction's card says how many of your route quests raise it, how many are left and how much reputation they give, and names the next five from your step. Data from QuestieDB for Forever (mostly from real play), not verified in game; base values, without bonuses.
+
+Versión 10.1.1-alpha8
+  Octava versión de pruebas de la 10.1.1: la búsqueda lleva a la pestaña de cada resultado, el aviso del diario nombra las misiones grises, Cuenta › Hoy dice qué secciones te llevan más tiempo y puedes compartir los materiales de un tramo de profesión.
+  Búsqueda
+  En el buscador, un resultado de botín abre su mazmorra en el jefe que lo suelta y un material abre su profesión, si la tienes aprendida. Si no hay a dónde ir, se abre el objeto como antes. Los resultados no cambian.
+  Diario de misiones
+  Cuando el diario está lleno o casi lleno, el aviso nombra hasta tres misiones grises (de nivel bajo) que no hacen falta para tu ruta, sus cadenas, las opcionales, las mazmorras ni sus recompensas. Solo informa: nunca te pide que abandones nada.
+  Cuenta › Hoy
+  Nuevo bloque con las cinco secciones de la ruta en las que llevas más tiempo activo, con el tiempo inactivo aparte (ausente o cinco minutos sin hacer nada). Solo mientras subes de nivel.
+  Profesiones
+  La tarjeta del tramo actual tiene un botón «Compartir en el chat» que envía sus materiales al grupo o a la hermandad, en tres mensajes como mucho. Solo se envía al pulsarlo.
+  Eighth 10.1.1 test build: search takes you to each result's tab, the quest log notice names grey quests, Account › Today shows which sections take you longest, and you can share a profession range's materials.
+  Search
+  In the search, a loot result opens its dungeon at the boss that drops it and a material opens its profession, if you have learned it. If there is nowhere to go, the item opens as before. The results do not change.
+  Quest log
+  When your quest log is full or almost full, the notice names up to three grey (low level) quests that are not needed for your route, its chains, optional quests, dungeons or their rewards. It only informs: it never asks you to abandon anything.
+  Account › Today
+  New block with the five route sections where you have spent the most active time, with idle time apart (away, or five minutes doing nothing). Only while you level up.
+  Professions
+  The current range card has a «Share in chat» button that sends its materials to your party or guild, in three messages at most. It is only sent when you click it.
+
+Versión 10.1.1-alpha7
+  Séptima versión de pruebas de la 10.1.1: botones que se leen enteros, más ayudas al pasar el ratón y un resumen «Antes de salir» más completo en ciudades y posadas.
+  Interfaz
+  Los botones de profesiones y «Llevarme al intendente» se ensanchan si su nombre no cabe. El botón para plegar el gráfico de Cuenta › Hoy es más fácil de pulsar y se ve igual.
+  Ayuda al pasar el ratón en Poner (talentos), Llevarme y Ver ficha (mazmorras), Ver (tarjetas de nivel 60), Acceso, Metas personales, Editar y Llevarme al intendente.
+  Antes de salir
+  En una ciudad o posada, el aviso «Antes de salir» cuenta también si tienes que reparar y si hay hechizos por aprender.
+  Correcciones
+  Al pulsar el aviso «Antes de salir» se abre la lista de la zona, como debía (antes abría la preparación de mazmorras).
+  Mantenimiento
+  Cinco partes grandes del código (Oro › Ahorro, Hoy, Hechizos, el aviso de pantalla y los materiales de ruta) se han reorganizado en piezas más pequeñas. Lo que ves es exactamente lo mismo.
+  Seventh 10.1.1 test build: buttons that show their full text, more mouseover help and a fuller «Before leaving» summary in cities and inns.
+  Interface
+  Profession buttons and «Take me to the quartermaster» widen when their name does not fit. The button that folds the chart in Account › Today is easier to click and looks the same.
+  Mouseover help on Place (talents), Take me and Details (dungeons), View (level 60 cards), Attunement, Personal goals, Edit and Take me to the quartermaster.
+  Before leaving
+  In a city or inn, the «Before leaving» notice also counts repairs and spells to learn.
+  Fixes
+  Clicking the «Before leaving» notice opens the zone list, as intended (it used to open the dungeon preparation).
+  Maintenance
+  Five large parts of the code (Gold › Savings, Today, Spells, the screen notice and route materials) were reorganized into smaller pieces. What you see is exactly the same.
+
+Versión 10.1.1-alpha6
+  Sexta versión de pruebas de la 10.1.1: más pruebas automáticas y una parte de la búsqueda reorganizada por dentro; lo que ves no cambia.
+  Mantenimiento
+  La parte del catálogo de la búsqueda se ha reorganizado en piezas más pequeñas para que sea más fácil de revisar y probar. Los resultados son exactamente los mismos.
+  Sixth 10.1.1 test build: more automated tests and part of the search reorganized internally; nothing you see changes.
+  Maintenance
+  The catalog part of the search was reorganized into smaller pieces so it is easier to review and test. The results are exactly the same.
+
+Versión 10.1.1-alpha5
+  Quinta versión de pruebas de la 10.1.1: búsquedas más rápidas y una posición dañada de la guía se repara sola.
+  Rendimiento
+  La búsqueda (el botón Buscar y /ga buscar) tarda mucho menos: los nombres ya comparados se recuerdan y los objetos que el juego aún no conoce no se vuelven a pedir en cada tecla. A nivel 60 la guía consulta menos veces el diario al repintarse.
+  Se han quitado traducciones repetidas; los textos que ves no cambian.
+  Correcciones
+  Si otro addon o un /run deja la guía en una sección o un paso que no existen, se repara al momento como al entrar en el juego, en lugar de quedarse sin paso hasta recargar. Queda anotado en las incidencias.
+  Fifth 10.1.1 test build: faster searches, and a damaged guide position repairs itself.
+  Performance
+  Search (the Search button and /ga buscar) is much faster: names already compared are remembered, and items the game does not know yet are not requested again on every keystroke. At level 60 the guide reads the quest log fewer times when it redraws.
+  Duplicate translations were removed; the texts you see do not change.
+  Fixes
+  If another addon or a /run leaves the guide on a section or step that does not exist, it is repaired at once, as when entering the game, instead of staying without a step until reload. It is recorded in the incidents.
+
+Versión 10.1.1-alpha4
+  Cuarta versión de pruebas de la 10.1.1: la flecha, el minimapa y las zonas trabajan menos en cada fotograma.
+  Rendimiento
+  La flecha, el minimapa, las zonas y el botón del objeto de misión ya no repiten el cálculo del paso actual varias veces en el mismo fotograma: comparten el primero. Se recalcula en cuanto cambia algo (diario, bolsas, nivel, zona, paso o destino).
+  Fourth 10.1.1 test build: the arrow, minimap and zones do less work each frame.
+  Performance
+  The arrow, minimap, zones and quest item button no longer repeat the current step calculation several times in the same frame: they share the first one. It is recalculated as soon as something changes (quest log, bags, level, zone, step or destination).
+
+Versión 10.1.1-alpha3
+  Tercera versión de pruebas de la 10.1.1: menos trabajo en segundo plano con la ventana cerrada.
+  Rendimiento
+  Con la ventana cerrada, el brillo de la barra de ruta y las distancias del panel Guía dejan de calcularse; vuelven en cuanto abres la ventana.
+  Third 10.1.1 test build: less background work while the window is closed.
+  Performance
+  While the window is closed, the route bar shine and the Guide panel distances are no longer updated; they come back as soon as you open the window.
+
+Versión 10.1.1-alpha2
+  Segunda versión de pruebas de la 10.1.1: guardados más robustos, un texto en inglés que no cabía y mantenimiento interno.
+  Guardados
+  Si el dato de la ruta del archivo de guardado está dañado, la guía conserva tu sección y tu paso en lugar de volver al principio de la sección de tu nivel o de no cargarse.
+  Interfaz
+  En inglés, la nota de la flecha verde de Equipo es más corta y ya cabe con la ventana mínima.
+  Interno
+  Más margen técnico en el archivo principal y código sin uso quitado. No cambia nada de lo que ves.
+  Second 10.1.1 test build: sturdier saved data, an English text that did not fit and internal maintenance.
+  Saved data
+  If the route entry in your saved data is damaged, the guide keeps your section and step instead of going back to the start of your level's section or not loading.
+  Interface
+  In English, the green-arrow note in Gear is shorter and now fits in the smallest window.
+  Internal
+  More technical headroom in the main file and unused code removed. Nothing you see changes.
+
+Versión 10.1.1-alpha1
+  Primera versión de pruebas de la 10.1.1: correcciones de las pruebas reales de RC3 en Equipo y Cuenta.
+  Equipo
+  En «Planificar nivel 60», cada objetivo lleva el icono del objeto (un signo de interrogación hasta que el cliente lo carga). Cuando llegan los nombres de varios objetos, la lista se actualiza una sola vez en lugar de una vez por objeto. La advertencia de objetivos provisionales y las notas de la planificación ya no salen cortadas en ventanas estrechas: cada frase va en su línea.
+  Cuenta
+  La línea horizontal del pie ya no cruza la vista Hoy al cambiar el tamaño de la ventana.
+  First 10.1.1 test build: fixes from the RC3 real-client tests in Gear and Account.
+  Gear
+  In “Plan level 60”, each target shows its item icon (a question mark until the client loads it). When several item names arrive, the list updates once instead of once per item. The provisional-targets notice and the planning notes are no longer cut off in narrow windows: each sentence gets its own line.
+  Account
+  The footer line no longer crosses the Today view when you resize the window.
+
 Versión 10.1.0
   Versión pública: equipo y objetivos de nivel 60, planificación desde cualquier nivel, rutas revisadas y mejoras de calidad de vida en toda la guía.
   Nivel 60

@@ -1,7 +1,7 @@
 -- E-R27: evaluación de condiciones, separada de puntuación y estadísticas.
 -- La ausencia de una condición debe estar acreditada (condiciones = {}).
 local M={}
-local permitidas={criatura=true,zona=true,modalidad=true,posicion=true,faseDia=true}
+local permitidas={criatura=true,zona=true,modalidad=true,posicion=true,faseDia=true,tipoAtaque=true}
 local function txt(s)return type(s)=='string' and s~='' end
 local function valid(r,build)return type(r)=='table' and r.confirmada==true and txt(build) and r.build==build and txt(r.fuente) end
 function M.Estado(regla,contexto,build)

@@ -14,7 +14,7 @@ local V = {}
 N.Ventanas = V
 local PLANTILLA = BackdropTemplateMixin and "BackdropTemplate" or nil
 local GRIS = "|cff8a8d99"
-local COL_TIPO = { reputacion = "|cff4fc3f7", profesion = "|cffffb74d", oro = "|cffffd100", objeto = "|cffa335ee", otro = "|cffb4b4b8" }
+local COL_TIPO = { reputacion = "|cff4fc3f7", profesion = "|cffffb74d", oro = "|cffffd100", objeto = "|cffc27bff", otro = "|cffb4b4b8" }
 
 local function Etiqueta(o) return (COL_TIPO[o and o.tipo] or GRIS) .. O.Etiqueta(o) .. "|r" end
 local function Refrescar() if GL.Refrescar and GL.frame then pcall(GL.Refrescar) end end
@@ -233,35 +233,48 @@ local function CrearCapa(c)
   capa:EnableMouse(true)   -- lo de debajo (pasos de la ruta) no recibe clics
   capa.fondo = capa:CreateTexture(nil, "BACKGROUND")
   capa.fondo:SetAllPoints()
-  local f = GL.COLOR.fondo or { 0.06, 0.07, 0.1, 0.95 }
-  capa.fondo:SetColorTexture(f[1], f[2], f[3], 1)
+  -- 10.2.4: el objetivo en una tarjeta con los colores del tema, como en la guía de leveo
+  capa.caja = CreateFrame("Frame", nil, capa, PLANTILLA)
+  capa.caja:SetFrameLevel(capa:GetFrameLevel())
+  capa.caja:SetPoint("TOPLEFT", capa, "TOPLEFT", 5, -1)
+  capa.caja:SetPoint("BOTTOMRIGHT", capa, "BOTTOMRIGHT", -5, 31)
+  local marca = capa.caja:CreateTexture(nil, "ARTWORK")
+  marca:SetWidth(3)
+  marca:SetPoint("TOPLEFT", capa.caja, "TOPLEFT", 0, 0)
+  marca:SetPoint("BOTTOMLEFT", capa.caja, "BOTTOMLEFT", 0, 0)
+  GL.PorTema(function()
+    local f = GL.COLOR.fondo
+    capa.fondo:SetColorTexture(f[1], f[2], f[3], 1)
+    GL.Caja(capa.caja, GL.COLOR.caja, GL.COLOR.cajaBorde)
+    marca:SetColorTexture(GL.TonoMarca103())
+  end)
   capa.nombre = GL.Texto(capa, "GameFontHighlightSmall")
-  capa.nombre:SetPoint("TOPLEFT", capa, "TOPLEFT", 8, -6)
-  capa.nombre:SetPoint("RIGHT", capa, "RIGHT", -8, 0)
+  capa.nombre:SetPoint("TOPLEFT", capa, "TOPLEFT", 14, -7)
+  capa.nombre:SetPoint("RIGHT", capa, "RIGHT", -12, 0)
   if capa.nombre.SetJustifyH then capa.nombre:SetJustifyH("LEFT") end
   if GL.UnaLinea then GL.UnaLinea(capa.nombre) end
   capa.barra = GL.CrearBarra(capa, 0.25, 0.55, 0.95)
   capa.barra:SetHeight(12)
-  capa.barra:SetPoint("TOPLEFT", capa, "TOPLEFT", 8, -22)
-  capa.barra:SetPoint("TOPRIGHT", capa, "TOPRIGHT", -8, -22)
+  capa.barra:SetPoint("TOPLEFT", capa, "TOPLEFT", 14, -22)
+  capa.barra:SetPoint("TOPRIGHT", capa, "TOPRIGHT", -12, -22)
   capa.detalle = GL.Texto(capa, "GameFontHighlightSmall")
-  capa.detalle:SetPoint("TOPLEFT", capa, "TOPLEFT", 8, -40)
-  capa.detalle:SetPoint("RIGHT", capa, "RIGHT", -8, 0)
+  capa.detalle:SetPoint("TOPLEFT", capa, "TOPLEFT", 14, -40)
+  capa.detalle:SetPoint("RIGHT", capa, "RIGHT", -12, 0)
   if capa.detalle.SetJustifyH then capa.detalle:SetJustifyH("LEFT") end
   if capa.detalle.SetMaxLines then pcall(capa.detalle.SetMaxLines, capa.detalle, 2) end
-  capa.cambiar = Boton(capa, L"Cambiar", function() O.Cambiar(); V.Aplicar() end, 62, 16, L"Cambiar", L"Pasa al siguiente objetivo pendiente.")
-  capa.quitar = Boton(capa, L"Quitar", function() O.Quitar(); V.Aplicar() end, 52, 16, L"Quitar", L"Quita este objetivo de la lista.")
+  capa.cambiar = Boton(capa, L"Cambiar", function() O.Cambiar(); V.Aplicar() end, 92, 20, L"Cambiar", L"Pasa al siguiente objetivo pendiente.")
+  capa.quitar = Boton(capa, L"Quitar", function() O.Quitar(); V.Aplicar() end, 92, 20, L"Quitar", L"Quita este objetivo de la lista.")
   capa.guia = Boton(capa, L"Elegir", function()
     if GL.PonerTamano then GL.PonerTamano("completo") end
     if GL.AbrirModo then pcall(GL.AbrirModo, "guia") end
-  end, 56, 16, L"Elegir objetivo", L"Abre la Guía: allí eliges, cambias o quitas tus objetivos de nivel 60.")
-  capa.cambiar:SetPoint("BOTTOMLEFT", capa, "BOTTOMLEFT", 6, 6)
+  end, 98, 20, L"Elegir objetivo", L"Abre la Guía: allí eliges, cambias o quitas tus objetivos de nivel 60.")
+  capa.cambiar:SetPoint("BOTTOMLEFT", capa, "BOTTOMLEFT", 5, 6)
   capa.quitar:SetPoint("LEFT", capa.cambiar, "RIGHT", 3, 0)
   capa.guia:SetPoint("LEFT", capa.quitar, "RIGHT", 3, 0)
   capa:Hide()
 end
 
-local ALTO_CAPA = 92
+local ALTO_CAPA = 104
 -- Lo de la ruta que queda debajo de la capa se oculta (si no, al encoger la compacta asoma por debajo, sobre la
 -- fila de iconos) y se vuelve a enseñar tal cual al salir del modo nivel 60.
 local ocultos = {}
@@ -305,23 +318,23 @@ local function AplicarCompacta()
     capa.barra.texto:SetText(TextoBarra(p))
     capa.barra:Show()
     capa.detalle:ClearAllPoints()
-    capa.detalle:SetPoint("TOPLEFT", capa, "TOPLEFT", 8, -40); capa.detalle:SetPoint("RIGHT", capa, "RIGHT", -8, 0)
+    capa.detalle:SetPoint("TOPLEFT", capa, "TOPLEFT", 14, -40); capa.detalle:SetPoint("RIGHT", capa, "RIGHT", -12, 0)
     capa.detalle:SetText(p.texto or "")
     capa.cambiar:Show(); capa.quitar:Show()
     capa.guia:ClearAllPoints(); capa.guia:SetPoint("LEFT", capa.quitar, "RIGHT", 3, 0)
-    capa.guia.texto:SetText(L"Guía")
+    capa.guia:SetWidth(98); capa.guia.texto:SetText(L"Guía")
   else
     capa.nombre:SetText(GRIS .. L"Sin objetivo de nivel 60" .. "|r")
     capa.barra:Hide()
     capa.detalle:ClearAllPoints()
-    capa.detalle:SetPoint("TOPLEFT", capa, "TOPLEFT", 8, -22); capa.detalle:SetPoint("RIGHT", capa, "RIGHT", -8, 0)
+    capa.detalle:SetPoint("TOPLEFT", capa, "TOPLEFT", 14, -22); capa.detalle:SetPoint("RIGHT", capa, "RIGHT", -12, 0)
     capa.detalle:SetText(GRIS .. L"Elige uno en la Guía: reputación, profesión, oro, equipo u otro." .. "|r")
     capa.cambiar:Hide(); capa.quitar:Hide()
-    capa.guia:ClearAllPoints(); capa.guia:SetPoint("BOTTOMLEFT", capa, "BOTTOMLEFT", 6, 6)
-    capa.guia.texto:SetText(L"Elegir")
+    capa.guia:ClearAllPoints(); capa.guia:SetPoint("BOTTOMLEFT", capa, "BOTTOMLEFT", 5, 6)
+    capa.guia:SetWidth(288); capa.guia.texto:SetText(L"Elegir")
   end
   capa:Show()
-  local alto = ALTO_CAB + (o and ALTO_CAPA or 74)
+  local alto = ALTO_CAB + (o and ALTO_CAPA or 84)
   if c.GetHeight and math.abs((c:GetHeight() or 0) - alto) > 0.5 then c:SetHeight(alto) end
 end
 V.AplicarCompacta = AplicarCompacta

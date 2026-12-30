@@ -1,4 +1,4 @@
--- E-R27, módulo puro experimental. No cambia R60 ni se carga desde el TOC.
+-- Recuento por conjunto y pieza lógica, con reglas de la build evaluada.
 local M={}
 local function txt(x)return type(x)=='string' and x~='' and not x:find('\001',1,true) end
 local function dense(a)
@@ -33,7 +33,7 @@ local function scan(piezas,build,membresia,reglas)
   for _,e in ipairs(r.efectos) do
    if type(e)~='table' or not txt(e.id) or not validId(e.umbral) or e.umbral>r.maxPiezas or ids[e.id] then return nil,'regla_efecto' end
    ids[e.id]=true
-   if n>=e.umbral then active[s..'\001'..e.id]={conjunto=s,id=e.id,umbral=e.umbral} end
+   if n>=e.umbral then active[s..'\001'..e.id]={conjunto=s,id=e.id,umbral=e.umbral,regla=e.regla} end
   end
  end
  return {counts=counts,active=active}
@@ -50,7 +50,49 @@ function M.Cambios(antes,despues,p,build,membresia,reglas)
  for k,e in pairs(b.active) do if not a.active[k] then g[#g+1]=e end end
  local function sort(x,y)if x.conjunto~=y.conjunto then return x.conjunto<y.conjunto end;return x.id<y.id end
  table.sort(g,sort);table.sort(l,sort)
- return {estado='umbrales',ganadas=g,perdidas=l,antes=a.counts,despues=b.counts}
+ return {estado='umbrales',build=build,ganadas=g,perdidas=l,antes=a.counts,despues=b.counts,
+         activosAntes=a.active,activosDespues=b.active}
+end
+-- Un cambio de conjunto puede mantener la misma aura. La equivalencia de dos
+-- umbrales requiere un vínculo explícito, incluso si sus textos son idénticos.
+-- No se deduce acumulación por el número de piezas ni se puntúa el resultado.
+function M.CambiosDeAuras(c,p,modo,build,modelo)
+ if type(c)~='table' or c.estado~='umbrales' or not txt(build) or c.build~=build
+    or type(p)~='table' or p.configuracionCompleta~=true
+    or (modo~='pvp' and modo~='pve' and modo~='pre_raid') then return fail('contexto') end
+ if not validRule(modelo,build) or modelo.interaccionesConfirmadas~=true
+    or type(modelo.vinculos)~='table' or modelo.modo~=modo then return fail('modelo_auras') end
+ for _,k in ipairs({'clase','especializacion','faccion','escenario'}) do
+  if not txt(p[k]) or p[k]~=modelo[k] then return fail('perfil_auras') end
+ end
+ local cuenta={}
+ local function contar(activos,lado)
+  if type(activos)~='table' then return false end
+  for k,e in pairs(activos) do
+   local v=modelo.vinculos[k]
+   if type(e)~='table' or not txt(e.conjunto) or not txt(e.id) or k~=e.conjunto..'\001'..e.id
+      or not validId(e.umbral) or not validRule(v,build) or v.umbral~=e.umbral
+      or not validId(v.hechizo) then return false end
+   local a=cuenta[v.hechizo] or {antes=0,despues=0}
+   cuenta[v.hechizo]=a
+   a[lado]=a[lado]+1
+  end
+  return true
+ end
+ if not contar(c.activosAntes,'antes') or not contar(c.activosDespues,'despues') then return fail('vinculo_aura') end
+ local cambios=0
+ for h,a in pairs(cuenta) do
+  if a.antes>1 or a.despues>1 then
+   local regla=type(modelo.acumulacion)=='table' and modelo.acumulacion[h]
+   if not validRule(regla,build) or (regla.politica~='unica' and regla.politica~='acumulable') then
+    return fail('acumulacion')
+   end
+   if regla.politica=='unica' then a.antes=math.min(1,a.antes);a.despues=math.min(1,a.despues) end
+  end
+  a.delta=a.despues-a.antes
+  if a.delta~=0 then cambios=cambios+1 end
+ end
+ return {estado='auras_teoricas',auras=cuenta,cambios=cambios,fuente=modelo.fuente,aptoRanking=false}
 end
 -- Puntuación sólo de efectos cambiantes, con un modelo de interacción explícito
 -- para el perfil/escenario. No sumar esto a Valoracion60 automáticamente: podría

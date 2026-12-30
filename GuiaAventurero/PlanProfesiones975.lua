@@ -44,8 +44,8 @@ local CARNE = {
   F(1,50,"Carne de jabalí a la brasa",2540,52,{{769,52,"Trozo de carne de jabalí"}},"Conocido"),
   F(50,90,"Filete de coyote",2541,40,{{2673,40,"Carne de coyote"}},ENT),
   F(90,130,"Costillas de cerdo secas",2546,42,{{2677,42,"Costillas de jabalí"},{2678,42,"Especias suaves"}},ENT),
-  F(130,150,"Omelet curiosamente sabroso",3376,20,{{2676,20,"Huevo de raptor"},{2692,20,"Especias picantes"}},OME_A,OME_H),
-  F(150,175,"Omelet curiosamente sabroso",3376,26,{{2676,26,"Huevo de raptor"},{2692,26,"Especias picantes"}},OME_A,OME_H),
+  F(130,150,"Omelet curiosamente sabroso",3376,20,{{3685,20,"Huevo de raptor"},{2692,20,"Especias picantes"}},OME_A,OME_H),
+  F(150,175,"Omelet curiosamente sabroso",3376,26,{{3685,26,"Huevo de raptor"},{2692,26,"Especias picantes"}},OME_A,OME_H),
   F(175,225,"Raptor asado",15855,52,{{12184,52,"Carne de raptor"},{2692,52,"Especias picantes"}},RAP_A,RAP_H),
   F(225,285,"Filete de lobo tierno",22480,68,{{12208,68,"Carne de lobo tierna"},{3713,68,"Especias calmantes"}},"Receta: Dirge Hojágil, Gadgetzan, tras desbloquear Artesano."),
   F(285,300,"Filete de lobo tierno",22480,52,{{12208,52,"Carne de lobo tierna"},{3713,52,"Especias calmantes"}},"Receta: Dirge Hojágil, Gadgetzan, tras desbloquear Artesano.",nil,"Receta verde: compra en tandas y detente al llegar a 300."),
@@ -193,7 +193,7 @@ for _,t in ipairs(BASE[171].tramos) do
   if t.sp==17553 then t.de=ALC_A; t.horda975=ALC_B end
   if t.d<270 then ALC_ALT[#ALC_ALT+1]=t end
 end
-ALC_ALT[#ALC_ALT+1]=F(270,300,"Poción excelente de maná",17553,44,{{8838,88,"Solea"},{8839,88,"Carolina"},{8925,44,"Vial de cristal"}},ALC_A,ALC_B)
+ALC_ALT[#ALC_ALT+1]=F(270,300,"Poción excelente de maná",17553,44,{{8838,44,"Solea"},{8839,44,"Carolina"},{8925,44,"Vial de cristal"}},ALC_A,ALC_B)
 MODOS[171]={sinmision=ALC_ALT}
 
 -- Herrería: reconstrucción de la variante 215–225, sin alterar la referencia.
@@ -223,7 +223,7 @@ local function HerrCobre(tramos)
   local res={}
   for _,t in ipairs(tramos) do
     if t.d==75 and t.h==80 then
-      res[#res+1]=F(75,80,"Guanteletes de cobre rúnico",3323,7,{{2840,56,"Lingote de cobre"},{3470,14,"Piedra de pulir férrea"}},"Instructor. Forever: amarillo 75, gris 115; compra en tandas y confirma habilidad de aprendizaje. Cantidad estimada.")
+      res[#res+1]=F(75,80,"Guanteletes de cobre rúnico",3323,7,{{2840,56,"Lingote de cobre"},{3470,14,"Piedra de pulir basta"}},"Instructor. Forever: amarillo 75, gris 115; compra en tandas y confirma habilidad de aprendizaje. Cantidad estimada.")
     else res[#res+1]=t end
   end
   return res
@@ -296,7 +296,7 @@ local PIEL_COLORES = {
   [19049]={235,255,265,275},
   [2881]={1,20,30,40},
   [2152]={1,30,45,60},
-  [3816]={35,50,60,70},
+  [3816]={30,50,60,70}, -- 10.2.3: aprende a 30 (LibForeverProfessions y ProfessionDB, datos propios de Forever).
   [3756]={40,70,85,100},
   [3763]={55,85,100,115},
   [3764]={120,145,157,170},
@@ -323,12 +323,16 @@ AYUDA[356] = "Elige aguas adecuadas a tu habilidad y al pescado que necesita Coc
 local PRODUCTOS = {
   [2963]={2996,1},[2964]={2997,1},[3839]={4305,1},[3865]={4339,1},[18401]={14048,1},
   [2657]={2840,1},[3304]={3576,1},[2659]={2841,2},[2658]={2842,1},[3307]={3575,1},[3308]={3577,1},
-  [3918]={4357,1},[3922]={4359,1},[3929]={4364,1},[3973]={4404,1},[3938]={4371,1},[3942]={4375,1},[3953]={4382,1},[3955]={4384,1},[12585]={10505,1},[12589]={10559,1},[12619]={10562,4},[12591]={10560,1},[12599]={10561,1},[19788]={15992,1},
+  [3918]={4357,1},[3922]={4359,1},[3929]={4364,1},[3973]={4404,5},[3938]={4371,1},[3942]={4375,1},[3953]={4382,1},[3955]={4384,1},[12585]={10505,1},[12589]={10559,1},[12619]={10562,4},[12591]={10560,1},[12599]={10561,1},[19788]={15992,1},
   [3763]={4246,1},[3816]={4231,1},[3817]={4233,1},[3818]={4236,1},[19047]={15407,2},[2881]={2318,1},
-  [3320]={3470,1},[3326]={3478,1},[2674]={2871,1},[3337]={3486,2},[9920]={7966,1},[16639]={12644,1},
+  [3320]={3470,1},[3326]={3478,1},[2674]={2871,1},[3117]={3241,1},[7817]={6350,1},[3337]={3486,1},[9920]={7966,1},[16639]={12644,1},
 }
 function GL.ResultadoProfesion975(sp)
   local r=PRODUCTOS[sp]; if r then return r[1],r[2] end
+end
+-- Con qué receta se hace un material (para fabricarlo antes que la pieza que lo pide)
+function GL.RecetaDeObjeto975(id)
+  for sp,r in pairs(PRODUCTOS) do if r[1]==id then return sp end end
 end
 function GL.PlanProfesion975(skill, modo)
   local p=BASE[skill]; if not p then return nil end
@@ -478,6 +482,8 @@ local ESPEC = {
          {"Maestro forjador de hachas","Master Axesmith"},{"Maestro forjador de martillos","Master Hammersmith"},
          {"Maestro forjador de espadas","Master Swordsmith"}},
 }
+local ESPEC_ID = { [202]={20219,20222}, [165]={10658,10660,10656}, [164]={9788,9787,17041,17040,17039} }
+GL.EspecialidadesHechizo1023 = ESPEC_ID   -- contrato de solo lectura (equipo, AUD-EQ-004): mismo orden que ESPEC
 local function ClaveEspecialidad(s)
   if (issecretvalue and issecretvalue(s)) or type(s)~="string" then return nil end
   if GL.Normalizar then return GL.Normalizar(s) end
@@ -513,6 +519,32 @@ local function LeerEspecialidad(skill,i,g)
       end
       local banco=Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
       if probar(C_SpellBook and C_SpellBook.IsSpellKnown,banco) or probar(IsPlayerSpell) or probar(IsSpellKnown,false) then return true end
+    end
+  end
+  -- 10.2.3 (P06): si el nombre no se resuelve (otro idioma del cliente, alias nuevo), se mira el hechizo por su
+  -- número. Números de ProfessionDB (Data/Forever, requiredSpec de las recetas). Solo sirve para confirmar que
+  -- está aprendida: un «no» por número no basta para decir «ninguna» (el número viene de una fuente externa y
+  -- no está comprobado en el cliente), así que sin el nombre sigue siendo «sin confirmar».
+  local id=ESPEC_ID[skill] and ESPEC_ID[skill][i]
+  if id then
+    local existe=false
+    if C_Spell and type(C_Spell.GetSpellInfo)=="function" then
+      local ok,v=pcall(C_Spell.GetSpellInfo,id); existe=ok and type(v)=="table" and v.spellID==id
+    end
+    if not existe and type(GetSpellInfo)=="function" then
+      local ok,n=pcall(GetSpellInfo,id); existe=ok and type(n)=="string" and n~="" and not (issecretvalue and issecretvalue(n))
+    end
+    if existe then
+      local banco=Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player
+      for _,f in ipairs({C_SpellBook and C_SpellBook.IsSpellKnown or false, IsPlayerSpell or false, IsSpellKnown or false}) do
+        if type(f)=="function" then
+          local ok,v
+          if f==(C_SpellBook and C_SpellBook.IsSpellKnown) then ok,v=pcall(f,id,banco) elseif f==IsSpellKnown then ok,v=pcall(f,id,false) else ok,v=pcall(f,id) end
+          if ok and not (issecretvalue and issecretvalue(v)) then
+            if v==true then return true end
+          end
+        end
+      end
     end
   end
   if negativa then return false end
@@ -731,9 +763,9 @@ end
 function GL.InventarioProfesion975(id)
   if not EnteroPositivo(id) then return nil end
   local moderno=C_Item and C_Item.GetItemCount
-  local n=CantidadSegura(function(i) return moderno(i,true,false) end,id)
+  local n=moderno and CantidadSegura(function(i) return moderno(i,true,false) end,id) or nil
   if n~=nil then return n end
-  if GetItemCount~=moderno then return CantidadSegura(function(i) return GetItemCount(i,true,false) end,id) end
+  if GetItemCount and GetItemCount~=moderno then return CantidadSegura(function(i) return GetItemCount(i,true,false) end,id) end
 end
 -- Mantener la incertidumbre incluso al reutilizar el stock simulado.
 local stockIncierto=setmetatable({}, {__mode="k"})
@@ -922,6 +954,18 @@ function GL.ReservaCocinaArtesano977(prof,nivel,tope,contar,hecha,stock)
   end
   return out
 end
+-- 10.2.3 (P10): banco conocido del propio personaje, solo informativo. Con el banco cerrado la compra cuenta solo las
+-- bolsas; aquí se dice cuántas unidades vio la guía la última vez que este mismo personaje abrió el banco, y cuándo.
+-- Nunca se descuenta, nunca se usan otros personajes y no se mueve ningún objeto.
+function GL.BancoConocidoProfesion1023(id)
+  if bancoAbierto or not EnteroPositivo(id) or not (GL.QoL and type(GL.QoL.Indice)=="function") then return nil end
+  local ok,i=pcall(GL.QoL.Indice)
+  if not ok or type(i)~="table" or not i.bancoOk or type(i.banco)~="table" then return nil end
+  local n=CantidadSegura(function() return i.banco[id] end,id)
+  if not n or n<=0 then return nil end
+  local fecha=GL.QoL.Antiguedad and select(2,pcall(GL.QoL.Antiguedad,i.bancoFecha)) or nil
+  return n,type(fecha)=="string" and fecha or T("desconocida")
+end
 GL.comandos.compraprofesion=function()
   local p=Seleccionada(); if not p then return Mostrar({T("Abre Profesiones y selecciona una profesión aprendida.")}) end
   local nivel,tope=GL.NivelProfesion(p); if not nivel then return Mostrar({T("No tienes esta profesión.")}) end
@@ -940,7 +984,11 @@ GL.comandos.compraprofesion=function()
   end
   local faltantes=0
   for _,m in ipairs(lista) do
-    if m.falta>0 then faltantes=faltantes+1; l[#l+1]=T(m.nombre)..": "..T("faltan ")..m.falta..(m.tengo==nil and " (?)" or "").." ("..T("producción prevista: ")..m.producido..")" end
+    if m.falta>0 then
+      faltantes=faltantes+1; l[#l+1]=T(m.nombre)..": "..T("faltan ")..m.falta..(m.tengo==nil and " (?)" or "").." ("..T("producción prevista: ")..m.producido..")"
+      local enBanco,fecha=GL.BancoConocidoProfesion1023(m.id)
+      if enBanco then l[#l+1]="   "..T("Banco conocido de este personaje: ")..enBanco.." ("..T("última vez abierto: ")..fecha.."). "..T("No se ha descontado: abre el banco para contarlo.") end
+    end
   end
   if #lista==0 and sinDatos==0 then l[#l+1]=T("No hay materiales de fabricación en los tramos restantes.")
   elseif faltantes==0 and not desconocido and sinDatos==0 then l[#l+1]=T("Tienes los materiales cuantificados necesarios para la fabricación estimada.") end
@@ -969,4 +1017,12 @@ function GL.PlanProfesion975(skill,modo)
     lista[#lista+1]=c
   end
   p.tramos=lista; return p
+end
+
+-- P-R48.5: consulta explicita, sin modificar el plan base.
+function GL.ContextoProfesion975(...)
+  local p = GL.Profesiones102
+  if type(p) ~= "table" or type(p.Consultar) ~= "function" then return nil end
+  local ok, contexto = pcall(p.Consultar, ...)
+  if ok then return contexto end
 end

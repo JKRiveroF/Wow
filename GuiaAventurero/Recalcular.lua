@@ -106,24 +106,58 @@ local function Empezado(p)
   return false
 end
 
+-- Las misiones del paso de ahora, y si otro paso trata de alguna de ellas (su objetivo o su entrega no son un hueco aparte).
+local function Misiones(p)
+  local t = {}
+  for _, d in ipairs((p and p.wp) or {}) do if d.q then t[d.q] = true end end
+  return t
+end
+local function Comparte(p, suyas)
+  for _, d in ipairs(p.wp or {}) do if d.q and suyas[d.q] then return true end end
+  return false
+end
+
 local function Saltados()
   local db = DB()
   local R = GL.RUTA
-  local sec = R.secciones[db.seccion]
-  local p = sec and GL.PasoDisponible(sec.pasos[db.paso])
+  local p = GL.PasoDisponible(R.secciones[db.seccion].pasos[db.paso])
   -- Una espera de experiencia puede proceder de una recogida bloqueada, sin meta en el paso original.
   if not p or p.espera or (p.meta and (Nivel() or 0) < p.meta) or GL.EstadoPaso(p) ~= "pendiente" then return nil end
+  -- 10.2.1: unas pocas misiones hechas por libre no prueban que te hayas saltado lo que hay entre medias. Solo se
+  -- llega hasta donde lo entregado pesa al menos tanto como lo pendiente, y nunca a una sección por encima de tu nivel.
+  -- Si detrás del salto no queda nada de tu nivel, tampoco se salta: acabarías en la sección siguiente antes de tiempo.
+  -- Una opcional o una misión anterior ya tienen a dónde volver: los pasos entregados se pasan solos al volver.
+  if GL.SeccionVuelta and GL.SeccionVuelta() then return nil end
+  local pide, nivel, suyas = Empezado(p) and MIN_EMPEZADO or MIN_SALTADOS, Nivel(), Misiones(p)
   local s, q = db.seccion, db.paso
-  local hechos, ultimoHecho = 0, nil
-  for _ = 1, MIRAR do
-    s, q = GL.PasoDespues(s, q)
-    if not s then break end
+  local hechos, faltan, total, ds, dq, firme = 0, 0, 0, nil, nil, nil
+  -- 10.2.2: si al final de lo que se mira no queda nada pendiente detrás del salto, se sigue mirando (sin contar más) hasta
+  -- encontrarlo o llegar a una espera de nivel o a una sección por encima del tuyo: los pasos bloqueados por lo que te saltas no son un destino.
+  for n = 1, MIRAR * 3 do
+    if n > MIRAR and not (ds and not (firme and firme[2] == ds and firme[3] == dq)) then break end
+    s, q = GL.BaseDespues(s, q)
+    if not s or not nivel then break end
     local paso = R.secciones[s].pasos[q]
-    if paso.meta and not GL.PuedeSaltar(s, q) then break end
-    if ConMisiones(paso) and not Extra(paso) and Entregado(paso) then hechos = hechos + 1; ultimoHecho = { s, q } end
+    local parada = paso.meta and not GL.PuedeSaltar(s, q)
+    if (s ~= db.seccion and (R.secciones[s].min or 0) > nivel) or (parada and n > MIRAR) then
+      total, ds, dq = firme and firme[1] or 0, firme and firme[2], firme and firme[3]
+      break
+    end
+    if parada then break end
+    if ConMisiones(paso) and not Extra(paso) then
+      if Entregado(paso) then
+        if n <= MIRAR then hechos = hechos + 1 end
+        if n <= MIRAR and hechos >= pide and hechos >= faltan then
+          local x, y = GL.BaseDespues(s, q)
+          if x and (x == db.seccion or (R.secciones[x].min or 0) <= nivel) then total, ds, dq = hechos, x, y end
+        end
+      elseif GL.EstadoPaso(GL.PasoDisponible(paso)) == "pendiente" then
+        if ds then firme = { total, ds, dq } end
+        if not Comparte(paso, suyas) then faltan = faltan + 1 end
+      end
+    end
   end
-  if hechos < (Empezado(p) and MIN_EMPEZADO or MIN_SALTADOS) or not ultimoHecho then return nil end
-  local ds, dq = GL.PasoDespues(ultimoHecho[1], ultimoHecho[2])
+  hechos = total
   if not ds then return nil end
   return { motivo = "saltados", s = ds, p = dq,
     texto = L"Ya hiciste " .. hechos .. L" pasos de los siguientes: pasas a la sección " .. ds .. L", paso " .. dq .. "." }
@@ -134,17 +168,17 @@ local function Muertes()
   local n = umbralMuertes or 0
   if n < MUERTES then return nil end
   local db = DB()
-  local sec = GL.RUTA.secciones[db.seccion]
+  local sec, tramo = GL.TramoActual()
   local nivel = Nivel()
   if not nivel then return nil end
   if sec and nivel < sec.min then
     local s = GL.SeccionPorNivel(nivel)
-    if s and s < db.seccion then
+    if s and s < tramo then
       return { motivo = "muertes", s = s, p = 1,
-        texto = n .. L" muertes en 10 min y esta sección es de nivel " .. sec.min .. L": ¿volver a la de tu nivel (" .. tostring(GL.RUTA.secciones[s].titulo) .. ")?" }
+        texto = n .. L" muertes en 10 min y esta sección es de nivel " .. sec.min .. L": ¿volver a la de tu nivel (" .. GL.TituloTramo(GL.RUTA.secciones[s]) .. ")?" }
     end
   end
-  local s, p = GL.PasoDespues(db.seccion, db.paso)
+  local s, p = GL.BaseDespues(db.seccion, db.paso)
   if not s then return nil end
   return { motivo = "muertes", s = s, p = p, posponer = true,
     texto = n .. L" muertes en 10 min en este paso: ¿dejarlo para luego y continuar con el siguiente?" }
@@ -152,13 +186,15 @@ end
 
 local function Adelantado()
   local db = DB()
-  local sec = GL.RUTA.secciones[db.seccion]
+  local sec, tramo = GL.TramoActual()
+  tramo = math.max(tramo or 0, GL.SeccionVuelta() or 0)   -- recuperar una misión anterior no es quedarse atrás
+  sec = GL.RUTA.secciones[tramo]
   local nivel = Nivel()
   if not nivel or not sec or nivel < (sec.max or 60) + ADELANTO then return nil end
   local s = GL.SeccionPorNivel(nivel)
-  if not s or s <= db.seccion then return nil end
+  if not s or s <= tramo then return nil end
   return { motivo = "nivel", s = s, p = 1,
-    texto = L"Tienes nivel " .. nivel .. L" y la sección es " .. sec.min .. "-" .. sec.max .. L": pasas a " .. tostring(GL.RUTA.secciones[s].titulo) .. "." }
+    texto = L"Tienes nivel " .. nivel .. L" y la sección es " .. sec.min .. "-" .. sec.max .. L": pasas a " .. GL.TituloTramo(GL.RUTA.secciones[s]) .. "." }
 end
 
 ------------------------------------------------------------------------
@@ -179,6 +215,7 @@ local function Aplicar(prop)
     if not vigente or vigente.s ~= prop.s or vigente.p ~= prop.p then return false end
   end
   prop.desde = { db.seccion, db.paso, db.destino }
+  prop.foto = GL.FotoItinerario()
   prop.marcasQA = {}
   if prop.posponer then
     local _, p = GL.PasoActual()
@@ -188,7 +225,9 @@ local function Aplicar(prop)
       end
     end
   end
+  if prop.motivo ~= "nivel" then GL.OmitirItinerario() end
   if not GL.SaltarA(prop.s, prop.p, 1) then
+    GL.RestaurarItinerario(prop.foto)
     for _, d in ipairs(prop.marcasQA) do GL.Marcar("pospuestos", d, false) end
     prop.marcasQA = nil
     return false
@@ -207,6 +246,7 @@ local function Deshacer()
   if prop.hecho and prop.desde then
     descartados[prop.desde[1] .. ":" .. prop.desde[2] .. ":" .. prop.motivo] = true
     elegidoAMano[prop.desde[1] .. ":" .. prop.desde[2]] = true
+    GL.RestaurarItinerario(prop.foto)
     if GL.SaltarA(prop.desde[1], prop.desde[2], prop.desde[3]) then
       for _, d in ipairs(prop.marcasQA or {}) do if GL.Marcar then GL.Marcar("pospuestos", d, false) end end
       Apuntar(L"deshecho: " .. prop.texto)
@@ -261,7 +301,8 @@ ActualizarDecisionQA = function()
     GL.Caja(f, GL.COLOR.fondo, GL.COLOR.acento)
     f.titulo = GL.Texto(f, "GameFontNormal"); f.titulo:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
     f.titulo:SetText(L"¿Cambiar de paso tras morir?")
-    f.texto = GL.Texto(f, "GameFontHighlightSmall"); f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -29)
+    GL.Cabecera103(f, { icono = "Interface\\Icons\\Ability_Creature_Cursed_02", titulo = f.titulo, alto = 32, margen = 10 })
+    f.texto = GL.Texto(f, "GameFontHighlightSmall"); f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -40)
     f.texto:SetWidth(324); f.texto:SetJustifyH("LEFT")
     f.si = GL.CrearBoton(f, L"Cambiar de paso", function() ConfirmarQA(f.prop) end, nil, 22, "accion")
     f.no = GL.CrearBoton(f, L"Seguir aquí", function() RechazarQA(f.prop) end, nil, 22)
@@ -273,7 +314,7 @@ ActualizarDecisionQA = function()
     decisionQA.prop = p
     decisionQA.texto:SetText(p.texto .. "\n" .. L"La guía esperará a que elijas.")
     local h = GL.Alto and GL.Alto(decisionQA.texto, decisionQA.texto:GetText(), 13, 324) or 52
-    decisionQA:SetHeight(math.max(108, 65 + h))
+    decisionQA:SetHeight(math.max(118, 76 + h))
   end
   decisionQA:Show()
 end
@@ -454,6 +495,6 @@ table.insert(GL.ajustesInterfaz, { "recalcular", "Recalcular la ruta",
   pestana = "paso", opciones = { { "auto", "Sola" }, { "preguntar", "Preguntar" }, { "no", "No" } } })
 
 GL._recalcular = { Mirar = Mirar, Saltados = Saltados, Muertes = Muertes, Adelantado = Adelantado, Deshacer = Deshacer,
-  Pendiente = function() return pendiente end, Muerte = RegistrarMuerte,
+  Pendiente = function() return Modo() ~= "no" and pendiente or nil end, Olvidar = function() pendiente = nil; ActualizarDecisionQA(); if GL.Refrescar then GL.Refrescar() end end, Muerte = RegistrarMuerte,
   Confirmar = ConfirmarQA, Rechazar = RechazarQA, ActualizarDecision = ActualizarDecisionQA,
   Reiniciar = function() ultimo = -1000; pendiente = nil; descartados = {}; elegidoAMano = {}; indiceAntes = nil; muertes, umbralMuertes, claveMuertes, rutaMuertes = {}, nil, nil, nil; ActualizarDecisionQA() end }

@@ -7,6 +7,11 @@ if type(GL) ~= "table" or not GL.colores then return end
 local L = GL.L
 local C = GL.colores
 
+if GL.AnadirIngles then GL.AnadirIngles({
+  ["abre los ajustes"] = "open settings",
+  ["abre las novedades"] = "open the release notes",
+  ["muestra la versión instalada"] = "show the installed version",
+}) end
 local TEMAS = {
   { id = "ruta", n = "Ruta", c = {
     { "", "muestra u oculta la ventana" },
@@ -28,8 +33,12 @@ local TEMAS = {
     { "recoleccion [parar]", "ruta de recolección de Minería, Herboristería o Desuello" },
   } },
   { id = "ventana", n = "Ventana", c = {
+    { "opciones", "abre los ajustes" },
+    { "novedades / cambios", "abre las novedades" },
+    { "version / versión", "muestra la versión instalada" },
     { "tutorial", "vuelve a ver el tutorial" },
     { "reset", "vuelve a colocar las ventanas" },
+    { "campo", "el mapa y los objetivos de cada campo de batalla" },
   } },
   { id = "datos", n = "Datos", c = {
     { "restaurar [si | cuenta | copia]", "copia de seguridad de lo guardado antes de una versión nueva" },
@@ -56,12 +65,7 @@ GL.COMANDOS_QUITADOS = {
   ["exploracion"] = "el botón Exploración",
   ["exploración"] = "el botón Exploración",
   ["oro"] = "el botón Oro",
-  ["opciones"] = "el botón Ajustes o el clic derecho en el botón del minimapa",
   ["automatismos"] = "Ajustes › Automatismos",
-  ["novedades"] = "Ajustes › Novedades",
-  ["cambios"] = "Ajustes › Novedades",
-  ["version"] = "Ajustes › Novedades",
-  ["versión"] = "Ajustes › Novedades",
   ["compacto"] = "los botones de tamaño de la ventana",
   ["franja"] = "los botones de tamaño de la ventana",
   ["tamano"] = "los botones de tamaño de la ventana",

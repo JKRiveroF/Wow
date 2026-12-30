@@ -241,7 +241,10 @@ end
 
 local function Linea(h)
   local veces = #h.ranuras == 1 and L"1 botón" or (#h.ranuras .. L" botones")
-  return C.AMARILLO .. h.nombre .. C.FIN .. C.GRIS .. "  " .. L"rango" .. " " .. h.rangoViejo .. " → " .. C.FIN ..
+  local ico
+  pcall(function() ico = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(h.nuevo) or GetSpellTexture and GetSpellTexture(h.nuevo) end)
+  if type(ico) ~= "number" and type(ico) ~= "string" then ico = nil end
+  return (ico and ("|T" .. ico .. ":16:16:0:0:64:64:5:59:5:59|t ") or "") .. C.AMARILLO .. h.nombre .. C.FIN .. C.GRIS .. "  " .. L"rango" .. " " .. h.rangoViejo .. " → " .. C.FIN ..
     C.VERDE .. h.rangoNuevo .. C.FIN .. C.GRIS .. "  (" .. veces .. ")" .. C.FIN
 end
 
@@ -332,7 +335,7 @@ local function Mostrar(lista,manual,silencio)
     elseif GetSpellTexture then icono = GetSpellTexture(lista[1].nuevo) end
   end)
   aviso.icono:SetTexture(icono or "Interface\\Icons\\INV_Misc_Book_09")
-  aviso:SetHeight(96 + math.min(#lista, 9) * 16)
+  aviso:SetHeight(96 + math.min(#lista, 9) * 20)
   aviso:Show()
   if not silencio and PlaySound and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPEN then pcall(PlaySound, SOUNDKIT.IG_MAINMENU_OPEN) end
 end
@@ -412,7 +415,7 @@ Reintentar=function(fallos)
   for _,f in ipairs(fallos) do esperando[Clave(f)]=true end
   if Auto() and intentos<3 and C_Timer and C_Timer.After then intentos=intentos+1;Programar(2*intentos) end
 end
-local ev=CreateFrame("Frame")
+local ev=GL.MarcoInicio(CreateFrame("Frame"))
 for _,e in ipairs({"LEARNED_SPELL_IN_SKILL_LINE","LEARNED_SPELL_IN_TAB","SPELLS_CHANGED","PLAYER_ENTERING_WORLD","PLAYER_REGEN_ENABLED","UPDATE_SHAPESHIFT_FORM","UPDATE_BONUS_ACTIONBAR","ACTIONBAR_PAGE_CHANGED","ACTIONBAR_SLOT_CHANGED","UPDATE_VEHICLE_ACTIONBAR","CURSOR_CHANGED","SPELL_DATA_LOAD_RESULT"}) do
   pcall(ev.RegisterEvent,ev,e)
 end

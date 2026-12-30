@@ -186,14 +186,24 @@ cmd.compararplanes=function()
    local plan=call(GL.ConstruirPlanProfesion976,p.skill,mode)
    if plan then
     local lista,missing,unknown=GL.ComprasProfesion975(plan,nv,inventario)
-    local cost,noPrice=GL.Coste976(lista,db.precios976)
+    -- 10.2.3 (P11): el precio guardado por el jugador manda; si no hay, el precio de vendedor acreditado
+    -- (GL.PrecioVendedor1023). Nunca se inventa un precio de subasta.
+    local precios,deVendedor={},0
+    for _,m in ipairs(lista or {}) do
+      local propio=type(db.precios976)=="table" and tonumber(db.precios976[m.id]) or nil
+      local vend=not propio and GL.PrecioVendedor1023 and GL.PrecioVendedor1023(m.id) or nil
+      precios[m.id]=propio or vend
+      if vend and (tonumber(m.falta) or 0)>0 then deVendedor=deVendedor+1 end
+    end
+    local cost,noPrice=GL.Coste976(lista,precios)
     local label=GL.EtiquetaPlan975(mode)
-    out[#out+1]=label..": "..cost.." | "..L"Materiales sin precio: "..noPrice.." | "..L"Tramos sin datos: "..missing
+    out[#out+1]=label..": "..cost.." | "..L"Materiales sin precio: "..noPrice.." | "..L"Tramos sin datos: "..missing..(deVendedor>0 and (" | "..L"con precio de vendedor: "..deVendedor) or "")
     if missing==0 and noPrice==0 and not unknown and (not best or cost<best) then best,bestName=cost,label end
    end
   end
  end
  if bestName then out[#out+1]=L"Menor coste de materiales entre los planes calculables: "..bestName end
+ out[#out+1]=L"Coste en cobre. Tus precios (/ga precio) tienen prioridad; si no hay, se usa el precio de vendedor conocido, nunca uno de subasta inventado."
  out[#out+1]=L"No incluye patrones, viajes, desbloqueos ni probabilidades exactas. No cambia el plan."
  return show(out)
 end

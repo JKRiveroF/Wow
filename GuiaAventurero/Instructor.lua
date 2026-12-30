@@ -645,7 +645,7 @@ local function Dinero(cobre)
   end
   if GetCoinTextureString then return GetCoinTextureString(cobre) end
   if GetMoneyString then return GetMoneyString(cobre) end
-  return string.format("%.2f o", cobre / 10000)
+  return string.format("%.2f", cobre / 10000) .. L" o"
 end
 
 local function OrdenFila(a, b)
@@ -1005,7 +1005,8 @@ end
 
 local function NombreHabilidad(skill)
   local nombres = GL.RUTA and GL.RUTA.habilidades
-  return (nombres and nombres[skill]) or L"la habilidad"
+  local n = nombres and nombres[skill]
+  return n and L(n) or L"la habilidad"   -- A11-D12: en inglés salía «Venenos»
 end
 
 -- true si tienes el nivel de habilidad que pide (o si no pide ninguno). Con soloTalentos (niveles que llegan ahora o
@@ -1116,7 +1117,7 @@ local function ListaPrioridad(lista, maximo)
     end
   end
   local texto = table.concat(partes, ", ")
-  if n > maximo then texto = texto .. " y " .. (n - maximo) .. L" más" end
+  if n > maximo then texto = texto .. L" y " .. (n - maximo) .. L" más" end
   return texto, n, coste
 end
 
@@ -1224,7 +1225,7 @@ function GL.TextoHechizosNivel()
     local h = falta[1].hab
     local tienes = NivelHabilidad(h[1]) or 0
     table.insert(lineas, C.AMARILLO .. L"Sube " .. NombreHabilidad(h[1]) .. L" para aprender: " .. C.FIN .. C.BLANCO ..
-      table.concat(partes, ", ") .. (#falta > 4 and (" y " .. (#falta - 4) .. L" más") or "") .. C.FIN ..
+      table.concat(partes, ", ") .. (#falta > 4 and (L" y " .. (#falta - 4) .. L" más") or "") .. C.FIN ..
       C.GRIS .. L" (tienes " .. tienes .. ")." .. C.FIN)
   end
   for siguiente = nivel + 1, 60 do
@@ -1257,6 +1258,7 @@ local function CrearPanel()
   panel.sub = GL.Texto(panel, "GameFontHighlightSmall")
   panel.sub:SetPoint("TOPLEFT", panel.titulo, "BOTTOMLEFT", 0, -2)
   panel.sub:SetText(C.GRIS .. L"Por orden de prioridad: lo de arriba primero." .. C.FIN)
+  GL.Cabecera103(panel, { icono = "Interface\\Icons\\INV_Misc_Book_09", titulo = panel.titulo, sub = panel.sub, alto = 42, margen = 10 })
   panel.lineas = {}
   for i = 1, MAX_LINEAS do
     local t = GL.Texto(panel, "GameFontHighlightSmall")
@@ -1433,13 +1435,10 @@ local function Actualizar()
       else
         texto = C.GRIS .. L"Opcional" .. C.FIN .. "  " .. nombre .. "\n" .. C.GRIS .. L"La guía no lo usa para subir: cómpralo solo si lo quieres." .. C.FIN
       end
-      t:ClearAllPoints()
-      t:SetPoint("TOPLEFT", panel, "TOPLEFT", 12, y)
-      t:SetText(texto)
-      t:Show()
-      y = y - GL.Alto(t, texto, 12, ANCHO - 24) - 5
+      y = y - GL.FilaSuelta103(panel, t, y, texto, GL.IconoServicio103(f.i), ANCHO)   -- 10.2.4: fila con icono, como en la ventana
     else
       t:Hide()
+      GL.FilaSuelta103(panel, t)
     end
   end
   for i = 1, #filas do
@@ -1466,7 +1465,7 @@ local function Actualizar()
     if not okDinero or not EnteroInstructorR14(dinero) then dinero=nil; hayCompra=false end
     pie = L"Lo recomendado cuesta " .. Dinero(coste) .. C.GRIS .. L"  (tienes " .. (dinero and Dinero(dinero) or "?") .. ")" .. C.FIN
     if dinero and coste > dinero and completa then pie = pie .. "\n" .. C.AMARILLO .. L"No te llega para todo: se compra en orden hasta donde llegue." .. C.FIN end
-    if #filas > MAX_LINEAS then pie = pie .. "\n" .. C.GRIS .. "Y " .. (#filas - MAX_LINEAS) .. L" más en la lista del instructor." .. C.FIN end
+    if #filas > MAX_LINEAS then pie = pie .. "\n" .. C.GRIS .. L"Y " .. (#filas - MAX_LINEAS) .. L" más en la lista del instructor." .. C.FIN end
     if AutoActivo() and completa then   -- 9.8.2: con lectura incompleta no compra sola
       pie = pie .. "\n" .. C.GRIS .. L"La guía compra sola lo marcado con Compra (Mayús al abrir el instructor para no hacerlo)." .. C.FIN
     end

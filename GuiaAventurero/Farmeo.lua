@@ -1,6 +1,6 @@
 -- Farmeo.lua (9.1): «Me falta XP». Cuando te faltan niveles para la sección (o lo pides con el botón de la
 -- tarjeta de llegada al 60 o con /ga farmeo), una tarjeta en la Guía propone sitios con enemigos de tu
--- nivel para farmear: los tres más cercanos de tu facción o en disputa, con «Llevarme» para la flecha.
+-- nivel para farmear: los tres más cercanos de tu facción o en disputa, con «Llévame» para la flecha.
 -- Los niveles de las zonas son los de la Biblioteca. 9.2: campamentos, niveles y coordenadas comprobados con la
 -- base de datos de enemigos de Questie (Forever); por comprobar en el juego.
 -- Creado por JKRiveroF.
@@ -81,7 +81,7 @@ GL.SitiosFarmeo = Sitios
 -- ¿Te faltan niveles para la sección?
 local function Corto()
   local R, db = GL.RUTA, DB()
-  local s = R and db.seccion and R.secciones[db.seccion]
+  local s = R and db.seccion and GL.TramoActual()
   return s and Nivel() < (s.min or 1) and Nivel() < 60
 end
 
@@ -93,7 +93,7 @@ local function Crear(panel)
   t = CreateFrame("Frame", nil, panel, PLANTILLA)
   t.titulo = GL.Texto(t, "GameFontNormalSmall")
   t.titulo:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -7)
-  t.cerrar = GL.CrearBoton(t, "", function() abierto = false; DB().farmeoVisto = DB().seccion; if GL.Refrescar then GL.Refrescar() end end, nil, 18, "cerrar")
+  t.cerrar = GL.CrearBoton(t, "X", function() abierto = false; DB().farmeoVisto = select(2, GL.TramoActual()); if GL.Refrescar then GL.Refrescar() end end, nil, 18, "cerrar")
   t.cerrar:SetWidth(18)
   t.cerrar:SetPoint("TOPRIGHT", t, "TOPRIGHT", -4, -4)
   t.filas = {}
@@ -103,7 +103,7 @@ local function Crear(panel)
     f.texto = GL.Texto(f, "GameFontHighlightSmall")
     f.texto:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
     if f.texto.SetJustifyH then f.texto:SetJustifyH("LEFT") end
-    f.ir = GL.CrearBoton(f, L"Llevarme", function()
+    f.ir = GL.CrearBoton(f, L"Llévame", function()
       if f.d and GL.SeguirDesvio then GL.SeguirDesvio(f.d) end
       if GL.Mensaje and f.d then GL.Mensaje(L"la flecha te lleva a " .. f.d.n .. " (" .. tostring(f.d.z) .. ").") end
     end, nil, 18, "accion")
@@ -120,14 +120,14 @@ local function Metros(y) return y and (y >= 1000 and GL.FormatoDecimal(string.fo
 local function Tarjeta(panel, y, ancho)
   if t then t:Hide() end
   if DB().farmeo == false then return 0 end
-  local auto = Corto() and DB().farmeoVisto ~= DB().seccion
+  local auto = Corto() and DB().farmeoVisto ~= select(2, GL.TramoActual())
   if not abierto and not auto then return 0 end
   local lista = Sitios(3)
   if #lista == 0 then return 0 end
   if not t then Crear(panel) end
   t:SetParent(panel)
   GL.Caja(t, GL.COLOR.caja, { 1, 0.82, 0, 0.45 })
-  local s = GL.RUTA.secciones[DB().seccion]
+  local s = GL.TramoActual()
   t.titulo:SetText(C.AMARILLO .. L"ME FALTA XP" .. C.FIN .. C.GRIS .. (Corto() and (L"  ·  la sección pide nivel " .. s.min .. L" y tienes " .. Nivel()) or (L"  ·  enemigos de tu nivel (" .. Nivel() .. ")")) .. C.FIN)
   local h = 24
   for i = 1, 3 do
@@ -138,8 +138,11 @@ local function Tarjeta(panel, y, ancho)
       f:ClearAllPoints()
       f:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -h)
       f:SetPoint("TOPRIGHT", t, "TOPRIGHT", -8, -h)
+      -- Alpha 10: si el sitio y su zona ocupan más de dos líneas, la fila crece (antes pisaba la siguiente)
+      local alto = math.max(30, math.ceil(GL.Alto(f.texto, f.texto:GetText(), 13, (tonumber(panel:GetWidth()) or 360) - 104)) + 4)
+      f:SetHeight(alto)
       f:Show()
-      h = h + 32
+      h = h + alto + 2
     else
       f:Hide()
     end
@@ -147,7 +150,12 @@ local function Tarjeta(panel, y, ancho)
   t.nota:ClearAllPoints()
   t.nota:SetPoint("TOPLEFT", t, "TOPLEFT", 10, -h)
   t.nota:SetText(L"Sitios aproximados. También sirven las opcionales de tu nivel y las mazmorras.")
-  h = h + 18
+  -- Alpha 10: la nota no tenía límite por la derecha y se salía de la ventana estrecha; ahora sigue en otra línea
+  local anchoN = (tonumber(panel:GetWidth()) or 0) - 20
+  if anchoN > 40 then
+    t.nota:SetWidth(anchoN)
+    h = h + math.max(12, math.ceil(GL.Alto(t.nota, t.nota:GetText(), 12, anchoN))) + 6
+  else h = h + 18 end
   t:ClearAllPoints()
   t:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -y)
   t:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, -y)
@@ -170,7 +178,7 @@ end
 
 GL.ajustesInterfaz = GL.ajustesInterfaz or {}
 table.insert(GL.ajustesInterfaz, { "farmeo", "«Me falta XP»: sitios para farmear",
-  "Si te faltan niveles para la sección, la Guía te propone enemigos de tu nivel cerca, con Llevarme.",
+  "Si te faltan niveles para la sección, la Guía te propone enemigos de tu nivel cerca, con Llévame.",
   function() return DB().farmeo ~= false end, function(v) DB().farmeo = v; if GL.Refrescar then GL.Refrescar() end end, pestana = "paso" })
 
 GL._farmeo = { Sitios = Sitios, Corto = Corto, Tarjeta = Tarjeta, Abrir = function() abierto = true end }
